@@ -13,7 +13,7 @@
 - Private Seer and Soothsayer readings are retained in the owner's reading history and remain visible on that player's screen throughout the game, including after elimination. No other player receives this history.
 - A Soothsayer acts on the first night only, choosing two other players and learning whether they share an allegiance. Tanner counts as Villager for this check.
 - A Witch may use one potion per game: kill one player that night, or blanket-save everyone from all deaths that night. The Witch may keep the potion unused.
-- A Silencer chooses one player each night. That player cannot speak, nominate, second, or vote during the following day; they still count toward the majority threshold.
+- A Silencer chooses one player each night. That player cannot speak, nominate, second, or vote during the following day and is excluded from the majority threshold.
 - A Hunter chooses one living player to take with them whenever they die, regardless of the cause. Hunter deaths can trigger another Hunter choice.
 - Tough Girl survives the first wolf attack and dies at dawn after the following night. A Witch's blanket save can prevent that night's deaths. If exactly one Werewolf and one Villager-aligned Tough Girl remain, Villagers win.
 - Kamikaze Wolf is dealt only to a Werewolf. If the Seer checks them, both die that night.
@@ -23,7 +23,7 @@
 - Bear is a passive power card. At dawn, everyone sees either a growl (if a living Bear has a living werewolf in an adjacent seat) or a quiet signal. A dead or absent Bear never growls; the quiet signal must not reveal whether the Bear is dead or in play. The Bear does not take an action or wake during the night.
 - Every night uses the same spoken prompt sequence for each active night role, whether that power is absent, its holder is dead, or its holder is alive. Absent and dead roles get a short randomized pause; living roles also get that minimum pause after acting. First-night-only powers are still only prompted on the first night.
 - During the day, one living player nominates another living player and a different living player seconds the nomination. A vote follows. Up to two passed votes can eliminate players per day; after the second elimination, night begins. Failed votes do not count toward that limit.
-- A majority is strictly more than half of all living players, including the nominee. A passed vote eliminates its target.
+- A majority is strictly more than half of the living players who are not silenced. The nominee counts if they are eligible to vote. A passed vote eliminates its target.
 - The Tanner is a lone role and wins only when eliminated by a vote.
 - Werewolves win when living werewolves equal or outnumber all other living players. Villagers win when no living werewolves remain.
 - Each player sees their own allegiance and power cards face-up on their phone as soon as the deck is dealt. Other players' cards remain private until the game ends.

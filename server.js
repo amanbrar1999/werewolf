@@ -361,10 +361,10 @@ async function resolveVote(room) {
   const target = room.players.find(p => p.id === n.target);
   const yes = alive.filter(p => n.votes[p.id]);
   const no = alive.filter(p => p.id in n.votes && !n.votes[p.id]);
-  const passed = yes.length > alive.length / 2;
-  recordSecret(room, `Day ${room.nightNumber}: Vote on ${target.name}: Yes — ${yes.map(p => p.name).join(', ') || 'nobody'}; No — ${no.map(p => p.name).join(', ') || 'nobody'}.`);
-  recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} of ${alive.length} living players voted Yes).`);
-  room.log.unshift(`${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} of ${alive.length}). Yes: ${yes.map(p => p.name).join(', ') || 'nobody'}.`);
+  const passed = yes.length > eligibleVoters.length / 2;
+  recordSecret(room, `Day ${room.nightNumber}: Vote on ${target.name}: Yes — ${yes.map(p => p.name).join(', ') || 'nobody'}; No — ${no.map(p => p.name).join(', ') || 'nobody'}; ${eligibleVoters.length} eligible voters.`);
+  recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} Yes of ${eligibleVoters.length} eligible voters).`);
+  room.log.unshift(`${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} of ${eligibleVoters.length} eligible voters). Yes: ${yes.map(p => p.name).join(', ') || 'nobody'}.`);
   room.nomination = null;
   room.phase = 'day';
   if (!passed) { update(room); return; }

@@ -492,8 +492,9 @@ async function newPowerRules() {
   assert.equal(checkingSeer.state.me.alive, false, 'Seer survived checking the Kamikaze Wolf');
   assert.match(checkingSeer.state.me.seen, /is a werewolf/, 'Seer did not learn the target was a Werewolf');
 
-  // Silenced player cannot cast a ballot but still counts in majority threshold.
-  room = await createPowerRoom('SL', 'silencer', 6);
+  // With four living and one silenced, two yes votes are a majority of the
+  // three eligible voters (but not of all living players).
+  room = await createPowerRoom('SL', 'silencer', 5);
   const silencer = room.players.find(p => p.state.me.power === 'silencer');
   const silentTarget = room.players.find(p => p !== silencer && p.state.me.allegiance !== 'werewolf');
   const nightTarget = room.players.find(p => p.state.me.alive && p !== silentTarget && p.state.me.allegiance !== 'werewolf').state.me.id;
@@ -501,8 +502,10 @@ async function newPowerRules() {
   assert.equal(silentTarget.state.me.silenced, true, 'Silencer target was not marked for the day');
   const wolfId = room.players.find(p => p.state.me.allegiance === 'werewolf').state.me.id;
   const alive = living(room);
-  const proposer = room.players.find(p => alive.includes(p.state.me.id) && p.state.me.id !== wolfId && p !== silentTarget);
-  const seconder = room.players.find(p => alive.includes(p.state.me.id) && p.state.me.id !== wolfId && p !== proposer && p !== silentTarget);
+  const eligibleVillagers = room.players.filter(p => alive.includes(p.state.me.id) &&
+    p.state.me.id !== wolfId && !p.state.me.silenced);
+  assert.equal(eligibleVillagers.length, 2, 'test setup should leave two eligible Villager voters');
+  const [proposer, seconder] = eligibleVillagers;
   act(proposer, 'nominate', { target: wolfId });
   await waitUntil(() => room.players.every(p => p.state.nomination?.target === wolfId), 'silencer test nomination');
   act(seconder, 'second');
@@ -510,10 +513,13 @@ async function newPowerRules() {
   act(silentTarget, 'vote', { value: true });
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(silentTarget.state.me.vote, undefined, 'Silenced player cast a ballot');
-  for (const player of room.players) if (alive.includes(player.state.me.id) && player !== silentTarget)
-    act(player, 'vote', { value: true });
-  await waitUntil(() => room.players.every(p => p.state.phase === 'over'), 'villager win with silenced player excluded');
+  act(proposer, 'vote', { value: true });
+  act(seconder, 'vote', { value: true });
+  act(room.players.find(p => p.state.me.id === wolfId), 'vote', { value: false });
+  await waitUntil(() => room.players.every(p => p.state.phase === 'over'), 'two of three eligible voters eliminate the wolf');
   assert.match(room.players[0].state.winner, /Villagers win/);
+  assert.match(room.players[0].state.log[0], /2 of 3 eligible voters/,
+    'vote result did not use the eligible-voter count');
 
   // Hunter gets a choice after a night death and can take a second player.
   room = await createPowerRoom('HN', 'hunter', 6);

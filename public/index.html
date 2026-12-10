@@ -319,7 +319,7 @@
       reveal: ['Cards are dealt', 'Look over your hand. When everyone is ready, the first night begins.'],
       night: ['Night has fallen', 'Listen to the leader’s prompts and keep the village quiet.'],
       day: ['The village wakes', 'Talk it over, then nominate someone. The village can vote out up to two players today.'],
-      vote: ['Make your choice', 'A majority means more than half of everyone still living.'],
+      vote: ['Make your choice', 'A majority means more than half of the living players who are not silenced.'],
     };
 
     function act(type, extra = {}) {
@@ -564,10 +564,11 @@
       }
       if (phase === 'vote') {
         const target = S.players.find(player => player.id === n.target);
-        const voted = Number(n.cast || 0), total = alive.length, threshold = Math.floor(total / 2) + 1;
-        const progress = total ? Math.min(100, voted / total * 100) : 0;
+        const voted = Number(n.cast || 0), eligibleTotal = alive.filter(player => !player.silenced).length;
+        const threshold = Math.floor(eligibleTotal / 2) + 1;
+        const progress = eligibleTotal ? Math.min(100, voted / eligibleTotal * 100) : 0;
         const ballot = me.silenced ? '<div class="notice" style="margin-top:16px"><span class="notice-icon">⊘</span><span>You are silenced today. Your ballot is skipped.</span></div>' : me.vote === undefined ? `<div class="vote-buttons"><button class="button danger" onclick="act('vote',{value:true})">Yes, vote out ${esc(target?.name || 'player')}</button><button class="button" onclick="act('vote',{value:false})">No, let them stay</button></div>` : '<div class="notice" style="margin-top:16px"><span class="notice-icon">✓</span><span>Your ballot is locked in. Keep it private until the village is done.</span></div>';
-        return `<section class="panel"><p class="eyebrow">Village vote · ${Math.max(0, 2 - Number(S.dayEliminations || 0))} eliminations remaining today</p><h2>Vote on ${findName(n.target)}.</h2><p class="lede">A majority is ${threshold} of the ${total} living players, including the nominee. Your ballot stays private until everyone eligible votes.</p><div class="vote-meter"><span style="width:${progress}%"></span></div><div class="deck-summary" style="margin:0;padding:0;border:0"><span>${voted} of ${total - S.players.filter(player => player.silenced && player.alive).length} eligible ballots in</span><span>${threshold} yes votes needed</span></div>${ballot}</section>`;
+        return `<section class="panel"><p class="eyebrow">Village vote · ${Math.max(0, 2 - Number(S.dayEliminations || 0))} eliminations remaining today</p><h2>Vote on ${findName(n.target)}.</h2><p class="lede">A majority is ${threshold} of ${eligibleTotal} eligible living voters. Silenced players do not count toward the threshold. Your ballot stays private until everyone eligible votes.</p><div class="vote-meter"><span style="width:${progress}%"></span></div><div class="deck-summary" style="margin:0;padding:0;border:0"><span>${voted} of ${eligibleTotal} eligible ballots in</span><span>${threshold} yes votes needed</span></div>${ballot}</section>`;
       }
       return '';
     }
