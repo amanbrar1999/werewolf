@@ -1,0 +1,16 @@
+{
+  "name": "werewolf",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/simulated-games.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "socket.io": "^4.8.0"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  },
+  "overrides": { "ws": "^8.23.2" }
+}

@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101815">
+  <title>Werewolf — The village is listening</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --night: #101815;
+      --night-soft: #17221d;
+      --panel: rgba(30, 43, 36, .86);
+      --panel-edge: rgba(228, 215, 176, .13);
+      --paper: #f4edda;
+      --paper-ink: #18241d;
+      --cream: #efe6ce;
+      --muted: #a7b0a3;
+      --moss: #b5c29d;
+      --gold: #e6c783;
+      --red: #b64e48;
+      --blue: #657c90;
+      --green: #6f8361;
+      --lilac: #84768f;
+      --radius: 22px;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--night);
+      color: var(--cream);
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 50% -18%, rgba(117, 135, 99, .19), transparent 54%),
+        radial-gradient(ellipse at 100% 42%, rgba(83, 111, 91, .11), transparent 36%),
+        linear-gradient(160deg, #121b17 0%, #0e1512 62%, #131a15 100%);
+    }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+    button:disabled { opacity: .42; cursor: not-allowed; }
+    .shell { width: min(1120px, 100%); margin: 0 auto; padding: 22px 26px 56px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 22px; border-bottom: 1px solid rgba(239,230,206,.12); }
+    .brand { display: flex; align-items: center; gap: 12px; color: var(--cream); text-decoration: none; }
+    .brand-mark { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid rgba(230,199,131,.5); border-radius: 50%; color: var(--gold); font-size: 21px; background: rgba(230,199,131,.06); }
+    .brand-title { font-family: Georgia, serif; font-size: 19px; letter-spacing: .015em; }
+    .brand-subtitle { color: var(--muted); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; }
+    .room-chip, .phase-chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--panel-edge); border-radius: 999px; padding: 8px 12px; color: var(--moss); background: rgba(255,255,255,.035); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .room-chip strong { color: var(--gold); font-size: 14px; letter-spacing: .18em; }
+    .main { padding-top: 28px; }
+    .eyebrow { margin: 0 0 9px; color: var(--gold); font-size: 11px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; }
+    h1 { margin-bottom: 10px; color: var(--cream); font-size: clamp(32px, 5vw, 52px); line-height: 1.05; letter-spacing: -.025em; }
+    h2 { margin-bottom: 9px; font-size: clamp(25px, 3vw, 32px); line-height: 1.12; }
+    h3 { margin-bottom: 7px; font-size: 20px; }
+    .lede { max-width: 610px; color: var(--muted); font-size: 15px; line-height: 1.65; }
+    .hero { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin: 0 0 24px; }
+    .hero-copy { max-width: 700px; }
+    .hero-aside { flex: 0 0 auto; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(260px, .8fr); gap: 18px; align-items: start; }
+    .stack { display: grid; gap: 18px; }
+    .panel { border: 1px solid var(--panel-edge); border-radius: var(--radius); padding: 22px; background: var(--panel); box-shadow: 0 18px 50px rgba(0,0,0,.13); backdrop-filter: blur(12px); }
+    .panel-head { display: flex; align-items: start; justify-content: space-between; gap: 14px; margin-bottom: 17px; }
+    .panel-head p { margin-bottom: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .panel-title { margin-bottom: 5px; }
+    .count-pill { flex: 0 0 auto; border: 1px solid var(--panel-edge); border-radius: 999px; padding: 6px 10px; color: var(--moss); font-size: 12px; font-weight: 700; }
+    .count-pill.warn { border-color: rgba(230,199,131,.4); color: var(--gold); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .button { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; gap: 9px; border: 1px solid rgba(239,230,206,.19); border-radius: 14px; padding: 11px 16px; background: rgba(255,255,255,.055); color: var(--cream); cursor: pointer; font-size: 14px; font-weight: 750; transition: transform .16s ease, background .16s ease, border-color .16s ease; }
+    .button:hover:not(:disabled) { transform: translateY(-1px); border-color: rgba(230,199,131,.5); background: rgba(255,255,255,.09); }
+    .button.primary { border-color: #edcf92; background: var(--gold); color: #192019; box-shadow: 0 7px 24px rgba(230,199,131,.16); }
+    .button.primary:hover:not(:disabled) { background: #f0d69f; }
+    .button.danger { border-color: rgba(182,78,72,.5); background: rgba(182,78,72,.15); color: #f1b4aa; }
+    .button.full { width: 100%; }
+    .button.small { min-height: 38px; padding: 8px 12px; border-radius: 12px; font-size: 12px; }
+    .icon-button { width: 42px; min-height: 42px; padding: 0; border-radius: 13px; font-size: 22px; }
+    .text-button { border: 0; padding: 4px 0; background: none; color: var(--gold); cursor: pointer; font-size: 12px; font-weight: 750; }
+    .field { display: grid; gap: 7px; margin-bottom: 14px; }
+    .field label { color: var(--moss); font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .input { width: 100%; min-height: 50px; border: 1px solid rgba(239,230,206,.2); border-radius: 14px; padding: 12px 14px; background: rgba(4,10,7,.32); color: var(--cream); font-size: 16px; }
+    .input::placeholder { color: #7e897f; }
+    .join-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 26px; }
+    .lobby-card { position: relative; overflow: hidden; }
+    .lobby-card:after { position: absolute; right: -60px; bottom: -92px; width: 230px; height: 230px; border: 1px solid rgba(230,199,131,.08); border-radius: 50%; content: ""; pointer-events: none; }
+    .code-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px dashed rgba(230,199,131,.42); border-radius: 16px; padding: 14px 15px; background: rgba(230,199,131,.06); }
+    .code-box strong { color: var(--gold); font-size: 25px; letter-spacing: .22em; }
+    .deck-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .deck-item { display: grid; justify-items: center; gap: 9px; min-width: 0; }
+    .playing-card { position: relative; display: flex; width: min(100%, 205px); aspect-ratio: .72; flex-direction: column; overflow: hidden; border: 1px solid rgba(26,35,28,.26); border-radius: 17px; padding: 13px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 11px 0 rgba(0,0,0,.17), 0 18px 28px rgba(0,0,0,.24); text-align: left; isolation: isolate; }
+    .playing-card:before { position: absolute; z-index: -1; inset: 6px; border: 1px solid rgba(25,36,29,.16); border-radius: 12px; content: ""; }
+    .playing-card:after { position: absolute; z-index: -1; right: -36%; bottom: -20%; width: 105%; aspect-ratio: 1; border: 1px solid rgba(25,36,29,.08); border-radius: 50%; box-shadow: 0 0 0 12px rgba(25,36,29,.025), 0 0 0 24px rgba(25,36,29,.02); content: ""; }
+    .playing-card.werewolf { background: linear-gradient(145deg, #e9e0ca, #d7d1bf); }
+    .playing-card.tanner { background: linear-gradient(145deg, #f1e2d2, #dfc6b4); }
+    .playing-card.villager { background: linear-gradient(145deg, #eef0dd, #dce2ce); }
+    .playing-card.seer { background: linear-gradient(145deg, #e9e2ee, #d8cfe2); }
+    .playing-card.bear { background: linear-gradient(145deg, #eee5d2, #d9cba9); }
+    .playing-card.masons { background: linear-gradient(145deg, #dfe9df, #cbd9cb); }
+    .card-topline { display: flex; align-items: center; justify-content: space-between; color: #526050; font-size: 8px; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; }
+    .card-number { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid rgba(24,36,29,.22); border-radius: 50%; font-family: Georgia, serif; font-size: 11px; }
+    .card-art { display: grid; flex: 1; place-items: center; min-height: 48px; color: #26372b; }
+    .card-illustration { display: block; width: min(88%, 142px); max-height: 100%; overflow: visible; filter: drop-shadow(0 4px 1px rgba(0,0,0,.12)); }
+    .card-illustration .ink { fill: #344639; }
+    .card-illustration .mid { fill: #64775d; }
+    .card-illustration .light { fill: #d5b76f; }
+    .card-illustration .line { fill: none; stroke: #344639; stroke-linecap: round; stroke-linejoin: round; stroke-width: 3; }
+    .card-illustration.werewolf-art .ink { fill: #35443c; }
+    .card-illustration.tanner-art .ink { fill: #715446; }
+    .card-illustration.seer-art .ink { fill: #51465f; }
+    .card-illustration.masons-art .ink { fill: #44594b; }
+    .card-illustration.bear-art .ink { fill: #614c36; }
+    .card-name { margin: 0; font-family: Georgia, serif; font-size: clamp(15px, 2vw, 19px); font-weight: 700; letter-spacing: -.01em; }
+    .card-rule { width: 100%; height: 1px; margin: 7px 0; background: rgba(24,36,29,.22); }
+    .card-description { min-height: 30px; margin: 0; color: #475446; font-size: 9px; line-height: 1.35; }
+    .quantity { display: grid; width: min(100%, 205px); grid-template-columns: 38px 1fr 38px; align-items: center; gap: 7px; }
+    .quantity strong { color: var(--cream); text-align: center; font-size: 13px; }
+    .auto-count { width: min(100%, 205px); min-height: 38px; display: grid; place-items: center; border: 1px solid rgba(239,230,206,.12); border-radius: 12px; color: var(--muted); font-size: 11px; }
+    .power-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; }
+    .power-option { position: relative; display: flex; min-height: 104px; align-items: center; gap: 12px; border: 1px solid rgba(239,230,206,.14); border-radius: 16px; padding: 13px; background: rgba(255,255,255,.025); color: var(--cream); cursor: pointer; text-align: left; }
+    .power-option.selected { border-color: rgba(230,199,131,.62); background: rgba(230,199,131,.09); }
+    .power-option input { position: absolute; opacity: 0; }
+    .power-art { display: grid; flex: 0 0 43px; place-items: center; width: 43px; height: 57px; overflow: hidden; border: 1px solid rgba(239,230,206,.28); border-radius: 9px; background: linear-gradient(145deg, #d8cfe2, #a99bb7); color: #21271f; font-size: 23px; box-shadow: 0 4px 0 rgba(0,0,0,.2); }
+    .power-art .card-illustration { width: 100%; max-height: 100%; }
+    .power-option strong { display: block; margin-bottom: 4px; font-family: Georgia, serif; font-size: 16px; }
+    .power-option small { color: var(--muted); font-size: 10px; line-height: 1.35; }
+    .power-check { margin-left: auto; color: var(--gold); font-size: 18px; }
+    .deck-summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 18px; border-top: 1px solid rgba(239,230,206,.11); padding-top: 15px; color: var(--muted); font-size: 12px; }
+    .deck-summary strong { color: var(--cream); }
+    .deck-fan { display: flex; align-items: center; padding-left: 7px; }
+    .deck-back { display: grid; place-items: center; width: 28px; height: 40px; margin-left: -7px; border: 1px solid rgba(230,199,131,.65); border-radius: 5px; background: repeating-linear-gradient(45deg, #3a4b3e 0 3px, #26392f 3px 6px); color: var(--gold); font-size: 12px; box-shadow: 0 3px 5px rgba(0,0,0,.25); }
+    .player-list { display: grid; gap: 9px; }
+    .player-row { display: flex; align-items: center; gap: 11px; min-width: 0; border: 1px solid rgba(239,230,206,.09); border-radius: 14px; padding: 10px 12px; background: rgba(255,255,255,.025); }
+    .avatar { display: grid; flex: 0 0 35px; place-items: center; width: 35px; height: 35px; border-radius: 12px; background: rgba(181,194,157,.11); color: var(--moss); font-size: 14px; font-weight: 800; }
+    .seat-controls { display: flex; gap: 4px; }
+    .seat-button { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid rgba(239,230,206,.12); border-radius: 9px; background: rgba(255,255,255,.035); color: var(--moss); cursor: pointer; }
+    .seat-button:hover { border-color: rgba(230,199,131,.55); color: var(--gold); }
+    .player-copy { min-width: 0; flex: 1; }
+    .player-name { display: block; overflow: hidden; margin: 0; color: var(--cream); font-size: 13px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+    .player-meta { display: block; margin: 2px 0 0; color: var(--muted); font-size: 10px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #82916f; box-shadow: 0 0 0 3px rgba(130,145,111,.12); }
+    .status-dot.out { background: #8b625a; box-shadow: 0 0 0 3px rgba(139,98,90,.12); }
+    .you-tag { margin-left: 5px; color: var(--gold); font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .player-cards { display: flex; gap: 5px; }
+    .mini-card { display: grid; place-items: center; width: 25px; height: 34px; border: 1px solid rgba(239,230,206,.25); border-radius: 5px; color: var(--cream); font-size: 12px; }
+    .empty-state { border: 1px dashed rgba(239,230,206,.15); border-radius: 15px; padding: 18px; color: var(--muted); font-size: 13px; text-align: center; }
+    .hand { display: flex; align-items: stretch; gap: 13px; overflow-x: auto; padding: 3px 3px 15px; scrollbar-color: rgba(230,199,131,.25) transparent; }
+    .hand .playing-card { flex: 0 0 180px; width: 180px; }
+    .hand-label { margin: 0 0 8px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+    .card-back-small { display: grid; flex: 0 0 180px; place-items: center; aspect-ratio: .72; border: 1px solid rgba(230,199,131,.42); border-radius: 17px; background: repeating-linear-gradient(45deg, rgba(67,88,70,.65) 0 5px, rgba(35,53,42,.85) 5px 10px); box-shadow: inset 0 0 0 6px rgba(230,199,131,.1), 0 11px 0 rgba(0,0,0,.16); color: var(--gold); font-size: 41px; }
+    .choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+    .choice { display: flex; align-items: center; gap: 11px; min-height: 64px; border: 1px solid rgba(239,230,206,.13); border-radius: 15px; padding: 11px 13px; background: rgba(255,255,255,.035); color: var(--cream); cursor: pointer; text-align: left; transition: .15s ease; }
+    .choice:hover:not(:disabled), .choice.selected { border-color: rgba(230,199,131,.65); background: rgba(230,199,131,.1); }
+    .choice-glyph { display: grid; flex: 0 0 38px; place-items: center; width: 38px; height: 38px; border: 1px solid rgba(230,199,131,.24); border-radius: 12px; background: rgba(230,199,131,.07); color: var(--gold); font-size: 18px; }
+    .choice-name { flex: 1; font-size: 13px; font-weight: 750; }
+    .choice-note { color: var(--muted); font-size: 10px; }
+    .choice-mark { color: var(--gold); font-size: 12px; }
+    .notice { display: flex; align-items: start; gap: 11px; border: 1px solid rgba(230,199,131,.2); border-radius: 15px; padding: 13px 14px; background: rgba(230,199,131,.055); color: var(--moss); font-size: 12px; line-height: 1.5; }
+    .notice-icon { color: var(--gold); font-size: 17px; }
+    .vote-meter { overflow: hidden; height: 7px; margin: 12px 0 15px; border-radius: 99px; background: rgba(239,230,206,.1); }
+    .vote-meter span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #a8915c, var(--gold)); transition: width .25s ease; }
+    .vote-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+    .vote-buttons .button { min-height: 58px; }
+    .log-list { display: grid; gap: 10px; max-height: 310px; overflow: auto; padding-right: 3px; }
+    .log-item { display: flex; gap: 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .log-mark { color: var(--gold); }
+    .end-banner { border: 1px solid rgba(230,199,131,.35); border-radius: 19px; padding: 18px; background: linear-gradient(125deg, rgba(230,199,131,.12), rgba(255,255,255,.025)); }
+    .end-banner h2 { color: var(--gold); }
+    .state-message { color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .rule-line { height: 1px; margin: 17px 0; background: rgba(239,230,206,.11); }
+    .footnote { margin: 14px 0 0; color: #879287; font-size: 10px; line-height: 1.5; }
+    .shake { animation: card-shuffle .7s ease both; }
+    @keyframes card-shuffle { 0% { transform: translateY(14px) rotate(3deg); opacity: .4; } 60% { transform: translateY(-3px) rotate(-1deg); } 100% { transform: translateY(0) rotate(0); opacity: 1; } }
+    @media (max-width: 760px) {
+      .shell { padding: 15px 14px 36px; }
+      .main { padding-top: 23px; }
+      .layout { grid-template-columns: 1fr; }
+      .hero { align-items: start; }
+      .panel { border-radius: 19px; padding: 18px; }
+      .join-grid { gap: 12px; }
+      .playing-card { padding: 10px; border-radius: 14px; }
+      .playing-card:before { inset: 5px; border-radius: 10px; }
+      .card-description { font-size: 8px; }
+      .quantity { grid-template-columns: 34px 1fr 34px; gap: 5px; }
+      .icon-button { width: 34px; min-height: 36px; border-radius: 10px; }
+    }
+    @media (max-width: 480px) {
+      .shell { padding-inline: 12px; }
+      .brand-subtitle { font-size: 9px; }
+      .brand-mark { width: 38px; height: 38px; }
+      .room-chip { padding: 7px 10px; font-size: 10px; }
+      .room-chip strong { font-size: 12px; }
+      .hero { gap: 10px; }
+      .hero-aside .phase-chip { font-size: 9px; padding: 7px 9px; }
+      .deck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .playing-card { padding: 8px; }
+      .card-topline { font-size: 7px; }
+      .card-number { width: 19px; height: 19px; font-size: 9px; }
+      .card-illustration { width: 90%; }
+      .card-name { font-size: 13px; }
+      .card-description { min-height: 29px; font-size: 7px; }
+      .auto-count { font-size: 9px; }
+      .panel-head { gap: 9px; }
+      .count-pill { padding: 5px 7px; font-size: 10px; }
+      .join-grid { grid-template-columns: 1fr; }
+      .actions .button { flex: 1; }
+      .choice-grid { grid-template-columns: 1fr 1fr; }
+      .choice { gap: 8px; padding: 9px; }
+      .choice-glyph { flex-basis: 32px; width: 32px; height: 32px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *:before, *:after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <main id="app" aria-live="polite"></main>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const app = document.getElementById('app');
+    let S = null;
+
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    const roleInfo = {
+      werewolf: { name: 'Werewolf', kind: 'werewolf', caption: 'Hunt together. Outnumber the village.', type: 'ALLEGIANCE' },
+      villager: { name: 'Villager', kind: 'villager', caption: 'Find the wolves before night falls.', type: 'ALLEGIANCE' },
+      tanner: { name: 'Tanner', kind: 'tanner', caption: 'Win only if the village votes you out.', type: 'ALLEGIANCE' },
+      seer: { name: 'Seer', kind: 'seer', caption: 'Each night, learn if one player is a wolf.', type: 'POWER' },
+      bear: { name: 'Bear', kind: 'bear', caption: 'Growl at dawn if a living wolf sits beside you.', type: 'POWER' },
+      masons: { name: 'Masons', kind: 'masons', caption: 'Two villagers recognize each other on the first night.', type: 'POWER' },
+    };
+    const cardIllustrations = {
+      werewolf: `<svg class="card-illustration werewolf-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="64" r="55" fill="#c1c9b7"/><path class="line" d="M23 42 18 18l26 13M117 42l5-24-26 13"/><path class="ink" d="M27 53 21 25l25 17Q70 29 94 42l25-17-6 30q8 13 3 31l-10 18-17-1-19 16-19-16-17 1-10-19q-5-20 3-32Z"/><path class="light" d="m45 67 16 6-17 7Zm50 0-16 6 17 7Z"/><path fill="#e6c783" d="m70 78-9 10 9 6 9-6Z"/><path class="mid" d="M55 100h30l-15 15Z"/></svg>`,
+      villager: `<svg class="card-illustration villager-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="61" r="54" fill="#d6ddc7"/><path class="line" d="M27 37h18M95 37h18M36 26v20M104 26v20"/><path class="mid" d="M28 114q4-35 42-37 38 2 42 37Z"/><path class="ink" d="M48 57q0-24 22-24t22 24v12q0 20-22 20T48 69Z"/><path fill="#d5b76f" d="m48 51 22-24 22 24q-22-9-44 0Z"/><path class="line" d="M58 60h1m22 0h1M63 74q7 6 14 0"/></svg>`,
+      tanner: `<svg class="card-illustration tanner-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="58" r="53" fill="#e4ccba"/><path class="line" d="m39 28 8 8m54-8-8 8M70 17v12M22 60h13m70 0h13"/><path class="ink" d="M35 116q4-43 35-45 31 2 35 45Z"/><path fill="#92715b" d="m45 56 5-22 20-11 20 11 5 22-25-9Z"/><path fill="#d5b76f" d="M70 53 82 65 70 77 58 65Z"/><path class="line" d="m70 57 7 8-7 7-7-7Z"/></svg>`,
+      seer: `<svg class="card-illustration seer-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="65" r="54" fill="#d6cde0"/><path class="line" d="M18 65q21-34 52-34t52 34q-21 34-52 34T18 65Z"/><circle class="ink" cx="70" cy="65" r="22"/><circle class="light" cx="70" cy="65" r="10"/><circle fill="#f4edda" cx="77" cy="57" r="4"/><path class="line" d="m34 37-4-7m76 7 4-7M70 16v9M37 93l-6 7m72-7 6 7"/></svg>`,
+      masons: `<svg class="card-illustration masons-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#cbd9cb"/><path class="mid" d="M18 112q2-31 31-33 29 2 31 33Z"/><path class="ink" d="M27 56q0-20 21-20t21 20v9q0 18-21 18T27 65Zm44 0q0-20 21-20t21 20v9q0 18-21 18T71 65Z"/><path class="mid" d="M60 112q2-31 31-33 29 2 31 33Z"/><path class="line" d="M58 27q12-12 24 0m-18-7 18 14m0-14L64 34"/><circle class="light" cx="70" cy="27" r="5"/></svg>`,
+      bear: `<svg class="card-illustration bear-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="64" r="55" fill="#ddcfb0"/><circle class="ink" cx="38" cy="41" r="22"/><circle class="ink" cx="102" cy="41" r="22"/><circle fill="#b28b64" cx="38" cy="41" r="10"/><circle fill="#b28b64" cx="102" cy="41" r="10"/><path class="ink" d="M29 64q0-39 41-39t41 39q0 45-41 50-41-5-41-50Z"/><ellipse fill="#b28b64" cx="70" cy="79" rx="25" ry="20"/><circle fill="#251f19" cx="51" cy="63" r="4"/><circle fill="#251f19" cx="89" cy="63" r="4"/><path class="ink" d="M62 75q8-9 16 0l-8 8Z"/><path class="line" d="M62 91q8 7 16 0"/></svg>`,
+    };
+    function cardIllustration(id) {
+      return cardIllustrations[id] || cardIllustrations.villager;
+    }
+    const phaseCopy = {
+      reveal: ['Cards are dealt', 'Look over your hand. When everyone is ready, the first night begins.'],
+      night: ['Night has fallen', 'Listen to the leader’s prompts and keep the village quiet.'],
+      day: ['The village wakes', 'Talk it over, then nominate someone for a vote.'],
+      vote: ['Make your choice', 'A majority means more than half of everyone still living.'],
+    };
+
+    function act(type, extra = {}) {
+      socket.emit('act', { type, ...extra }, response => {
+        if (response) alert(typeof response === 'string' ? response : response.error || 'Something went wrong.');
+      });
+    }
+    function cardFace(id, quantity = null, options = {}) {
+      const card = roleInfo[id] || { name: id, kind: 'villager', caption: '', type: '' };
+      const klass = `playing-card ${card.kind}${options.shake ? ' shake' : ''}`;
+      const countText = quantity === null ? (card.type === 'POWER' ? 'POWER' : 'ROLE') : `× ${quantity}`;
+      return `<article class="${klass}" aria-label="${esc(card.name)} card">
+        <div class="card-topline"><span>${esc(card.type)}</span><span class="card-number">${countText.startsWith('×') ? esc(countText.slice(2)) : '✦'}</span></div>
+        <div class="card-art">${cardIllustration(id)}</div>
+        <p class="card-name">${esc(card.name)}</p><div class="card-rule"></div>
+        <p class="card-description">${esc(card.caption)}</p>
+      </article>`;
+    }
+    function shell(content, code = null) {
+      return `<div class="shell">
+        <header class="topbar">
+          <a class="brand" href="#" onclick="event.preventDefault(); if(!S) home()">
+            <span class="brand-mark" aria-hidden="true">☾</span>
+            <span><span class="brand-title">The Werewolf Game</span><br><span class="brand-subtitle">A village after dark</span></span>
+          </a>
+          ${code ? `<div class="room-chip"><span>Lobby</span><strong>${esc(code)}</strong></div>` : '<span class="room-chip">Gather your village</span>'}
+        </header>
+        <div class="main">${content}</div>
+      </div>`;
+    }
+    function home() {
+      S = null;
+      app.innerHTML = shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">No narrator needed</p><h1>The village is listening.</h1><p class="lede">Gather around the table. The cards are dealt on your phones, the leader’s device guides the night, and every choice belongs to the village.</p></div></section>
+        <div class="join-grid">
+          <section class="panel lobby-card"><p class="eyebrow">Start a table</p><h2>Gather the village</h2><p class="lede">Create a lobby and share its four-letter code with everyone at the table.</p>
+            <div class="field"><label for="player-name-create">Your name</label><input class="input" id="player-name-create" maxlength="20" autocomplete="nickname" placeholder="What should we call you?"></div>
+            <button class="button primary full" onclick="join(true)">Create a lobby <span aria-hidden="true">↗</span></button>
+          </section>
+          <section class="panel"><p class="eyebrow">Join a table</p><h2>Take your seat</h2><p class="lede">Enter the code shown on the party leader’s screen.</p>
+            <div class="field"><label for="player-name-join">Your name</label><input class="input" id="player-name-join" maxlength="20" autocomplete="nickname" placeholder="What should we call you?"></div>
+            <div class="field"><label for="lobby-code">Lobby code</label><input class="input" id="lobby-code" maxlength="4" autocomplete="off" placeholder="e.g. MOON" style="text-transform:uppercase;letter-spacing:.18em"></div>
+            <button class="button full" onclick="join(false)">Join the lobby <span aria-hidden="true">→</span></button>
+          </section>
+        </div>
+        <p class="footnote">For the best experience, each player should use a separate browser tab or phone.</p>`);
+      const savedName = sessionStorage.getItem('ww_name') || '';
+      document.getElementById('player-name-create').value = savedName;
+      document.getElementById('player-name-join').value = savedName;
+    }
+    function join(create) {
+      const nameInput = document.getElementById(create ? 'player-name-create' : 'player-name-join');
+      const name = nameInput.value.trim();
+      const code = create ? '' : document.getElementById('lobby-code').value.trim().toUpperCase();
+      if (!name) { nameInput.focus(); return; }
+      if (!create && !code) { document.getElementById('lobby-code').focus(); return; }
+      sessionStorage.setItem('ww_name', name);
+      if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+      socket.emit('join', { name, code }, response => {
+        if (response.error) { alert(response.error); return; }
+        sessionStorage.setItem('ww', JSON.stringify(response));
+      });
+    }
+    function changeRole(id, delta) {
+      const settings = { ...S.settings, powers: { ...S.settings.powers } };
+      const key = id === 'werewolf' ? 'werewolves' : 'tanners';
+      settings[key] = Math.max(0, Math.min(20, Number(settings[key]) + delta));
+      act('settings', { value: settings });
+    }
+    function togglePower(id) {
+      const settings = { ...S.settings, powers: { ...S.settings.powers, [id]: !S.settings.powers[id] } };
+      act('settings', { value: settings });
+    }
+    async function copyCode() {
+      try { await navigator.clipboard.writeText(S.code); alert(`Lobby code ${S.code} copied.`); }
+      catch { alert(`Share this lobby code: ${S.code}`); }
+    }
+    function qtyControls(id, amount) {
+      return `<div class="quantity"><button class="button icon-button" aria-label="Remove one ${id}" onclick="changeRole('${id}',-1)" ${amount <= 0 ? 'disabled' : ''}>−</button><strong>${amount} ${amount === 1 ? 'card' : 'cards'}</strong><button class="button icon-button" aria-label="Add one ${id}" onclick="changeRole('${id}',1)">+</button></div>`;
+    }
+    function roleDeckCard(id, count, controls) {
+      return `<div class="deck-item">${cardFace(id, count)}${controls}</div>`;
+    }
+    function deckFan(count) {
+      const n = Math.min(8, count);
+      return `<span class="deck-fan" aria-label="${count} cards">${Array.from({ length: n }, (_, i) => `<span class="deck-back" style="z-index:${i};transform:translateX(${i * -7}px) rotate(${(i - n / 2) * 3}deg)">${i === n - 1 ? '✦' : ''}</span>`).join('')}</span>`;
+    }
+    function lobby() {
+      const { me, players, settings, code } = S;
+      const count = players.length;
+      const wolves = Number(settings.werewolves), tanners = Number(settings.tanners);
+      const villagers = Math.max(0, count - wolves - tanners);
+      const selectedPowers = S.powers.filter(power => settings.powers[power.id]);
+      const powerCardCount = selectedPowers.reduce((total, power) => total + (power.id === 'masons' ? 2 : 1), 0);
+      const masonNeedsVillagers = Boolean(settings.powers.masons) && count - wolves - tanners < 2;
+      const canDeal = count >= 4 && wolves >= 1 && wolves + tanners <= count && wolves < count - wolves && !masonNeedsVillagers && powerCardCount <= count;
+      const deckCount = wolves + tanners + villagers;
+      const readyCount = players.filter(player => player.ready).length;
+      const setup = me.host ? `<section class="panel">
+        <div class="panel-head"><div><p class="eyebrow">Build the deck</p><h2 class="panel-title">Choose your cards</h2><p>Pick the allegiance cards, then add any powers you want in play. The deck is shuffled and dealt to every phone.</p></div><span class="count-pill">${count} ${count === 1 ? 'seat' : 'seats'}</span></div>
+        <div class="deck-grid">
+          ${roleDeckCard('werewolf', wolves, qtyControls('werewolf', wolves))}
+          ${roleDeckCard('tanner', tanners, qtyControls('tanner', tanners))}
+          ${roleDeckCard('villager', villagers, `<div class="auto-count">${count >= wolves + tanners ? 'Fills the remaining seats' : 'Need more seats for this deck'}</div>`)}
+        </div>
+        <div class="rule-line"></div>
+        <div class="panel-head"><div><p class="eyebrow">Optional cards</p><h3 class="panel-title">Powers in the deck</h3><p>Power cards are dealt separately. Masons adds two matching cards.</p></div></div>
+        <div class="power-grid">${S.powers.map(power => `<button type="button" class="power-option ${settings.powers[power.id] ? 'selected' : ''}" aria-pressed="${Boolean(settings.powers[power.id])}" onclick="togglePower('${power.id}')">
+          <span class="power-art" aria-hidden="true">${cardIllustration(power.id)}</span><span><strong>${esc(power.name)}</strong><small>${esc(roleInfo[power.id]?.caption || 'A secret ability for the night.')}</small></span><span class="power-check">${settings.powers[power.id] ? '✓' : '+'}</span>
+        </button>`).join('')}</div>
+        <div class="deck-summary"><span><strong>${deckCount}</strong> allegiance cards · <strong>${powerCardCount}</strong> power cards</span>${deckFan(deckCount + powerCardCount)}</div>
+        ${!canDeal ? `<div class="notice" style="margin-top:14px"><span class="notice-icon">!</span><span>${count < 4 ? 'Invite at least four players to begin.' : wolves < 1 ? 'Choose at least one werewolf.' : wolves + tanners > count ? 'There are more allegiance cards than players.' : masonNeedsVillagers ? 'Masons needs at least two Villager allegiance cards.' : powerCardCount > count ? 'There are more power cards than players.' : 'Werewolves must start outnumbered by everyone else.'}</span></div>` : ''}
+        <div class="actions"><button class="button primary full" onclick="act('start')" ${canDeal ? '' : 'disabled'}>Shuffle &amp; deal the cards <span aria-hidden="true">↗</span></button></div>
+        <p class="footnote">Everyone else receives a Villager card. Masons cards always go to Villagers; other powers may land on any allegiance.</p>
+      </section>` : `<section class="panel"><p class="eyebrow">The party leader is building the deck</p><h2>Cards are on the table</h2><p class="lede">Once everyone has joined, the leader will choose the cards and deal the hands.</p><div class="hand" style="margin-top:18px">${cardFace('werewolf')}${cardFace('villager')}${cardFace('seer')}</div></section>`;
+      return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">Lobby · ${esc(code)}</p><h1>Set the table.</h1><p class="lede">${me.host ? 'Build the card deck and deal when your village is ready.' : 'You have a seat. Wait for the party leader to finish the deck.'}</p></div><div class="hero-aside"><span class="phase-chip">${count} ${count === 1 ? 'player' : 'players'} joined</span></div></section>
+        <div class="layout"><div class="stack">${setup}<section class="panel"><div class="panel-head"><div><p class="eyebrow">Share the invitation</p><h3 class="panel-title">Lobby code</h3><p>Everyone at the table joins with this code.</p></div></div><div class="code-box"><strong>${esc(code)}</strong><button class="button small" onclick="copyCode()">Copy code</button></div></section></div>
+        <aside class="stack"><section class="panel"><div class="panel-head"><div><p class="eyebrow">Around the table</p><h3 class="panel-title">Seat order</h3><p>${me.host ? 'Arrange these seats to match your circle around the table.' : 'Seat numbers follow the circle around the table.'}</p></div><span class="count-pill">${readyCount}/${count} ready</span></div>${playerList(false, me.host)}</section></aside></div>`, code);
+    }
+    function playerList(showCards, seatControls = false) {
+      const { players, me } = S;
+      const aroundTable = [...players].sort((a, b) => a.seat - b.seat);
+      return `<div class="player-list">${aroundTable.map((player, index) => {
+        const isMe = player.id === me.id;
+        const allegiance = player.cards?.[0];
+        const status = showCards ? (allegiance ? roleInfo[allegiance]?.name : 'No allegiance') : S.phase === 'lobby' ? (player.ready ? 'Ready' : 'At the table') : player.alive === false ? 'Eliminated' : 'Alive';
+        const cards = showCards ? `<span class="player-cards">${(player.cards || []).filter(Boolean).map(card => `<span class="mini-card">${roleInfo[card]?.glyph || '✦'}</span>`).join('')}</span>` : '';
+        const controls = seatControls ? `<span class="seat-controls"><button class="seat-button" aria-label="Move ${esc(player.name)} one seat earlier" onclick="act('moveSeat',{target:'${player.id}',value:-1})">↑</button><button class="seat-button" aria-label="Move ${esc(player.name)} one seat later" onclick="act('moveSeat',{target:'${player.id}',value:1})">↓</button></span>` : '';
+        return `<div class="player-row"><span class="avatar" aria-label="Seat ${index + 1}">${index + 1}</span><span class="player-copy"><span class="player-name">${esc(player.name)} ${isMe ? '<span class="you-tag">You</span>' : ''}</span><span class="player-meta">${status}${player.id === S.players[0].id ? ' · Leader' : ''}</span></span><span class="status-dot ${player.alive === false ? 'out' : ''}" aria-label="${player.alive === false ? 'eliminated' : 'living'}"></span>${cards}${controls}</div>`;
+      }).join('')}</div>`;
+    }
+    function ownHand() {
+      const role = S.me.allegiance;
+      const power = S.me.power;
+      const masonNames = (S.me.masons || []).map(id => esc(S.players.find(player => player.id === id)?.name || 'Mason'));
+      return `<section class="panel"><div class="panel-head"><div><p class="eyebrow">Your hand</p><h2 class="panel-title">Keep these close.</h2><p>Your cards are face-up on your phone. Other players can only see their own.</p></div><span class="count-pill">${S.me.alive ? 'In play' : 'Eliminated'}</span></div><p class="hand-label">Allegiance card</p><div class="hand">${cardFace(role, null, { shake: S.phase === 'reveal' })}${power ? `<div><p class="hand-label">Power card</p>${cardFace(power, null, { shake: S.phase === 'reveal' })}</div>` : ''}</div>${masonNames.length ? `<div class="notice" style="margin-top:12px"><span class="notice-icon">◈</span><span>Your fellow Mason${masonNames.length === 1 ? ' is' : 's are'} ${masonNames.join(', ')}.</span></div>` : ''}</section>`;
+    }
+    function actionChoice(player, type, note = '') {
+      return `<button class="choice" onclick="act('${type}',{target:'${player.id}'})"><span class="choice-glyph">${player.wolf ? '🐺' : '✦'}</span><span class="choice-name">${esc(player.name)}${note ? `<br><span class="choice-note">${note}</span>` : ''}</span><span class="choice-mark">→</span></button>`;
+    }
+    function alivePanel() {
+      const alive = S.players.filter(player => player.alive);
+      return `<section class="panel"><div class="panel-head"><div><p class="eyebrow">The village</p><h3 class="panel-title">Still standing</h3></div><span class="count-pill">${alive.length} alive</span></div>${playerList(false)}</section>`;
+    }
+    function gameActions() {
+      const { me, phase, step, nomination: n } = S;
+      const alive = S.players.filter(player => player.alive);
+      const others = alive.filter(player => player.id !== me.id);
+      const findName = id => esc(S.players.find(player => player.id === id)?.name || 'Unknown player');
+      if (phase === 'reveal') {
+        return `<section class="panel"><p class="eyebrow">First night is near</p><h2>Read your cards.</h2><p class="lede">Your cards stay visible on this phone. When you’re ready, tap below and turn your attention to the table.</p>${me.ready ? `<div class="notice"><span class="notice-icon">✓</span><span>You’re ready. Waiting for everyone else to settle in.</span></div>` : `<button class="button primary full" onclick="act('ready')">I’m ready for nightfall <span aria-hidden="true">→</span></button>`}</section>`;
+      }
+      if (!me.alive) {
+        return `<section class="panel"><p class="eyebrow">Your story continues</p><h2>You’re out of the village.</h2><p class="lede">Keep your cards to yourself and stay quiet while the living players finish the game.</p>${me.host && phase === 'day' ? `<div class="actions"><button class="button primary full" onclick="act('endDay')">Call the next night</button></div>` : ''}</section>`;
+      }
+      if (phase === 'night') {
+        if (step === 'masons' && me.power === 'masons') {
+          const partnerNames = (me.masons || []).map(id => findName(id));
+          return `<section class="panel"><p class="eyebrow">Masons awake · first night</p><h2>You know each other now.</h2><div class="end-banner"><p style="margin:0;color:var(--cream)">Your fellow Mason is <strong>${partnerNames[0] || 'the other Mason'}</strong>. Remember this for the rest of the game.</p></div><p class="footnote">The leader will close this night step shortly.</p></section>`;
+        }
+        if (step === 'wolves' && me.allegiance === 'werewolf') {
+          const targets = alive.filter(player => !player.wolf);
+          const pickers = S.players.filter(player => player.wolf && player.pick);
+          const selected = pickers.length ? S.players.find(player => player.id === pickers[0].pick)?.id : null;
+          return `<section class="panel"><p class="eyebrow">Werewolves awake</p><h2>Agree on a target.</h2><p class="lede">Every living werewolf must choose the same victim. Your picks are visible to the pack only.</p>${pickers.length ? `<div class="notice" style="margin-bottom:15px"><span class="notice-icon">✦</span><span>${pickers.map(p => `${esc(p.name)} chose ${findName(p.pick)}`).join(' · ')}</span></div>` : ''}<div class="choice-grid">${targets.map(player => `<button class="choice ${player.id === selected ? 'selected' : ''}" onclick="act('pick',{target:'${player.id}'})"><span class="choice-glyph">${player.id === selected ? '✓' : '✦'}</span><span class="choice-name">${esc(player.name)}<br><span class="choice-note">${pickers.filter(p => p.pick === player.id).length} pack picks</span></span></button>`).join('')}</div></section>`;
+        }
+        if (step && step === me.power && me.power === 'seer') {
+          if (me.seen) return `<section class="panel"><p class="eyebrow">Seer’s vision</p><h2>The answer is yours.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(me.seen)}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
+          return `<section class="panel"><p class="eyebrow">Seer awake</p><h2>Choose one to inspect.</h2><p class="lede">The card will tell you only whether this player is a werewolf.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;
+        }
+        return `<section class="panel"><p class="eyebrow">Night · listen for your cue</p><h2>The village is sleeping.</h2><div class="notice"><span class="notice-icon">☾</span><span>Leave your phone face-up and listen to the party leader’s prompts. The night will move on its own.</span></div></section>`;
+      }
+      if (phase === 'day') {
+        if (!n) return `<section class="panel"><p class="eyebrow">Day · open discussion</p><h2>Who should face the vote?</h2><p class="lede">Choose a living player to nominate. A second player must support the nomination before voting starts.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'nominate')).join('')}</div>${me.host ? `<div class="rule-line"></div><button class="button full" onclick="act('endDay')">Call night without a vote</button>` : ''}</section>`;
+        const canSecond = me.id !== n.by && me.id !== n.target;
+        return `<section class="panel"><p class="eyebrow">A nomination is on the table</p><h2>${findName(n.target)} is accused.</h2><p class="lede">${findName(n.by)} nominated ${findName(n.target)}. A different player must second it to open the vote.</p><div class="end-banner"><p style="margin:0;color:var(--cream)"><strong>${findName(n.by)}</strong> has named <strong>${findName(n.target)}</strong>.</p></div><div class="actions">${canSecond ? `<button class="button primary" onclick="act('second')">Second this nomination</button>` : ''}${(me.id === n.by || me.host) ? `<button class="button" onclick="act('withdraw')">Withdraw nomination</button>` : ''}</div>${me.host ? `<p class="footnote">You can also call the next night without a vote.</p><button class="button full" onclick="act('endDay')">Call night without a vote</button>` : ''}</section>`;
+      }
+      if (phase === 'vote') {
+        const target = S.players.find(player => player.id === n.target);
+        const voted = Number(n.cast || 0), total = alive.length, threshold = Math.floor(total / 2) + 1;
+        const progress = total ? Math.min(100, voted / total * 100) : 0;
+        return `<section class="panel"><p class="eyebrow">Village vote</p><h2>Vote on ${findName(n.target)}.</h2><p class="lede">A majority is ${threshold} of the ${total} living players. Your ballot stays private until everyone votes.</p><div class="vote-meter"><span style="width:${progress}%"></span></div><div class="deck-summary" style="margin:0;padding:0;border:0"><span>${voted} of ${total} ballots in</span><span>${threshold} yes votes needed</span></div>${me.vote === undefined ? `<div class="vote-buttons"><button class="button danger" onclick="act('vote',{value:true})">Yes, vote out ${esc(target?.name || 'player')}</button><button class="button" onclick="act('vote',{value:false})">No, let them stay</button></div>` : `<div class="notice" style="margin-top:16px"><span class="notice-icon">✓</span><span>Your ballot is locked in. Keep it private until the village is done.</span></div>`}</section>`;
+      }
+      return '';
+    }
+    function endGame() {
+      const winner = S.winner || 'The village is quiet.';
+      return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">The cards are revealed</p><h1>The game is over.</h1><p class="lede">The village can finally turn over every card.</p></div><span class="phase-chip">Final hand</span></section>
+        <div class="layout"><div class="stack"><section class="end-banner"><p class="eyebrow">The outcome</p><h2>${esc(winner)}</h2></section><section class="panel"><div class="panel-head"><div><p class="eyebrow">Every hand revealed</p><h3 class="panel-title">Cards at the table</h3></div></div>${playerList(true)}</section>${S.me.host ? `<button class="button primary full" onclick="act('again')">Shuffle for another game ↻</button>` : ''}</div>
+        <aside class="stack">${ownHand()}${eventLog()}</aside></div>`, S.code);
+    }
+    function eventLog() {
+      return `<section class="panel"><div class="panel-head"><div><p class="eyebrow">From the village</p><h3 class="panel-title">Night &amp; day</h3></div></div>${S.log.length ? `<div class="log-list">${S.log.map(line => `<div class="log-item"><span class="log-mark">${line.startsWith('The Bear growled') ? '🐻' : '✦'}</span><span>${esc(line)}</span></div>`).join('')}</div>` : '<div class="empty-state">No events yet.</div>'}</section>`;
+    }
+    function game() {
+      const [title, detail] = phaseCopy[S.phase] || ['The village waits', ''];
+      const icon = S.phase === 'night' ? '☾' : S.phase === 'day' ? '☀' : S.phase === 'vote' ? '⚖' : '✦';
+      return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">${S.phase === 'reveal' ? 'Deal complete' : `The village · ${S.phase}`}</p><h1>${title}</h1><p class="lede">${detail}</p></div><div class="hero-aside"><span class="phase-chip">${icon} ${S.phase}</span></div></section>
+        <div class="layout"><div class="stack">${ownHand()}${gameActions()}${eventLog()}</div><aside class="stack">${alivePanel()}</aside></div>`, S.code);
+    }
+    function render() {
+      if (!S) return home();
+      if (S.phase === 'lobby') app.innerHTML = lobby();
+      else if (S.phase === 'over') app.innerHTML = endGame();
+      else app.innerHTML = game();
+    }
+
+    socket.on('state', state => { S = state; render(); });
+    socket.on('say', text => {
+      if (!('speechSynthesis' in window)) return;
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 0.9;
+      speechSynthesis.speak(utterance);
+    });
+    socket.on('connect', () => {
+      const saved = JSON.parse(sessionStorage.getItem('ww') || 'null');
+      if (saved) socket.emit('join', saved, response => {
+        if (response.error) { sessionStorage.removeItem('ww'); home(); }
+      });
+      else home();
+    });
+  </script>
+</body>
+</html>
