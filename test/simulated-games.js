@@ -76,11 +76,14 @@ function assertNoLeaks(room) {
     const state = player.state;
     if (!state) continue;
     assert.equal(state.phase === 'over', false, 'use a separate end-state assertion');
+    assert.equal(state.gameSummary, undefined, 'the play-by-play leaked before the game ended');
+    assert.equal(state.me.toughGirlWounded, undefined, 'Tough Girl delayed death was disclosed to a player');
     for (const p of state.players) {
       assert.equal(p.allegiance, undefined, 'other players’ allegiance leaked');
       assert.equal(p.power, undefined, 'other players’ power leaked');
       assert.equal(p.cards, undefined, 'cards leaked before game end');
       assert.equal(p.readings, undefined, 'role reading history leaked onto another player');
+      assert.equal(p.toughGirlWounded, undefined, 'Tough Girl status leaked onto another player');
       if (role(room, player.state.me.id) !== 'werewolf') assert.notEqual(p.wolf, true, 'wolf list leaked');
       if (role(room, player.state.me.id) !== 'werewolf' || state.step !== 'wolves')
         assert.equal(p.pick, undefined, 'wolf picks leaked out of turn');
@@ -378,6 +381,18 @@ async function createPowerRoom(prefix, power, count = 6) {
   assert.fail(`could not deal ${power} to a Villager after 12 attempts`);
 }
 
+async function createKamikazeRoom() {
+  for (let attempt = 1; attempt <= 12; attempt++) {
+    const room = await makeRoom(6, 0, `KW${attempt}`, 1, candidate => {
+      const kamikaze = candidate.players.find(p => p.state.me.power === 'kamikazewolf');
+      const seer = candidate.players.find(p => p.state.me.power === 'seer');
+      return kamikaze?.state.me.allegiance === 'werewolf' && !!seer && seer !== kamikaze;
+    }, { seer: true, kamikazewolf: true });
+    if (room) return room;
+  }
+  assert.fail('could not deal Kamikaze Wolf to the Werewolf allegiance');
+}
+
 async function newPowerRules() {
   const seerless = { seer: false };
 
@@ -424,6 +439,58 @@ async function newPowerRules() {
   assert.deepEqual(persistentSeer.state.me.readings[0], firstReading, 'first Seer reading was lost after the next night');
   assert.equal(persistentSeer.state.me.readings[1].night, 2);
   assertNoLeaks(room);
+
+  // A Tough Girl survives the wolf's first attack, then dies after the next night.
+  room = await createPowerRoom('TG', 'toughgirl', 6);
+  const toughGirl = room.players.find(p => p.state.me.power === 'toughgirl');
+  await finishNightWithPowers(room, toughGirl.state.me.id);
+  assert.equal(toughGirl.state.me.alive, true, 'Tough Girl died on the initial wolf attack');
+  assert.equal(toughGirl.state.me.toughGirlWounded, undefined, 'Tough Girl was explicitly told about the delayed death');
+  assertNoLeaks(room);
+  await endDay(room);
+  const nextWolfVictim = room.players.find(p => p.state.me.alive && p !== toughGirl && p.state.me.allegiance !== 'werewolf');
+  await finishNightWithPowers(room, nextWolfVictim.state.me.id);
+  assert.equal(toughGirl.state.me.alive, false, 'Tough Girl did not die after the following night');
+
+  // Witch's blanket save can prevent the Tough Girl's delayed death that night.
+  let savedToughGirlRoom;
+  for (let attempt = 1; attempt <= 12 && !savedToughGirlRoom; attempt++) {
+    savedToughGirlRoom = await makeRoom(7, 0, `TS${attempt}`, 1, candidate =>
+      candidate.players.some(p => p.state.me.power === 'toughgirl' && p.state.me.allegiance === 'villager'),
+    { toughgirl: true, witch: true });
+  }
+  assert.ok(savedToughGirlRoom, 'could not deal Tough Girl with Witch');
+  const savedToughGirl = savedToughGirlRoom.players.find(p => p.state.me.power === 'toughgirl');
+  const firstAttackVictim = savedToughGirl.state.me.id;
+  await finishNightWithPowers(savedToughGirlRoom, firstAttackVictim);
+  assert.equal(savedToughGirl.state.me.alive, true, 'Tough Girl died on the attack night before the save test');
+  await endDay(savedToughGirlRoom);
+  const secondAttackVictim = savedToughGirlRoom.players.find(p => p.state.me.alive && p !== savedToughGirl && p.state.me.allegiance !== 'werewolf');
+  await finishNightWithPowers(savedToughGirlRoom, secondAttackVictim.state.me.id, { witchChoice: 'save' });
+  assert.equal(savedToughGirl.state.me.alive, true, 'Witch save did not prevent the delayed Tough Girl death');
+  assert.equal(savedToughGirl.state.me.toughGirlWounded, undefined, 'delayed-death state leaked to Tough Girl');
+
+  // A lone Villager Tough Girl beats a lone Werewolf at parity.
+  room = await createPowerRoom('TW', 'toughgirl', 4);
+  const lastToughGirl = room.players.find(p => p.state.me.power === 'toughgirl');
+  const firstVictim = room.players.find(p => p !== lastToughGirl && p.state.me.allegiance !== 'werewolf');
+  await finishNightWithPowers(room, firstVictim.state.me.id);
+  const finalVillager = room.players.find(p => p.state.me.alive && p !== lastToughGirl && p.state.me.allegiance === 'villager');
+  assert.ok(finalVillager, 'test deal did not leave a second Villager to vote out');
+  const result = await callVote(room, finalVillager.state.me.id, new Set(living(room)));
+  assert.equal(result, 'over');
+  assert.match(room.players[0].state.winner, /Villagers win/, 'lone Villager Tough Girl should beat one Werewolf');
+
+  // The Seer checking a Kamikaze Wolf kills both of them at nightfall.
+  room = await createKamikazeRoom();
+  const kamikaze = room.players.find(p => p.state.me.power === 'kamikazewolf');
+  const checkingSeer = room.players.find(p => p.state.me.power === 'seer');
+  assert.equal(kamikaze.state.me.allegiance, 'werewolf', 'Kamikaze Wolf was not dealt to a Werewolf');
+  const regularVictim = room.players.find(p => p.state.me.allegiance !== 'werewolf');
+  await finishNightWithPowers(room, regularVictim.state.me.id, { seerTarget: kamikaze.state.me.id });
+  assert.equal(kamikaze.state.me.alive, false, 'Kamikaze Wolf survived a Seer check');
+  assert.equal(checkingSeer.state.me.alive, false, 'Seer survived checking the Kamikaze Wolf');
+  assert.match(checkingSeer.state.me.seen, /is a werewolf/, 'Seer did not learn the target was a Werewolf');
 
   // Silenced player cannot cast a ballot but still counts in majority threshold.
   room = await createPowerRoom('SL', 'silencer', 6);
@@ -566,7 +633,15 @@ async function wolfWinAndStrictMajority() {
 function assertEndCards(room) {
   for (const player of room.players) {
     for (const p of player.state.players) assert.ok(Array.isArray(p.cards), 'end-game cards were not revealed');
+    assert.ok(player.state.gameSummary, 'end-game play-by-play was not revealed');
+    assert.equal(player.state.gameSummary.cards.length, room.players.length, 'final card roster is incomplete');
+    assert.ok(player.state.gameSummary.events.length, 'play-by-play is empty');
   }
+  const events = room.players[0].state.gameSummary.events;
+  assert.ok(events.some(event => event.kind === 'Secret revealed' && /Seer/.test(event.text)),
+    'play-by-play did not reveal hidden night actions');
+  assert.ok(events.some(event => /was voted out|survived the vote/.test(event.text)),
+    'play-by-play did not include vote resolution');
 }
 
 async function main() {
@@ -578,7 +653,7 @@ async function main() {
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();
-  console.log('Passed: win conditions; reconnects and turn checks; hidden information; strict majority; Bear and Masons; Witch, Soothsayer, Silencer, Hunter, Cutthroat; two vote eliminations.');
+  console.log('Passed: win conditions; reconnects and turn checks; hidden information; strict majority; Bear, Masons, Tough Girl, Kamikaze Wolf; other powers; two vote eliminations.');
 }
 
 main().catch(error => {

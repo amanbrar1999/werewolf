@@ -15,6 +15,8 @@
 - A Witch may use one potion per game: kill one player that night, or blanket-save everyone from all deaths that night. The Witch may keep the potion unused.
 - A Silencer chooses one player each night. That player cannot speak, nominate, second, or vote during the following day; they still count toward the majority threshold.
 - A Hunter chooses one living player to take with them whenever they die, regardless of the cause. Hunter deaths can trigger another Hunter choice.
+- Tough Girl survives the first wolf attack and dies at dawn after the following night. A Witch's blanket save can prevent that night's deaths. If exactly one Werewolf and one Villager-aligned Tough Girl remain, Villagers win.
+- Kamikaze Wolf is dealt only to a Werewolf. If the Seer checks them, both die that night.
 - A Cutthroat may once per game kill one living player in either adjacent seat, at any point during the night, discussion, or vote. The kill interrupts an active nomination or vote. A Cutthroat kill is not a vote elimination.
 - Masons is a paired power: enabling it adds exactly two Masons cards. Both are guaranteed to have Villager allegiance and learn each other's identity during the first night only.
 - Bear is a passive power card. At dawn, everyone sees either a growl (if a living Bear has a living werewolf in an adjacent seat) or a quiet signal. A dead or absent Bear never growls; the quiet signal must not reveal whether the Bear is dead or in play. The Bear does not take an action or wake during the night.
@@ -24,11 +26,12 @@
 - The Tanner is a lone role and wins only when eliminated by a vote.
 - Werewolves win when living werewolves equal or outnumber all other living players. Villagers win when no living werewolves remain.
 - Each player sees their own allegiance and power cards face-up on their phone as soon as the deck is dealt. Other players' cards remain private until the game ends.
+- At game end, everyone receives the full final card roster and a chronological play-by-play. It includes night calls and actions, Bear signals, nominations, seconders, individual ballots, eliminations, power-triggered kills, and the winner. Keep the log server-side during play; reveal it only with the end-game summary. Spoken table discussion is not recorded.
 - New powers may be added to the `POWERS` registry in `server.js`; powers that change kills or votes will need lifecycle hooks before they are implemented.
 
 ## Development
 
 - Run `npm install` to install dependencies and `npm start` to serve the game at `http://localhost:3000`.
-- Run `npm test` for simulated multiplayer games covering win conditions, reconnect behavior, turn validation, vote privacy, hidden information, Bear seat detection, Mason pairing, the newer powers, and two vote eliminations.
+- Run `npm test` for simulated multiplayer games covering win conditions, reconnect behavior, turn validation, vote privacy, hidden information, the end-game play-by-play reveal, Bear seat detection, Mason pairing, Tough Girl timing and parity, Kamikaze Wolf dealing and Seer interaction, the other powers, and two vote eliminations.
 - Game state is currently held in memory. A process restart ends all active lobbies.
 - Known follow-up gaps: closing a tab can lose a seat if its session token is unavailable; a disconnected player can stall play; there is no lobby leave or kick action; and future powers that modify kills or votes need hooks.

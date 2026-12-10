@@ -116,6 +116,8 @@
     .playing-card.silencer { background: linear-gradient(145deg, #e1e7e6, #c3d0cd); }
     .playing-card.hunter { background: linear-gradient(145deg, #eee0d4, #d9c4b0); }
     .playing-card.cutthroat { background: linear-gradient(145deg, #eedbd5, #d9b7ad); }
+    .playing-card.toughgirl { background: linear-gradient(145deg, #f0dfcd, #d8b89d); }
+    .playing-card.kamikazewolf { background: linear-gradient(145deg, #e0b2a6, #a8463e); }
     .card-topline { display: flex; align-items: center; justify-content: space-between; color: #526050; font-size: 8px; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; }
     .card-number { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid rgba(24,36,29,.22); border-radius: 50%; font-family: Georgia, serif; font-size: 11px; }
     .card-art { display: grid; flex: 1; place-items: center; min-height: 48px; color: #26372b; }
@@ -134,6 +136,8 @@
     .card-illustration.silencer-art .ink { fill: #46585a; }
     .card-illustration.hunter-art .ink { fill: #6a5140; }
     .card-illustration.cutthroat-art .ink { fill: #693e3b; }
+    .card-illustration.toughgirl-art .ink { fill: #644b3e; }
+    .card-illustration.kamikazewolf-art .ink { fill: #633632; }
     .card-name { margin: 0; font-family: Georgia, serif; font-size: clamp(15px, 2vw, 19px); font-weight: 700; letter-spacing: -.01em; }
     .card-rule { width: 100%; height: 1px; margin: 7px 0; background: rgba(24,36,29,.22); }
     .card-description { min-height: 30px; margin: 0; color: #475446; font-size: 9px; line-height: 1.35; }
@@ -188,6 +192,12 @@
     .vote-buttons .button { min-height: 58px; }
     .log-list { display: grid; gap: 10px; max-height: 310px; overflow: auto; padding-right: 3px; }
     .log-item { display: flex; gap: 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .play-by-play { display: grid; gap: 9px; }
+    .play-event { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: start; border: 1px solid rgba(239,230,206,.09); border-radius: 12px; padding: 11px 12px; background: rgba(255,255,255,.025); }
+    .play-event.secret { border-color: rgba(230,199,131,.17); background: rgba(230,199,131,.045); }
+    .play-number { color: var(--gold); font-size: 10px; font-weight: 800; text-align: right; }
+    .play-copy { min-width: 0; color: var(--cream); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+    .play-kind { display: block; margin-bottom: 3px; color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
     .reading-list { display: grid; gap: 8px; margin-top: 14px; }
     .reading-row { border: 1px solid rgba(230,199,131,.18); border-radius: 12px; padding: 10px 12px; background: rgba(230,199,131,.045); color: var(--cream); font-size: 12px; line-height: 1.5; }
     .reading-row strong { display: block; margin-bottom: 3px; color: var(--gold); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
@@ -274,6 +284,8 @@
       hunter: { name: 'Hunter', kind: 'hunter', caption: 'When you die, choose a living player to take with you.', type: 'POWER' },
       cutthroat: { name: 'Cutthroat', kind: 'cutthroat', caption: 'Once per game, kill a player sitting next to you at any time.', type: 'POWER' },
       silencer: { name: 'Silencer', kind: 'silencer', caption: 'Each night, choose someone who cannot speak or vote that day.', type: 'POWER' },
+      toughgirl: { name: 'Tough Girl', kind: 'toughgirl', caption: 'Survive a wolf attack through the day; die at dawn after the next night. A lone Villager Tough Girl beats one Werewolf.', type: 'POWER' },
+      kamikazewolf: { name: 'Kamikaze Wolf', kind: 'kamikazewolf', caption: 'Werewolf only. If checked by the Seer, both die that night.', type: 'POWER', wolfOnly: true },
     };
     const cardIllustrations = {
       werewolf: `<svg class="card-illustration werewolf-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="64" r="55" fill="#c1c9b7"/><path class="line" d="M23 42 18 18l26 13M117 42l5-24-26 13"/><path class="ink" d="M27 53 21 25l25 17Q70 29 94 42l25-17-6 30q8 13 3 31l-10 18-17-1-19 16-19-16-17 1-10-19q-5-20 3-32Z"/><path class="light" d="m45 67 16 6-17 7Zm50 0-16 6 17 7Z"/><path fill="#e6c783" d="m70 78-9 10 9 6 9-6Z"/><path class="mid" d="M55 100h30l-15 15Z"/></svg>`,
@@ -287,6 +299,8 @@
       hunter: `<svg class="card-illustration hunter-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#dfcdbb"/><path class="line" d="M39 22q62 41 0 82m4-41h67m-17-13 17 13-17 13"/><path class="ink" d="M30 22q11 7 18 0l-4 15 12 20-12 6-12-20Zm-2 86q14-13 13-28l16-12 12 12-20 17-7 13Z"/><circle class="light" cx="104" cy="63" r="5"/></svg>`,
       cutthroat: `<svg class="card-illustration cutthroat-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#e2c9c1"/><path class="ink" d="m72 18 10 55-12 10-8-7Z"/><path class="line" d="m68 79-25 31m16-34 15 12m-21-8 15 12"/><path class="mid" d="m80 22 28 44-26-9Z"/><path class="line" d="M93 91 48 40m8 1-8-14m8 14 14-8m-14 8-9 13"/><path class="light" d="m43 108 7-10 7 10Z"/></svg>`,
       silencer: `<svg class="card-illustration silencer-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#cdd8d5"/><path class="ink" d="M37 52q33-23 66 0v30q-33 23-66 0Z"/><path class="light" d="M48 67q22-12 44 0-22 14-44 0Z"/><path class="line" d="M42 68h56m-63 0 14-14m49 28-14-14"/><path class="mid" d="M56 87h28l-14 8Z"/><circle fill="#f4edda" cx="52" cy="47" r="3"/><circle fill="#f4edda" cx="88" cy="47" r="3"/></svg>`,
+      toughgirl: `<svg class="card-illustration toughgirl-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="64" r="54" fill="#dec9b7"/><path class="ink" d="M45 112q2-26 17-34l-8-10-18 8-10-9 25-20 15 9 10-16 10 2 4 22 24 12-6 11-25-8-8 12q17 10 20 31Z"/><circle class="mid" cx="68" cy="42" r="18"/><path class="light" d="m89 16 5 11 12 2-9 8 2 12-10-6-10 6 2-12-9-8 12-2Z"/><path class="line" d="M57 43q10 6 20 0m-15 9q6 4 12 0"/></svg>`,
+      kamikazewolf: `<svg class="card-illustration kamikazewolf-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="64" r="54" fill="#cf9b8e"/><path class="ink" d="M29 54 23 25l25 16q22-15 44 0l25-16-6 30q8 16-1 37l-17 15-23-9-23 9-17-15q-9-21-1-38Z"/><path class="light" d="m43 65 19 7-20 8Zm54 0-19 7 20 8Z"/><path class="line" d="M60 91q10 7 20 0M70 20v17m-8-10h16M23 104l10-10m84 10-10-10"/><path class="mid" d="m70 78-10 11 10 6 10-6Z"/></svg>`,
     };
     function cardIllustration(id) {
       return cardIllustrations[id] || cardIllustrations.villager;
@@ -413,7 +427,9 @@
       const selectedPowers = S.powers.filter(power => settings.powers[power.id]);
       const powerCardCount = selectedPowers.reduce((total, power) => total + (power.id === 'masons' ? 2 : 1), 0);
       const masonNeedsVillagers = Boolean(settings.powers.masons) && count - wolves - tanners < 2;
-      const canDeal = count >= 4 && wolves >= 1 && wolves + tanners <= count && wolves < count - wolves && !masonNeedsVillagers && powerCardCount <= count;
+      const wolfOnlyPowerCount = selectedPowers.filter(power => roleInfo[power.id]?.wolfOnly).length;
+      const wolfOnlyNeedsWerewolves = wolfOnlyPowerCount > wolves;
+      const canDeal = count >= 4 && wolves >= 1 && wolves + tanners <= count && wolves < count - wolves && !masonNeedsVillagers && !wolfOnlyNeedsWerewolves && powerCardCount <= count;
       const deckCount = wolves + tanners + villagers;
       const readyCount = players.filter(player => player.ready).length;
       const setup = me.host ? `<section class="panel">
@@ -429,9 +445,9 @@
           <span class="power-art" aria-hidden="true">${cardIllustration(power.id)}</span><span><strong>${esc(power.name)}</strong><small>${esc(roleInfo[power.id]?.caption || 'A secret ability for the night.')}</small></span><span class="power-check">${settings.powers[power.id] ? '✓' : '+'}</span>
         </button>`).join('')}</div>
         <div class="deck-summary"><span><strong>${deckCount}</strong> allegiance cards · <strong>${powerCardCount}</strong> power cards</span>${deckFan(deckCount + powerCardCount)}</div>
-        ${!canDeal ? `<div class="notice" style="margin-top:14px"><span class="notice-icon">!</span><span>${count < 4 ? 'Invite at least four players to begin.' : wolves < 1 ? 'Choose at least one werewolf.' : wolves + tanners > count ? 'There are more allegiance cards than players.' : masonNeedsVillagers ? 'Masons needs at least two Villager allegiance cards.' : powerCardCount > count ? 'There are more power cards than players.' : 'Werewolves must start outnumbered by everyone else.'}</span></div>` : ''}
+        ${!canDeal ? `<div class="notice" style="margin-top:14px"><span class="notice-icon">!</span><span>${count < 4 ? 'Invite at least four players to begin.' : wolves < 1 ? 'Choose at least one werewolf.' : wolves + tanners > count ? 'There are more allegiance cards than players.' : masonNeedsVillagers ? 'Masons needs at least two Villager allegiance cards.' : wolfOnlyNeedsWerewolves ? 'Add one Werewolf for each wolf-only power.' : powerCardCount > count ? 'There are more power cards than players.' : 'Werewolves must start outnumbered by everyone else.'}</span></div>` : ''}
         <div class="actions"><button class="button primary full" onclick="act('start')" ${canDeal ? '' : 'disabled'}>Shuffle &amp; deal the cards <span aria-hidden="true">↗</span></button></div>
-        <p class="footnote">Everyone else receives a Villager card. Masons cards always go to Villagers; other powers may land on any allegiance.</p>
+        <p class="footnote">Everyone else receives a Villager card. Masons always go to Villagers, wolf-only powers go to Werewolves, and other powers may land on any allegiance.</p>
       </section>` : `<section class="panel"><p class="eyebrow">The party leader is building the deck</p><h2>Cards are on the table</h2><p class="lede">Once everyone has joined, the leader will choose the cards and deal the hands.</p><div class="hand" style="margin-top:18px">${cardFace('werewolf')}${cardFace('villager')}${cardFace('seer')}</div></section>`;
       return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">Lobby · ${esc(code)}</p><h1>Set the table.</h1><p class="lede">${me.host ? 'Build the card deck and deal when your village is ready.' : 'You have a seat. Wait for the party leader to finish the deck.'}</p></div><div class="hero-aside"><span class="phase-chip">${count} ${count === 1 ? 'player' : 'players'} joined</span></div></section>
         <div class="layout"><div class="stack">${setup}<section class="panel"><div class="panel-head"><div><p class="eyebrow">Share the invitation</p><h3 class="panel-title">Lobby code</h3><p>Everyone at the table joins with this code.</p></div></div><div class="code-box"><strong>${esc(code)}</strong><button class="button small" onclick="copyCode()">Copy code</button></div></section></div>
@@ -443,8 +459,9 @@
       return `<div class="player-list">${aroundTable.map((player, index) => {
         const isMe = player.id === me.id;
         const allegiance = player.cards?.[0];
-        const status = showCards ? (allegiance ? roleInfo[allegiance]?.name : 'No allegiance') : S.phase === 'lobby' ? (player.ready ? 'Ready' : 'At the table') : player.alive === false ? 'Eliminated' : `${player.silenced ? 'Silenced today' : 'Alive'}`;
-        const cards = showCards ? `<span class="player-cards">${(player.cards || []).filter(Boolean).map(card => `<span class="mini-card">${cardIllustration(card)}</span>`).join('')}</span>` : '';
+        const power = player.cards?.[1];
+        const status = showCards ? `${allegiance ? roleInfo[allegiance]?.name : 'No allegiance'} · ${power ? roleInfo[power]?.name || power : 'No power'}` : S.phase === 'lobby' ? (player.ready ? 'Ready' : 'At the table') : player.alive === false ? 'Eliminated' : `${player.silenced ? 'Silenced today' : 'Alive'}`;
+        const cards = showCards ? `<span class="player-cards">${(player.cards || []).filter(Boolean).map(card => `<span class="mini-card" role="img" aria-label="${esc(roleInfo[card]?.name || card)}" title="${esc(roleInfo[card]?.name || card)}">${cardIllustration(card)}</span>`).join('')}</span>` : '';
         const controls = seatControls ? `<span class="seat-controls"><button class="seat-button" aria-label="Move ${esc(player.name)} one seat earlier" onclick="act('moveSeat',{target:'${player.id}',value:-1})">↑</button><button class="seat-button" aria-label="Move ${esc(player.name)} one seat later" onclick="act('moveSeat',{target:'${player.id}',value:1})">↓</button></span>` : '';
         return `<div class="player-row"><span class="avatar" aria-label="Seat ${index + 1}">${index + 1}</span><span class="player-copy"><span class="player-name">${esc(player.name)} ${isMe ? '<span class="you-tag">You</span>' : ''}</span><span class="player-meta">${status}${player.id === S.players[0].id ? ' · Leader' : ''}</span></span><span class="status-dot ${player.alive === false ? 'out' : ''}" aria-label="${player.alive === false ? 'eliminated' : 'living'}"></span>${cards}${controls}</div>`;
       }).join('')}</div>`;
@@ -542,8 +559,12 @@
     function endGame() {
       const winner = S.winner || 'The village is quiet.';
       return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">The cards are revealed</p><h1>The game is over.</h1><p class="lede">The village can finally turn over every card.</p></div><span class="phase-chip">Final hand</span></section>
-        <div class="layout"><div class="stack"><section class="end-banner"><p class="eyebrow">The outcome</p><h2>${esc(winner)}</h2></section><section class="panel"><div class="panel-head"><div><p class="eyebrow">Every hand revealed</p><h3 class="panel-title">Cards at the table</h3></div></div>${playerList(true)}</section>${S.me.host ? `<button class="button primary full" onclick="act('again')">Shuffle for another game ↻</button>` : ''}</div>
+        <div class="layout"><div class="stack"><section class="end-banner"><p class="eyebrow">The outcome</p><h2>${esc(winner)}</h2></section>${playByPlay()}<section class="panel"><div class="panel-head"><div><p class="eyebrow">Every hand revealed</p><h3 class="panel-title">Cards at the table</h3></div></div>${playerList(true)}</section>${S.me.host ? `<button class="button primary full" onclick="act('again')">Shuffle for another game ↻</button>` : ''}</div>
         <aside class="stack">${ownHand()}${eventLog()}</aside></div>`, S.code);
+    }
+    function playByPlay() {
+      const events = S.gameSummary?.events || [];
+      return `<section class="panel"><div class="panel-head"><div><p class="eyebrow">Everything that happened</p><h3 class="panel-title">Full play-by-play</h3><p>Private actions and votes are revealed now, in the order they happened.</p></div><span class="count-pill">${events.length} events</span></div>${events.length ? `<div class="play-by-play">${events.map((event, index) => `<div class="play-event ${event.kind === 'Secret revealed' ? 'secret' : ''}"><span class="play-number">${String(index + 1).padStart(2, '0')}</span><span class="play-copy"><span class="play-kind">${esc(event.kind)}</span>${esc(event.text)}</span></div>`).join('')}</div>` : '<div class="empty-state">No play-by-play events were recorded.</div>'}</section>`;
     }
     function eventLog() {
       return `<section class="panel"><div class="panel-head"><div><p class="eyebrow">From the village</p><h3 class="panel-title">Night &amp; day</h3></div></div>${S.log.length ? `<div class="log-list">${S.log.map(line => `<div class="log-item"><span class="log-mark">${line.startsWith('The Bear growled') || line.startsWith('No Bear growl') ? '🐻' : '✦'}</span><span>${esc(line)}</span></div>`).join('')}</div>` : '<div class="empty-state">No events yet.</div>'}</section>`;
