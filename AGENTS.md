@@ -3,14 +3,23 @@
 ## Product design
 
 - This is a narrator-free, in-person Werewolf game. Players sit together and join the same lobby from their phones.
+- Mobile phones are the primary interface. Keep layouts readable and usable at 320px width: no horizontal page overflow, comfortable tap targets, safe-area padding, and cards that remain legible on small screens.
 - The server is authoritative. It owns the lobby, roles, game phases, votes, and win checks; clients receive only the state each player is allowed to know.
 - The party leader configures allegiance counts and which powers are in the deck. Remaining allegiance cards are villagers. Players may receive no power card.
 - Players have numbered seats in a circular order. The leader can arrange that order in the lobby to match the people around the table; the order locks when the game starts.
+- The product title is “Werewolf.” Allegiance cards use red for Werewolf, blue for Villager, and beige for Tanner.
 - At night, living werewolves must agree on one victim, including on the first night. The leader's device speaks the close/open-your-eyes prompts.
 - A Seer checks one player each night and learns only whether that player is a werewolf. The Seer acts on a night they are killed, and the Seer prompt still happens after the Seer has died so the table cannot infer their status.
+- Private Seer and Soothsayer readings are retained in the owner's reading history and remain visible on that player's screen throughout the game, including after elimination. No other player receives this history.
+- A Soothsayer acts on the first night only, choosing two other players and learning whether they share an allegiance. Tanner counts as Villager for this check.
+- A Witch may use one potion per game: kill one player that night, or blanket-save everyone from all deaths that night. The Witch may keep the potion unused.
+- A Silencer chooses one player each night. That player cannot speak, nominate, second, or vote during the following day; they still count toward the majority threshold.
+- A Hunter chooses one living player to take with them whenever they die, regardless of the cause. Hunter deaths can trigger another Hunter choice.
+- A Cutthroat may once per game kill one living player in either adjacent seat, at any point during the night, discussion, or vote. The kill interrupts an active nomination or vote. A Cutthroat kill is not a vote elimination.
 - Masons is a paired power: enabling it adds exactly two Masons cards. Both are guaranteed to have Villager allegiance and learn each other's identity during the first night only.
-- Bear is a passive power card. At dawn, a living Bear holder causes a public growl if either immediately adjacent seat in the circular order is occupied by a living werewolf. The Bear does not take an action or wake during the night.
-- During the day, one living player nominates another living player and a different living player seconds the nomination. A vote follows.
+- Bear is a passive power card. At dawn, everyone sees either a growl (if a living Bear has a living werewolf in an adjacent seat) or a quiet signal. A dead or absent Bear never growls; the quiet signal must not reveal whether the Bear is dead or in play. The Bear does not take an action or wake during the night.
+- Every night uses the same spoken prompt sequence for each active night role, whether that power is absent, its holder is dead, or its holder is alive. Absent and dead roles get a short randomized pause; living roles also get that minimum pause after acting. First-night-only powers are still only prompted on the first night.
+- During the day, one living player nominates another living player and a different living player seconds the nomination. A vote follows. Up to two passed votes can eliminate players per day; after the second elimination, night begins. Failed votes do not count toward that limit.
 - A majority is strictly more than half of all living players, including the nominee. A passed vote eliminates its target.
 - The Tanner is a lone role and wins only when eliminated by a vote.
 - Werewolves win when living werewolves equal or outnumber all other living players. Villagers win when no living werewolves remain.
@@ -20,6 +29,6 @@
 ## Development
 
 - Run `npm install` to install dependencies and `npm start` to serve the game at `http://localhost:3000`.
-- Run `npm test` for simulated multiplayer games covering win conditions, reconnect behavior, turn validation, vote privacy, hidden information, Bear seat detection, and Mason pairing.
+- Run `npm test` for simulated multiplayer games covering win conditions, reconnect behavior, turn validation, vote privacy, hidden information, Bear seat detection, Mason pairing, the newer powers, and two vote eliminations.
 - Game state is currently held in memory. A process restart ends all active lobbies.
 - Known follow-up gaps: closing a tab can lose a seat if its session token is unavailable; a disconnected player can stall play; there is no lobby leave or kick action; and future powers that modify kills or votes need hooks.

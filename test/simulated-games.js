@@ -80,6 +80,7 @@ function assertNoLeaks(room) {
       assert.equal(p.allegiance, undefined, 'other players’ allegiance leaked');
       assert.equal(p.power, undefined, 'other players’ power leaked');
       assert.equal(p.cards, undefined, 'cards leaked before game end');
+      assert.equal(p.readings, undefined, 'role reading history leaked onto another player');
       if (role(room, player.state.me.id) !== 'werewolf') assert.notEqual(p.wolf, true, 'wolf list leaked');
       if (role(room, player.state.me.id) !== 'werewolf' || state.step !== 'wolves')
         assert.equal(p.pick, undefined, 'wolf picks leaked out of turn');
@@ -89,6 +90,8 @@ function assertNoLeaks(room) {
       if (p.id !== player.id) assert.equal(p.seen, undefined, 'Seer result leaked');
     }
     if (player.state.me.power !== 'masons') assert.equal(player.state.me.masons, undefined, 'Mason identities leaked');
+    if (player.state.me.power !== 'witch') assert.equal(player.state.me.witchUsed, undefined, 'Witch usage leaked');
+    if (player.state.me.power !== 'cutthroat') assert.equal(player.state.me.cutthroatUsed, undefined, 'Cutthroat usage leaked');
   }
 }
 
@@ -157,8 +160,9 @@ async function finishNight(room, victimId) {
     const other = room.players.find(p => p.state.me.alive && p.state.me.id !== seer.state.me.id);
     assert.ok(other, 'Seer has no living target');
     act(seer, 'power', { target: other.state.me.id });
-    await waitUntil(() => seer.states.slice(seerWakeIndex + 1).some(s => typeof s.me.seen === 'string'), 'Seer result');
-    const result = seer.states.slice(seerWakeIndex + 1).find(s => typeof s.me.seen === 'string').me.seen;
+    const previousReadingCount = seer.state.me.readings.length;
+    await waitUntil(() => seer.state.me.readings.length > previousReadingCount && seer.state.me.powerActed, 'Seer result');
+    const result = seer.state.me.readings.at(-1).text;
     assert.equal(result.includes('is a werewolf'), other.state.me.allegiance === 'werewolf');
     act(seer, 'done');
   }
@@ -181,7 +185,7 @@ async function callVote(room, targetId, yesIds) {
   act(seconder, 'second');
   await waitUntil(() => room.players.every(p => p.state.phase === 'vote'), 'vote starts');
   assertNoLeaks(room);
-  const first = room.players.find(p => aliveIds.includes(p.state.me.id));
+  const first = room.players.find(p => aliveIds.includes(p.state.me.id) && !p.state.me.silenced);
   act(first, 'vote', { value: yesIds.has(first.state.me.id) });
   await waitUntil(() => first.state.nomination?.cast === 1, 'first ballot');
   const initialVote = first.state.me.vote;
@@ -191,10 +195,10 @@ async function callVote(room, targetId, yesIds) {
   assertNoLeaks(room);
   for (const player of room.players) {
     const id = player.state.me.id;
-    if (aliveIds.includes(id) && id !== first.state.me.id)
+    if (aliveIds.includes(id) && id !== first.state.me.id && !player.state.me.silenced)
       act(player, 'vote', { value: yesIds.has(id) });
   }
-  await waitUntil(() => room.players.every(p => p.state.phase === 'day' || p.state.phase === 'over'), 'vote resolves');
+  await waitUntil(() => room.players.every(p => ['day', 'over', 'night'].includes(p.state.phase) && p.state.step !== 'hunter'), 'vote resolves');
   return room.players[0].state.phase;
 }
 
@@ -246,6 +250,63 @@ async function finishNightWithoutSeer(room, victimId) {
   assert.equal(room.players.find(p => p.state.me.id === victimId).state.me.alive, false);
 }
 
+async function finishNightWithPowers(room, wolfVictimId, options = {}) {
+  const host = room.players[0];
+  const start = new Map(room.players.map(p => [p, p.states.length]));
+  for (const wolf of room.players.filter(p => p.state.me.allegiance === 'werewolf'))
+    act(wolf, 'pick', { target: wolfVictimId });
+
+  while (host.state.phase === 'night') {
+    await waitUntil(() => host.state.phase !== 'night' || (host.state.step && host.state.step !== 'wolves'),
+      'next night role');
+    if (host.state.phase !== 'night') break;
+    const step = host.state.step;
+    const holder = room.players.find(p => p.state.me.power === step);
+    if (step === 'masons' || !holder || !holder.state.me.alive) {
+      if (step === 'hunter') {
+        const hunter = room.players.find(p => p.state.me.hunterPending);
+        const target = room.players.find(p => p.state.me.id === options.hunterTarget) ||
+          room.players.find(p => p.state.me.alive && p !== hunter);
+        if (hunter && target) act(hunter, 'hunter', { target: target.state.me.id });
+        await waitUntil(() => host.state.phase !== 'night' || host.state.step !== 'hunter', 'Hunter choice');
+        continue;
+      }
+      await waitUntil(() => host.state.phase !== 'night' || host.state.step !== step, `${step} finishes`);
+      continue;
+    }
+    if (step === 'hunter') {
+      const target = room.players.find(p => p.state.me.alive);
+      if (target) act(holder, 'hunter', { target: target.state.me.id });
+    } else if (step === 'seer') {
+      const target = options.seerTarget || room.players.find(p => p.state.me.alive && p !== holder)?.state.me.id;
+      if (target) {
+        const previousReadingCount = holder.state.me.readings.length;
+        act(holder, 'power', { target });
+        await waitUntil(() => holder.state.me.readings.length > previousReadingCount && holder.state.me.powerActed, 'Seer result');
+        act(holder, 'done');
+      }
+    } else if (step === 'soothsayer') {
+      const pair = options.soothsayerPair || room.players.filter(p => p.state.me.alive && p !== holder).slice(0, 2).map(p => p.state.me.id);
+      const previousReadingCount = holder.state.me.readings.length;
+      act(holder, 'power', { target: pair[0], target2: pair[1] });
+      await waitUntil(() => holder.state.me.readings.length > previousReadingCount && holder.state.me.powerActed, 'Soothsayer result');
+      act(holder, 'done');
+    } else if (step === 'witch') {
+      const choice = options.witchChoice;
+      if (choice === 'save') act(holder, 'witch', { value: 'save' });
+      else if (choice === 'kill') act(holder, 'witch', { value: 'kill', target: options.witchTarget });
+      else act(holder, 'done');
+    } else if (step === 'silencer') {
+      const target = options.silencerTarget || room.players.find(p => p.state.me.alive && p !== holder)?.state.me.id;
+      if (target) act(holder, 'power', { target });
+    }
+    await waitUntil(() => host.state.phase !== 'night' || host.state.step !== step, `${step} completes`);
+  }
+  await waitUntil(() => room.players.every(p => ['day', 'over'].includes(p.state.phase) && p.state.step !== 'hunter'),
+    `dawn completes: ${room.players.map(p => `${p.name}=${p.state.phase}/${p.state.step}`).join(',')}`);
+  return { start };
+}
+
 async function bearAdjacency() {
   let room;
   for (let attempt = 1; attempt <= 10 && !room; attempt++) {
@@ -272,6 +333,26 @@ async function bearAdjacency() {
     'the party leader should hear the Bear growl announcement');
 }
 
+async function roleNeutralNightCalls() {
+  const room = await makeRoom(5, 0, 'RN', 1, () => true, {});
+  await finishNightWithoutSeer(room, pickVictim(room));
+  const prompts = room.players[0].says.join('\n');
+  for (const roleName of ['Masons', 'Soothsayer', 'Seer', 'Witch', 'Silencer']) {
+    assert.ok(prompts.includes(`${roleName}, open your eyes`), `${roleName} prompt was omitted when the power was absent`);
+  }
+
+  const bearRoom = await createPowerRoom('BD', 'bear', 6);
+  const bear = bearRoom.players.find(p => p.state.me.power === 'bear');
+  await finishNightWithPowers(bearRoom, bear.state.me.id);
+  assert.equal(bear.state.me.alive, false, 'Bear should be dead for the quiet-signal check');
+  assert.ok(bearRoom.players[0].state.log.some(line => line === 'No Bear growl was heard today.'),
+    'a dead Bear should produce the same visible quiet signal');
+  assert.ok(bearRoom.players[0].says.some(line => line.includes('No Bear growl is heard.')),
+    'the party leader should speak the quiet Bear signal');
+  assert.ok(!bearRoom.players[0].state.log.some(line => /Bear.{0,20}(dead|died|eliminated)/i.test(line)),
+    'the quiet signal must not reveal that the Bear died');
+}
+
 async function masonPairing() {
   const room = await makeRoom(6, 1, 'M', 1, () => true, { masons: true });
   const masons = room.players.filter(p => p.state.me.power === 'masons');
@@ -284,6 +365,135 @@ async function masonPairing() {
   await new Promise(resolve => setTimeout(resolve, 30));
   assert.ok(room.players.every(p => !p.states.slice(nextNightStart.get(p)).some(s => s.step === 'masons')),
     'Masons should only wake on the first night');
+}
+
+async function createPowerRoom(prefix, power, count = 6) {
+  for (let attempt = 1; attempt <= 12; attempt++) {
+    const room = await makeRoom(count, 0, `${prefix}${attempt}`, 1, candidate => {
+      const holder = candidate.players.find(p => p.state.me.power === power);
+      return !!holder && holder.state.me.allegiance !== 'werewolf';
+    }, { [power]: true });
+    if (room) return room;
+  }
+  assert.fail(`could not deal ${power} to a Villager after 12 attempts`);
+}
+
+async function newPowerRules() {
+  const seerless = { seer: false };
+
+  // Witch save is blanket, private usage stays private, and usage is one-time.
+  let room = await createPowerRoom('WS', 'witch', 6);
+  let witch = room.players.find(p => p.state.me.power === 'witch');
+  const victim = pickVictim(room, ['witch']);
+  await finishNightWithPowers(room, victim, { witchChoice: 'save' });
+  assert.equal(room.players.find(p => p.state.me.id === victim).state.me.alive, true, 'Witch save did not prevent the night kill');
+  assert.equal(witch.state.me.witchUsed, true, 'Witch save did not consume potion');
+  assertNoLeaks(room);
+
+  room = await createPowerRoom('WK', 'witch', 6);
+  witch = room.players.find(p => p.state.me.power === 'witch');
+  const witchTarget = room.players.find(p => p !== witch && p.state.me.allegiance !== 'werewolf');
+  const wolfTarget = room.players.find(p => p !== witch && p !== witchTarget && p.state.me.allegiance !== 'werewolf');
+  await finishNightWithPowers(room, wolfTarget.state.me.id,
+    { witchChoice: 'kill', witchTarget: witchTarget.state.me.id });
+  assert.equal(witchTarget.state.me.alive, false, 'Witch kill did not resolve');
+  assert.equal(wolfTarget.state.me.alive, false, 'Werewolf kill did not resolve alongside Witch kill');
+  assert.equal(witch.state.me.witchUsed, true, 'Witch kill did not consume potion');
+
+  // Soothsayer compares allegiance groups, with Tanner counted as Villager.
+  room = await createPowerRoom('SS', 'soothsayer', 6);
+  const seer = room.players.find(p => p.state.me.power === 'soothsayer');
+  const pair = room.players.filter(p => p !== seer && p.state.me.allegiance !== 'werewolf').slice(0, 2);
+  assert.equal(pair.length, 2);
+  await finishNightWithPowers(room, pickVictim(room), { soothsayerPair: pair.map(p => p.state.me.id) });
+  assert.match(seer.state.me.seen, /share an allegiance/, 'Soothsayer did not report matching Villager/Tanner group');
+  assert.equal(seer.state.me.readings.length, 1, 'Soothsayer result was not saved to private history');
+  assertNoLeaks(room);
+
+  // Seer history remains visible and intact across later nights.
+  room = await createPowerRoom('SH', 'seer', 7);
+  const persistentSeer = room.players.find(p => p.state.me.power === 'seer');
+  const firstNightVictim = room.players.find(p => p !== persistentSeer && p.state.me.allegiance !== 'werewolf');
+  await finishNightWithPowers(room, firstNightVictim.state.me.id);
+  const firstReading = persistentSeer.state.me.readings[0];
+  assert.equal(firstReading.night, 1);
+  await endDay(room);
+  const secondNightVictim = room.players.find(p => p !== persistentSeer && p.state.me.alive && p.state.me.allegiance !== 'werewolf');
+  await finishNightWithPowers(room, secondNightVictim.state.me.id);
+  assert.equal(persistentSeer.state.me.readings.length, 2, 'Seer history did not retain both nights');
+  assert.deepEqual(persistentSeer.state.me.readings[0], firstReading, 'first Seer reading was lost after the next night');
+  assert.equal(persistentSeer.state.me.readings[1].night, 2);
+  assertNoLeaks(room);
+
+  // Silenced player cannot cast a ballot but still counts in majority threshold.
+  room = await createPowerRoom('SL', 'silencer', 6);
+  const silencer = room.players.find(p => p.state.me.power === 'silencer');
+  const silentTarget = room.players.find(p => p !== silencer && p.state.me.allegiance !== 'werewolf');
+  const nightTarget = room.players.find(p => p.state.me.alive && p !== silentTarget && p.state.me.allegiance !== 'werewolf').state.me.id;
+  await finishNightWithPowers(room, nightTarget, { silencerTarget: silentTarget.state.me.id });
+  assert.equal(silentTarget.state.me.silenced, true, 'Silencer target was not marked for the day');
+  const wolfId = room.players.find(p => p.state.me.allegiance === 'werewolf').state.me.id;
+  const alive = living(room);
+  const proposer = room.players.find(p => alive.includes(p.state.me.id) && p.state.me.id !== wolfId && p !== silentTarget);
+  const seconder = room.players.find(p => alive.includes(p.state.me.id) && p.state.me.id !== wolfId && p !== proposer && p !== silentTarget);
+  act(proposer, 'nominate', { target: wolfId });
+  await waitUntil(() => room.players.every(p => p.state.nomination?.target === wolfId), 'silencer test nomination');
+  act(seconder, 'second');
+  await waitUntil(() => room.players.every(p => p.state.phase === 'vote'), 'silencer test vote');
+  act(silentTarget, 'vote', { value: true });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(silentTarget.state.me.vote, undefined, 'Silenced player cast a ballot');
+  for (const player of room.players) if (alive.includes(player.state.me.id) && player !== silentTarget)
+    act(player, 'vote', { value: true });
+  await waitUntil(() => room.players.every(p => p.state.phase === 'over'), 'villager win with silenced player excluded');
+  assert.match(room.players[0].state.winner, /Villagers win/);
+
+  // Hunter gets a choice after a night death and can take a second player.
+  room = await createPowerRoom('HN', 'hunter', 6);
+  const hunter = room.players.find(p => p.state.me.power === 'hunter');
+  const hunterVictim = hunter.state.me.id;
+  const followup = room.players.find(p => p.state.me.alive && p !== hunter && p.state.me.allegiance !== 'werewolf');
+  await finishNightWithPowers(room, hunterVictim, { hunterTarget: followup.state.me.id });
+  assert.equal(hunter.state.me.alive, false, 'Hunter night victim survived');
+  assert.equal(followup.state.me.alive, false, 'Hunter did not take their chosen target');
+
+  // Cutthroat can only kill an adjacent living seat and only once per game.
+  room = await createPowerRoom('CT', 'cutthroat', 6);
+  const cutthroat = room.players.find(p => p.state.me.power === 'cutthroat');
+  const seatById = new Map(room.players[0].state.players.map(p => [p.id, p.seat]));
+  const seats = [...room.players].sort((a, b) => seatById.get(a.state.me.id) - seatById.get(b.state.me.id));
+  const ci = seats.indexOf(cutthroat);
+  const adjacent = [seats[(ci + 1) % seats.length], seats[(ci + seats.length - 1) % seats.length]]
+    .find(p => p.state.me.allegiance !== 'werewolf');
+  const distant = seats[(ci + 3) % seats.length];
+  assert.ok(adjacent, 'Cutthroat has no adjacent non-werewolf target');
+  act(cutthroat, 'cutthroat', { target: distant.state.me.id });
+  await new Promise(resolve => setTimeout(resolve, 15));
+  assert.equal(distant.state.me.alive, true, 'Cutthroat killed a non-adjacent target');
+  act(cutthroat, 'cutthroat', { target: adjacent.state.me.id });
+  await waitUntil(() => cutthroat.state.me.cutthroatUsed, 'Cutthroat usage recorded');
+  assert.equal(adjacent.state.me.alive, true, 'night Cutthroat kill should resolve at dawn');
+  assert.equal(cutthroat.state.me.cutthroatUsed, true);
+  const otherAdjacent = seats[(ci + 1) % seats.length] === adjacent
+    ? seats[(ci + seats.length - 1) % seats.length]
+    : seats[(ci + 1) % seats.length];
+  act(cutthroat, 'cutthroat', { target: otherAdjacent.state.me.id });
+  await new Promise(resolve => setTimeout(resolve, 15));
+  assert.equal(otherAdjacent.state.me.alive, true, 'Cutthroat used more than once');
+  const wolfVictim = room.players.find(p => p !== cutthroat && p !== adjacent && p !== distant && p.state.me.allegiance !== 'werewolf');
+  await finishNightWithPowers(room, wolfVictim.state.me.id);
+  assert.equal(adjacent.state.me.alive, false, 'Cutthroat night kill did not resolve');
+  assertNoLeaks(room);
+
+  // Two passed votes in one day automatically advance the night.
+  room = await makeRoom(7, 0, 'DV', 1, () => true, seerless);
+  await finishNightWithoutSeer(room, pickVictim(room));
+  for (let i = 0; i < 2; i++) {
+    const target = room.players.find(p => p.state.me.alive && p.state.me.allegiance === 'villager');
+    const status = await callVote(room, target.state.me.id, new Set(living(room)));
+    if (i === 0) assert.equal(status, 'day', 'first passed vote should leave one elimination remaining');
+  }
+  await waitUntil(() => room.players.every(p => p.state.phase === 'night' && p.state.step === 'wolves'), 'second elimination advances night');
 }
 
 async function tannerWin() {
@@ -365,8 +575,10 @@ async function main() {
   await villagerWinAndSeerDyingNight();
   await wolfWinAndStrictMajority();
   await bearAdjacency();
+  await roleNeutralNightCalls();
   await masonPairing();
-  console.log('Passed: all win conditions; reconnects and turn checks; hidden information; strict majority; Bear seat detection; paired Masons.');
+  await newPowerRules();
+  console.log('Passed: win conditions; reconnects and turn checks; hidden information; strict majority; Bear and Masons; Witch, Soothsayer, Silencer, Hunter, Cutthroat; two vote eliminations.');
 }
 
 main().catch(error => {
