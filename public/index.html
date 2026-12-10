@@ -144,15 +144,21 @@
     .quantity { display: grid; width: min(100%, 205px); grid-template-columns: 38px 1fr 38px; align-items: center; gap: 7px; }
     .quantity strong { color: var(--cream); text-align: center; font-size: 13px; }
     .auto-count { width: min(100%, 205px); min-height: 38px; display: grid; place-items: center; border: 1px solid rgba(239,230,206,.12); border-radius: 12px; color: var(--muted); font-size: 11px; }
-    .power-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; }
+    .power-groups { display: grid; gap: 22px; }
+    .power-group { min-width: 0; }
+    .power-group-head { margin-bottom: 10px; }
+    .power-group-head h4 { margin: 0 0 3px; color: var(--gold); font-family: Georgia, serif; font-size: 17px; font-weight: 600; }
+    .power-group-head p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+    .power-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
     .power-option { position: relative; display: flex; min-height: 104px; align-items: center; gap: 12px; border: 1px solid rgba(239,230,206,.14); border-radius: 16px; padding: 13px; background: rgba(255,255,255,.025); color: var(--cream); cursor: pointer; text-align: left; }
     .power-option.selected { border-color: rgba(230,199,131,.62); background: rgba(230,199,131,.09); }
     .power-option input { position: absolute; opacity: 0; }
+    .power-option > span:nth-child(2) { min-width: 0; flex: 1; }
     .power-art { display: grid; flex: 0 0 43px; place-items: center; width: 43px; height: 57px; overflow: hidden; border: 1px solid rgba(239,230,206,.28); border-radius: 9px; background: linear-gradient(145deg, #d8cfe2, #a99bb7); color: #21271f; font-size: 23px; box-shadow: 0 4px 0 rgba(0,0,0,.2); }
     .power-art .card-illustration { width: 100%; max-height: 100%; }
     .power-option strong { display: block; margin-bottom: 4px; font-family: Georgia, serif; font-size: 16px; }
-    .power-option small { color: var(--muted); font-size: 10px; line-height: 1.35; }
-    .power-check { margin-left: auto; color: var(--gold); font-size: 18px; }
+    .power-option small { display: block; color: var(--muted); font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+    .power-check { flex: 0 0 18px; margin-left: auto; color: var(--gold); font-size: 18px; text-align: center; }
     .deck-summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 18px; border-top: 1px solid rgba(239,230,206,.11); padding-top: 15px; color: var(--muted); font-size: 12px; }
     .deck-summary strong { color: var(--cream); }
     .deck-fan { display: flex; align-items: center; padding-left: 7px; }
@@ -222,6 +228,9 @@
       .quantity { grid-template-columns: 34px 1fr 34px; gap: 5px; }
       .icon-button { width: 34px; min-height: 36px; border-radius: 10px; }
     }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+    }
     @media (max-width: 480px) {
       .shell { padding: max(15px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(36px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
       .topbar { flex-wrap: wrap; gap: 10px 12px; }
@@ -237,6 +246,7 @@
       .hero { gap: 10px; }
       .hero-aside .phase-chip { font-size: 9px; padding: 7px 9px; }
       .deck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .power-grid { grid-template-columns: 1fr; }
       .playing-card { padding: 8px; }
       .card-topline { font-size: 7px; }
       .card-number { width: 19px; height: 19px; font-size: 9px; }
@@ -278,7 +288,7 @@
       tanner: { name: 'Tanner', kind: 'tanner', caption: 'Win only if the village votes you out.', type: 'ALLEGIANCE' },
       seer: { name: 'Seer', kind: 'seer', caption: 'Each night, learn if one player is a wolf.', type: 'POWER' },
       bear: { name: 'Bear', kind: 'bear', caption: 'Growl at dawn if a living wolf sits beside you.', type: 'POWER' },
-      masons: { name: 'Masons', kind: 'masons', caption: 'Two villagers recognize each other on the first night.', type: 'POWER' },
+      masons: { name: 'Masons', kind: 'masons', caption: 'Two villagers recognize each other on the first night.', type: 'POWER', villagerOnly: true },
       soothsayer: { name: 'Soothsayer', kind: 'soothsayer', caption: 'On the first night, learn whether two players share an allegiance. Tanner counts as Villager.', type: 'POWER' },
       witch: { name: 'Witch', kind: 'witch', caption: 'Once per game, kill one player or save everyone from night deaths.', type: 'POWER' },
       hunter: { name: 'Hunter', kind: 'hunter', caption: 'When you die, choose a living player to take with you.', type: 'POWER' },
@@ -425,6 +435,11 @@
       const wolves = Number(settings.werewolves), tanners = Number(settings.tanners);
       const villagers = Math.max(0, count - wolves - tanners);
       const selectedPowers = S.powers.filter(power => settings.powers[power.id]);
+      const powerGroups = [
+        { title: 'Villager-only powers', note: 'Always dealt with Villager allegiance.', items: S.powers.filter(power => roleInfo[power.id]?.villagerOnly) },
+        { title: 'Werewolf-only powers', note: 'Always dealt with Werewolf allegiance.', items: S.powers.filter(power => roleInfo[power.id]?.wolfOnly) },
+        { title: 'Powers for both sides', note: 'Can go to Villagers or Werewolves; they may also be dealt to a Tanner.', items: S.powers.filter(power => !roleInfo[power.id]?.villagerOnly && !roleInfo[power.id]?.wolfOnly) },
+      ];
       const powerCardCount = selectedPowers.reduce((total, power) => total + (power.id === 'masons' ? 2 : 1), 0);
       const masonNeedsVillagers = Boolean(settings.powers.masons) && count - wolves - tanners < 2;
       const wolfOnlyPowerCount = selectedPowers.filter(power => roleInfo[power.id]?.wolfOnly).length;
@@ -441,9 +456,9 @@
         </div>
         <div class="rule-line"></div>
         <div class="panel-head"><div><p class="eyebrow">Optional cards</p><h3 class="panel-title">Powers in the deck</h3><p>Power cards are dealt separately. Masons adds two matching cards.</p></div></div>
-        <div class="power-grid">${S.powers.map(power => `<button type="button" class="power-option ${settings.powers[power.id] ? 'selected' : ''}" aria-pressed="${Boolean(settings.powers[power.id])}" onclick="togglePower('${power.id}')">
-          <span class="power-art" aria-hidden="true">${cardIllustration(power.id)}</span><span><strong>${esc(power.name)}</strong><small>${esc(roleInfo[power.id]?.caption || 'A secret ability for the night.')}</small></span><span class="power-check">${settings.powers[power.id] ? '✓' : '+'}</span>
-        </button>`).join('')}</div>
+        <div class="power-groups">${powerGroups.map(group => `<section class="power-group"><div class="power-group-head"><h4>${group.title}</h4><p>${group.note}</p></div><div class="power-grid">${group.items.map(power => `<button type="button" class="power-option ${settings.powers[power.id] ? 'selected' : ''}" aria-pressed="${Boolean(settings.powers[power.id])}" onclick="togglePower('${power.id}')">
+          <span class="power-art" aria-hidden="true">${cardIllustration(power.id)}</span><span><strong>${esc(power.name)}</strong><small>${esc(roleInfo[power.id]?.caption || 'A secret ability for the night.')}</small></span><span class="power-check" aria-hidden="true">${settings.powers[power.id] ? '✓' : '+'}</span>
+        </button>`).join('')}</div></section>`).join('')}</div>
         <div class="deck-summary"><span><strong>${deckCount}</strong> allegiance cards · <strong>${powerCardCount}</strong> power cards</span>${deckFan(deckCount + powerCardCount)}</div>
         ${!canDeal ? `<div class="notice" style="margin-top:14px"><span class="notice-icon">!</span><span>${count < 4 ? 'Invite at least four players to begin.' : wolves < 1 ? 'Choose at least one werewolf.' : wolves + tanners > count ? 'There are more allegiance cards than players.' : masonNeedsVillagers ? 'Masons needs at least two Villager allegiance cards.' : wolfOnlyNeedsWerewolves ? 'Add one Werewolf for each wolf-only power.' : powerCardCount > count ? 'There are more power cards than players.' : 'Werewolves must start outnumbered by everyone else.'}</span></div>` : ''}
         <div class="actions"><button class="button primary full" onclick="act('start')" ${canDeal ? '' : 'disabled'}>Shuffle &amp; deal the cards <span aria-hidden="true">↗</span></button></div>
