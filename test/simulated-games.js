@@ -344,6 +344,75 @@ async function bearAdjacency() {
     'an adjacent living werewolf should trigger a Bear growl');
   assert.ok(room.players[0].says.some(line => line.includes('The Bear growls.')),
     'the party leader should hear the Bear growl announcement');
+
+  // The growl is judged on the daybreak state: if the player seated between
+  // the Bear and a werewolf dies in the night, the circle closes up and the
+  // werewolf is beside the Bear at dawn.
+  let gapRoom;
+  for (let attempt = 1; attempt <= 30 && !gapRoom; attempt++) {
+    gapRoom = await makeRoom(6, 0, `BG${attempt}`, 1,
+      candidate => {
+        const bear = candidate.players.find(p => p.state.me.power === 'bear');
+        const wolf = candidate.players.find(p => p.state.me.allegiance === 'werewolf');
+        if (!bear || bear.state.me.allegiance === 'werewolf') return false;
+        const seats = seatOrder(candidate);
+        const distance = Math.abs(seats.indexOf(bear.state.me.id) - seats.indexOf(wolf.state.me.id));
+        return Math.min(distance, seats.length - distance) === 2;
+      },
+      { bear: true });
+  }
+  assert.ok(gapRoom, 'could not deal Bear with a werewolf two seats away');
+  {
+    const seats = seatOrder(gapRoom);
+    const bear = gapRoom.players.find(p => p.state.me.power === 'bear');
+    const wolf = gapRoom.players.find(p => p.state.me.allegiance === 'werewolf');
+    const bearSeat = seats.indexOf(bear.state.me.id);
+    const between = [1, -1]
+      .map(dir => gapRoom.players.find(p =>
+        p.state.me.id === seats[(bearSeat + dir + seats.length) % seats.length]))
+      .find((p, i) => seats[(bearSeat + (i === 0 ? 2 : -2) + seats.length * 2) % seats.length] === wolf.state.me.id);
+    assert.ok(between, 'no player seated between Bear and werewolf');
+    await finishNightWithoutSeer(gapRoom, between.state.me.id);
+    assert.ok(gapRoom.players[0].state.log.some(line => line.startsWith('The Bear growled')),
+      'a night death between Bear and werewolf should leave the werewolf beside the Bear at daybreak');
+  }
+
+  // Likewise, if the werewolf beside the Bear dies in the night and another
+  // werewolf is the next living player on that side, the Bear still growls.
+  let wolfRoom;
+  const wolfLayout = candidate => {
+    const bear = candidate.players.find(p => p.state.me.power === 'bear');
+    const witch = candidate.players.find(p => p.state.me.power === 'witch');
+    if (!bear || !witch || bear.state.me.allegiance === 'werewolf' ||
+        witch.state.me.allegiance === 'werewolf') return null;
+    const seats = seatOrder(candidate);
+    const byId = id => candidate.players.find(p => p.state.me.id === id);
+    const bearSeat = seats.indexOf(bear.state.me.id);
+    for (const dir of [1, -1]) {
+      const at = offset => byId(seats[(bearSeat + dir * offset + seats.length * 2) % seats.length]);
+      const [near, far, otherSide] = [at(1), at(2), at(-1)];
+      if (near.state.me.allegiance !== 'werewolf' || far.state.me.allegiance !== 'werewolf' ||
+          otherSide.state.me.allegiance === 'werewolf') continue;
+      const victim = candidate.players.find(p => p !== bear && p !== witch && p !== otherSide &&
+        p.state.me.allegiance !== 'werewolf');
+      if (victim) return { bear, witch, nearWolf: near, victim };
+    }
+    return null;
+  };
+  for (let attempt = 1; attempt <= 40 && !wolfRoom; attempt++) {
+    wolfRoom = await makeRoom(7, 0, `BW${attempt}`, 2,
+      candidate => Boolean(wolfLayout(candidate)),
+      { bear: true, witch: true });
+  }
+  assert.ok(wolfRoom, 'could not deal Bear beside two werewolves with a Witch');
+  {
+    const { witch, nearWolf, victim } = wolfLayout(wolfRoom);
+    await finishNightWithPowers(wolfRoom, victim.state.me.id,
+      { witchChoice: 'kill', witchTarget: nearWolf.state.me.id });
+    assert.equal(nearWolf.state.me.alive, false, 'Witch should have killed the werewolf beside the Bear');
+    assert.ok(wolfRoom.players[0].state.log.some(line => line.startsWith('The Bear growled')),
+      'the next living werewolf on that side should be beside the Bear at daybreak');
+  }
 }
 
 async function roleNeutralNightCalls() {
