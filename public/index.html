@@ -113,6 +113,7 @@
     .playing-card.masons { background: linear-gradient(145deg, #dfe9df, #cbd9cb); }
     .playing-card.soothsayer { background: linear-gradient(145deg, #ece2ef, #d5c5df); }
     .playing-card.witch { background: linear-gradient(145deg, #e6e1ef, #c8c2dc); }
+    .playing-card.bodyguard { background: linear-gradient(145deg, #dfe4da, #bcc7b2); }
     .playing-card.silencer { background: linear-gradient(145deg, #e1e7e6, #c3d0cd); }
     .playing-card.hunter { background: linear-gradient(145deg, #eee0d4, #d9c4b0); }
     .playing-card.cutthroat { background: linear-gradient(145deg, #eedbd5, #d9b7ad); }
@@ -133,6 +134,7 @@
     .card-illustration.bear-art .ink { fill: #614c36; }
     .card-illustration.soothsayer-art .ink { fill: #554763; }
     .card-illustration.witch-art .ink { fill: #50465e; }
+    .card-illustration.bodyguard-art .ink { fill: #43543f; }
     .card-illustration.silencer-art .ink { fill: #46585a; }
     .card-illustration.hunter-art .ink { fill: #6a5140; }
     .card-illustration.cutthroat-art .ink { fill: #693e3b; }
@@ -291,6 +293,7 @@
       masons: { name: 'Masons', kind: 'masons', caption: 'Two villagers recognize each other on the first night.', type: 'POWER', villagerOnly: true },
       soothsayer: { name: 'Soothsayer', kind: 'soothsayer', caption: 'On the first night, learn whether two players share an allegiance. Tanner counts as Villager.', type: 'POWER' },
       witch: { name: 'Witch', kind: 'witch', caption: 'Once per game, kill one player or save everyone from night deaths.', type: 'POWER' },
+      bodyguard: { name: 'Bodyguard', kind: 'bodyguard', caption: 'Each night, protect one player from the werewolves — yourself included, but never the same person two nights in a row.', type: 'POWER' },
       hunter: { name: 'Hunter', kind: 'hunter', caption: 'When you die, choose a living player to take with you.', type: 'POWER' },
       cutthroat: { name: 'Cutthroat', kind: 'cutthroat', caption: 'Once per game, kill a player sitting next to you at any time.', type: 'POWER' },
       silencer: { name: 'Silencer', kind: 'silencer', caption: 'Each night, choose someone who cannot speak or vote that day.', type: 'POWER' },
@@ -306,6 +309,7 @@
       bear: `<svg class="card-illustration bear-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="64" r="55" fill="#ddcfb0"/><circle class="ink" cx="38" cy="41" r="22"/><circle class="ink" cx="102" cy="41" r="22"/><circle fill="#b28b64" cx="38" cy="41" r="10"/><circle fill="#b28b64" cx="102" cy="41" r="10"/><path class="ink" d="M29 64q0-39 41-39t41 39q0 45-41 50-41-5-41-50Z"/><ellipse fill="#b28b64" cx="70" cy="79" rx="25" ry="20"/><circle fill="#251f19" cx="51" cy="63" r="4"/><circle fill="#251f19" cx="89" cy="63" r="4"/><path class="ink" d="M62 75q8-9 16 0l-8 8Z"/><path class="line" d="M62 91q8 7 16 0"/></svg>`,
       soothsayer: `<svg class="card-illustration soothsayer-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#d8cfe0"/><path class="ink" d="M26 77q0-33 24-33 20 0 20 24v10H26Zm44-9q0-24 20-24 24 0 24 33H70Z"/><circle class="mid" cx="50" cy="59" r="4"/><circle class="mid" cx="91" cy="59" r="4"/><path class="line" d="M61 92h18m-9-9v18"/><circle class="light" cx="70" cy="92" r="7"/><path class="line" d="M23 32h18m76 0h-18M32 20l8 8m68-8-8 8"/></svg>`,
       witch: `<svg class="card-illustration witch-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#d2cadf"/><path class="light" d="M89 21a28 28 0 1 0 29 38A33 33 0 0 1 89 21Z"/><path class="ink" d="M36 72h68l-8 35H44Z"/><path class="line" d="M31 69q39-18 78 0M52 85q18 11 36 0M60 54q-8-12 1-20m18 20q-8-12 1-20"/><circle class="light" cx="61" cy="34" r="4"/><circle class="light" cx="80" cy="35" r="4"/></svg>`,
+      bodyguard: `<svg class="card-illustration bodyguard-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#ccd6c2"/><path class="ink" d="M70 16l38 13v34q0 36-38 51-38-15-38-51V29Z"/><path fill="#e8e2cd" d="M70 27l27 9v27q0 27-27 39-27-12-27-39V36Z"/><path class="mid" d="M70 27v75q27-12 27-39V36Z"/><path class="light" d="m70 44 5 12 13 2-9 9 2 13-11-6-11 6 2-13-9-9 13-2Z"/></svg>`,
       hunter: `<svg class="card-illustration hunter-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#dfcdbb"/><path class="line" d="M39 22q62 41 0 82m4-41h67m-17-13 17 13-17 13"/><path class="ink" d="M30 22q11 7 18 0l-4 15 12 20-12 6-12-20Zm-2 86q14-13 13-28l16-12 12 12-20 17-7 13Z"/><circle class="light" cx="104" cy="63" r="5"/></svg>`,
       cutthroat: `<svg class="card-illustration cutthroat-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#e2c9c1"/><path class="ink" d="m72 18 10 55-12 10-8-7Z"/><path class="line" d="m68 79-25 31m16-34 15 12m-21-8 15 12"/><path class="mid" d="m80 22 28 44-26-9Z"/><path class="line" d="M93 91 48 40m8 1-8-14m8 14 14-8m-14 8-9 13"/><path class="light" d="m43 108 7-10 7 10Z"/></svg>`,
       silencer: `<svg class="card-illustration silencer-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#cdd8d5"/><path class="ink" d="M37 52q33-23 66 0v30q-33 23-66 0Z"/><path class="light" d="M48 67q22-12 44 0-22 14-44 0Z"/><path class="line" d="M42 68h56m-63 0 14-14m49 28-14-14"/><path class="mid" d="M56 87h28l-14 8Z"/><circle fill="#f4edda" cx="52" cy="47" r="3"/><circle fill="#f4edda" cx="88" cy="47" r="3"/></svg>`,
@@ -550,6 +554,11 @@
         if (step === 'witch' && me.power === 'witch') {
           if (me.witchUsed) return `<section class="panel"><p class="eyebrow">Witch · potion spent</p><h2>Close your eyes.</h2><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
           return `<section class="panel"><p class="eyebrow">Witch · once per game</p><h2>Use one potion or wait.</h2><p class="lede">Kill one player, save everyone who would die tonight, or keep your potion for another night.</p><h3>Kill a player</h3><div class="choice-grid">${others.map(player => `<button class="choice" onclick="act('witch',{value:'kill',target:'${player.id}'})"><span class="choice-glyph">✦</span><span class="choice-name">${esc(player.name)}</span><span class="choice-mark">→</span></button>`).join('')}</div><div class="actions"><button class="button danger" onclick="act('witch',{value:'save'})">Save everyone from tonight’s deaths</button><button class="button" onclick="act('done')">Keep my potion</button></div></section>`;
+        }
+        if (step === 'bodyguard' && me.power === 'bodyguard') {
+          return `<section class="panel"><p class="eyebrow">Bodyguard · nightly</p><h2>Choose someone to protect.</h2><p class="lede">If the werewolves pick them tonight, they survive the night. You may protect yourself, but not the same person two nights in a row.</p><div class="choice-grid">${alive.map(player => player.id === me.lastProtected
+            ? `<button class="choice" disabled><span class="choice-glyph">🛡</span><span class="choice-name">${esc(player.name)}<br><span class="choice-note">protected last night</span></span></button>`
+            : actionChoice(player, 'power', player.id === me.id ? 'yourself' : '')).join('')}</div></section>`;
         }
         if (step === 'silencer' && me.power === 'silencer') {
           return `<section class="panel"><p class="eyebrow">Silencer · nightly</p><h2>Choose someone to silence.</h2><p class="lede">They cannot speak, nominate, second, or vote during the coming day.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;
