@@ -3,6 +3,8 @@ services:
     name: werewolf
     runtime: node
     plan: free
+    branch: main
+    autoDeploy: true
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /
