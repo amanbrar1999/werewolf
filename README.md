@@ -1,0 +1,82 @@
+# Werewolf
+
+A narrator-free, in-person Werewolf game. Everyone sits around the same table
+and joins one lobby from their phones — the cards are dealt on screen, the
+party leader's device speaks the night prompts, and nobody has to sit out as
+the moderator.
+
+## Running it
+
+```sh
+npm install
+npm start
+```
+
+The game is served at <http://localhost:3000> (set `PORT` to use a different
+port). To play with phones on the same Wi-Fi network, open
+`http://<your-computer's-LAN-IP>:3000` on each phone. There's also a
+`render.yaml` for deploying to [Render](https://render.com) as a free web
+service.
+
+Game state lives in memory only, so restarting the server ends all active
+lobbies.
+
+## How to play
+
+1. One player creates a lobby and shares the four-letter code. Everyone else
+   joins with that code. You need at least four players.
+2. The party leader builds the deck: how many Werewolf and Tanner allegiance
+   cards (the rest are Villagers), and which power cards are in play. The
+   leader can also arrange the seat order to match the circle around the
+   table — some powers care about who sits beside whom.
+3. Cards are dealt privately to each phone. Allegiance and power are separate
+   cards, and a player may get no power at all.
+4. **Night:** everyone closes their eyes. The leader's device speaks the
+   prompts ("Werewolves, open your eyes…"). The werewolves must agree on one
+   victim, then each power wakes in turn. Every role is called every night
+   whether it's in the deck or not, so the prompts never leak who's alive.
+5. **Day:** dawn announces who died (and whether the Bear growled). The
+   village discusses, then nominates and seconds a player to face a vote.
+   A strict majority of living, non-silenced players eliminates them. Up to
+   two players can be voted out per day.
+6. When the game ends, every card is revealed along with a full play-by-play
+   of everything that happened.
+
+### Winning
+
+- **Villagers** win when no living werewolves remain.
+- **Werewolves** win when they equal or outnumber everyone else alive.
+- **Tanner** is a lone role who wins only by being voted out.
+
+## Power cards
+
+Most powers can land on any allegiance — a Werewolf or Tanner can hold them
+too. The exceptions are noted.
+
+| Power | What it does |
+| --- | --- |
+| **Seer** | Each night, check one player and learn only whether they're a werewolf. |
+| **Soothsayer** | First night only: pick two players and learn whether they share an allegiance (Tanner counts as Villager). |
+| **Masons** | Villager-only, always dealt as a pair. The two Masons learn each other's identity on the first night. |
+| **Bodyguard** | Each night, protect one player from the werewolves — yourself included, but never the same person two nights in a row. If the wolves pick your protected player, they survive the night. |
+| **Witch** | One potion per game: kill one player at night, or save everyone from that night's deaths. |
+| **Silencer** | Each night, silence one player: they can't speak, nominate, second, or vote the next day. |
+| **Hunter** | When you die, for any reason, take one living player with you. |
+| **Cutthroat** | Once per game, kill a player in an adjacent seat — during the night, discussion, or a vote. |
+| **Tough Girl** | Survives the first werewolf attack, then dies at dawn after the following night. |
+| **Bear** | Passive. At dawn the Bear growls if a living werewolf sits beside them. "Beside" is judged at daybreak, after the night's deaths — the circle of living players closes up over empty seats. |
+| **Kamikaze Wolf** | Werewolf-only. If the Seer checks them, both die that night. |
+
+## Development
+
+```sh
+npm test
+```
+
+The tests simulate full multiplayer games over socket.io — win conditions,
+reconnects, turn validation, hidden-information leaks, and every power.
+
+The server (`server.js`, Express + socket.io) is authoritative: it owns the
+lobby, roles, phases, and votes, and each client (`public/index.html`) only
+receives the state that player is allowed to know. New powers go in the
+`POWERS` registry in `server.js`. See `AGENTS.md` for the full design notes.
