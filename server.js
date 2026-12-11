@@ -180,13 +180,16 @@ function revealGameSummary(room) {
 }
 
 function bearDetectsWolf(room) {
-  const seats = [...room.players].sort((a, b) => a.seat - b.seat);
+  // Judged on the daybreak state: the circle of living players closes up
+  // over empty seats, so a Bear's neighbors are the nearest living players
+  // on either side after that night's deaths have been resolved.
+  const seats = [...room.players].filter(p => p.alive).sort((a, b) => a.seat - b.seat);
   if (seats.length < 2) return false;
   return seats.some((player, index) => {
-    if (!player.alive || player.power !== 'bear') return false;
+    if (player.power !== 'bear') return false;
     const left = seats[(index - 1 + seats.length) % seats.length];
     const right = seats[(index + 1) % seats.length];
-    return [left, right].some(neighbor => neighbor.alive && neighbor.allegiance === 'werewolf');
+    return [left, right].some(neighbor => neighbor.allegiance === 'werewolf');
   });
 }
 
@@ -341,7 +344,7 @@ async function night(room) {
     }
     room.dayEliminations = 0;
     room.log.unshift(growl
-      ? 'The Bear growled. A living werewolf is in an adjacent seat.'
+      ? 'The Bear growled. A living werewolf is beside the Bear.'
       : 'No Bear growl was heard today.');
     const silenced = room.players.find(p => p.id === room.silencedId && p.alive);
     if (silenced) room.log.unshift(`${silenced.name} is silenced and cannot speak or vote today.`);
