@@ -58,8 +58,9 @@ const POWERS = {
     wake: 'Bodyguard, open your eyes and choose someone to protect.',
     sleep: 'Bodyguard, close your eyes.',
     act(room, actor, target) {
-      if (!target || target === actor) return false;
+      if (!target || target.id === room.lastProtectedId) return false;
       room.protectedId = target.id;
+      room.lastProtectedId = target.id;
       recordSecret(room, `Night ${room.nightNumber}: Bodyguard ${actor.name} protected ${target.name} from the werewolves.`);
       return true;
     },
@@ -125,6 +126,7 @@ function view(room, me) {
       silenced: room.silencedId === me.id && ['day', 'vote'].includes(room.phase),
       hunterPending: room.pendingHunter === me.id,
       witchUsed: me.power === 'witch' ? !!me.witchUsed : undefined,
+      lastProtected: me.power === 'bodyguard' ? room.lastProtectedId : undefined,
       cutthroatUsed: me.power === 'cutthroat' ? !!me.cutthroatUsed : undefined,
       masons: me.power === 'masons' && room.masonsRevealed ? room.masons.filter(id => id !== me.id) : undefined,
       vote: room.nomination?.votes?.[me.id] },
@@ -520,7 +522,8 @@ io.on('connection', socket => {
       }
       room.masons = masonHolders.map(p => p.id);
       Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0,
-        dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null });
+        dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null,
+        protectedId: null, lastProtectedId: null });
     } else if (type === 'ready' && room.phase === 'reveal') {
       me.ready = true;
       if (room.players.every(p => p.ready)) return night(room);
@@ -573,6 +576,7 @@ io.on('connection', socket => {
     } else if (type === 'again' && host && room.phase === 'over') {
       Object.assign(room, { phase: 'lobby', winner: null, nomination: null, log: [],
         dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
+        protectedId: null, lastProtectedId: null,
         playByPlay: [], gameSummary: null });
       room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
         witchUsed: false, cutthroatUsed: false, toughGirlWounded: false,

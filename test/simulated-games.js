@@ -95,6 +95,7 @@ function assertNoLeaks(room) {
     }
     if (player.state.me.power !== 'masons') assert.equal(player.state.me.masons, undefined, 'Mason identities leaked');
     if (player.state.me.power !== 'witch') assert.equal(player.state.me.witchUsed, undefined, 'Witch usage leaked');
+    if (player.state.me.power !== 'bodyguard') assert.equal(player.state.me.lastProtected, undefined, 'Bodyguard history leaked');
     if (player.state.me.power !== 'cutthroat') assert.equal(player.state.me.cutthroatUsed, undefined, 'Cutthroat usage leaked');
   }
 }
@@ -304,10 +305,10 @@ async function finishNightWithPowers(room, wolfVictimId, options = {}) {
       const target = options.silencerTarget || room.players.find(p => p.state.me.alive && p !== holder)?.state.me.id;
       if (target) act(holder, 'power', { target });
     } else if (step === 'bodyguard') {
-      if (options.bodyguardTrySelf) {
-        act(holder, 'power', { target: holder.state.me.id });
+      if (options.bodyguardRejectedTarget) {
+        act(holder, 'power', { target: options.bodyguardRejectedTarget });
         await new Promise(resolve => setTimeout(resolve, 30));
-        assert.equal(host.state.step, 'bodyguard', 'Bodyguard protected themselves');
+        assert.equal(host.state.step, 'bodyguard', 'Bodyguard protected the same person two nights in a row');
       }
       const target = options.bodyguardTarget || room.players.find(p => p.state.me.alive && p !== holder)?.state.me.id;
       if (target) act(holder, 'power', { target });
@@ -530,24 +531,28 @@ async function newPowerRules() {
   assert.match(room.players[0].state.log[0], /2 of 3 eligible voters/,
     'vote result did not use the eligible-voter count');
 
-  // Bodyguard protection cancels the werewolf kill for that night only, and
-  // the Bodyguard cannot protect themselves.
+  // Bodyguard protection cancels the werewolf kill for that night. The
+  // Bodyguard may protect themselves, but not the same person twice in a row.
   room = await createPowerRoom('BG', 'bodyguard', 6);
   const bodyguard = room.players.find(p => p.state.me.power === 'bodyguard');
   const protectedPlayer = room.players.find(p => p !== bodyguard && p.state.me.allegiance !== 'werewolf');
   await finishNightWithPowers(room, protectedPlayer.state.me.id,
-    { bodyguardTarget: protectedPlayer.state.me.id, bodyguardTrySelf: true });
+    { bodyguardTarget: protectedPlayer.state.me.id });
   assert.equal(protectedPlayer.state.me.alive, true, 'Bodyguard protection did not save the wolves’ target');
   assert.ok(room.players.every(p => p.state.me.alive), 'someone died despite the Bodyguard save');
   assert.ok(room.players[0].says.some(line => line.includes('No one died in the night.')),
     'the village was not told nobody died');
+  assert.equal(bodyguard.state.me.lastProtected, protectedPlayer.state.me.id,
+    'Bodyguard was not told who they protected last night');
   assertNoLeaks(room);
   await endDay(room);
-  const unprotected = room.players.find(p => p.state.me.alive && p !== bodyguard && p !== protectedPlayer && p.state.me.allegiance !== 'werewolf');
-  await finishNightWithPowers(room, unprotected.state.me.id,
-    { bodyguardTarget: protectedPlayer.state.me.id });
-  assert.equal(unprotected.state.me.alive, false, 'unprotected player survived the werewolf kill');
-  assert.equal(protectedPlayer.state.me.alive, true, 'protected player died on a later night');
+  // Wolves target the Bodyguard; repeating last night's protection is
+  // rejected, then the Bodyguard protects themselves and survives.
+  await finishNightWithPowers(room, bodyguard.state.me.id,
+    { bodyguardTarget: bodyguard.state.me.id, bodyguardRejectedTarget: protectedPlayer.state.me.id });
+  assert.equal(bodyguard.state.me.alive, true, 'Bodyguard self-protection did not save them');
+  assert.ok(room.players.every(p => p.state.me.alive), 'someone died despite the Bodyguard self-save');
+  assertNoLeaks(room);
 
   // Hunter gets a choice after a night death and can take a second player.
   room = await createPowerRoom('HN', 'hunter', 6);

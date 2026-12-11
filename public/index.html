@@ -293,7 +293,7 @@
       masons: { name: 'Masons', kind: 'masons', caption: 'Two villagers recognize each other on the first night.', type: 'POWER', villagerOnly: true },
       soothsayer: { name: 'Soothsayer', kind: 'soothsayer', caption: 'On the first night, learn whether two players share an allegiance. Tanner counts as Villager.', type: 'POWER' },
       witch: { name: 'Witch', kind: 'witch', caption: 'Once per game, kill one player or save everyone from night deaths.', type: 'POWER' },
-      bodyguard: { name: 'Bodyguard', kind: 'bodyguard', caption: 'Each night, protect one player from the werewolves. If the wolves pick them, they survive the night.', type: 'POWER' },
+      bodyguard: { name: 'Bodyguard', kind: 'bodyguard', caption: 'Each night, protect one player from the werewolves — yourself included, but never the same person two nights in a row.', type: 'POWER' },
       hunter: { name: 'Hunter', kind: 'hunter', caption: 'When you die, choose a living player to take with you.', type: 'POWER' },
       cutthroat: { name: 'Cutthroat', kind: 'cutthroat', caption: 'Once per game, kill a player sitting next to you at any time.', type: 'POWER' },
       silencer: { name: 'Silencer', kind: 'silencer', caption: 'Each night, choose someone who cannot speak or vote that day.', type: 'POWER' },
@@ -556,7 +556,9 @@
           return `<section class="panel"><p class="eyebrow">Witch · once per game</p><h2>Use one potion or wait.</h2><p class="lede">Kill one player, save everyone who would die tonight, or keep your potion for another night.</p><h3>Kill a player</h3><div class="choice-grid">${others.map(player => `<button class="choice" onclick="act('witch',{value:'kill',target:'${player.id}'})"><span class="choice-glyph">✦</span><span class="choice-name">${esc(player.name)}</span><span class="choice-mark">→</span></button>`).join('')}</div><div class="actions"><button class="button danger" onclick="act('witch',{value:'save'})">Save everyone from tonight’s deaths</button><button class="button" onclick="act('done')">Keep my potion</button></div></section>`;
         }
         if (step === 'bodyguard' && me.power === 'bodyguard') {
-          return `<section class="panel"><p class="eyebrow">Bodyguard · nightly</p><h2>Choose someone to protect.</h2><p class="lede">If the werewolves pick them tonight, they survive the night. You cannot protect yourself.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;
+          return `<section class="panel"><p class="eyebrow">Bodyguard · nightly</p><h2>Choose someone to protect.</h2><p class="lede">If the werewolves pick them tonight, they survive the night. You may protect yourself, but not the same person two nights in a row.</p><div class="choice-grid">${alive.map(player => player.id === me.lastProtected
+            ? `<button class="choice" disabled><span class="choice-glyph">🛡</span><span class="choice-name">${esc(player.name)}<br><span class="choice-note">protected last night</span></span></button>`
+            : actionChoice(player, 'power', player.id === me.id ? 'yourself' : '')).join('')}</div></section>`;
         }
         if (step === 'silencer' && me.power === 'silencer') {
           return `<section class="panel"><p class="eyebrow">Silencer · nightly</p><h2>Choose someone to silence.</h2><p class="lede">They cannot speak, nominate, second, or vote during the coming day.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;

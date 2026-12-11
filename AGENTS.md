@@ -13,7 +13,7 @@
 - Private Seer and Soothsayer readings are retained in the owner's reading history and remain visible on that player's screen throughout the game, including after elimination. No other player receives this history.
 - A Soothsayer acts on the first night only, choosing two other players and learning whether they share an allegiance. Tanner counts as Villager for this check.
 - A Witch may use one potion per game: kill one player that night, or blanket-save everyone from all deaths that night. The Witch may keep the potion unused.
-- A Bodyguard chooses one other player each night to protect from the werewolves. If the werewolves pick that player, they do not die from the attack that night (and a protected Tough Girl is not wounded). Protection does not stop other causes of death, and the Bodyguard cannot protect themselves.
+- A Bodyguard chooses one player each night to protect from the werewolves, and may protect themselves, but never the same person two nights in a row. If the werewolves pick that player, they do not die from the attack that night (and a protected Tough Girl is not wounded). Protection does not stop other causes of death.
 - A Silencer chooses one player each night. That player cannot speak, nominate, second, or vote during the following day and is excluded from the majority threshold.
 - A Hunter chooses one living player to take with them whenever they die, regardless of the cause. Hunter deaths can trigger another Hunter choice.
 - Tough Girl survives the first wolf attack and dies at dawn after the following night. A Witch's blanket save can prevent that night's deaths. If exactly one Werewolf and one Villager-aligned Tough Girl remain, Villagers win.
