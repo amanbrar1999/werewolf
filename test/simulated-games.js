@@ -77,6 +77,7 @@ function assertNoLeaks(room) {
     if (!state) continue;
     assert.equal(state.phase === 'over', false, 'use a separate end-state assertion');
     assert.equal(state.gameSummary, undefined, 'the play-by-play leaked before the game ended');
+    assert.equal(state.protectedId, undefined, 'Bodyguard protection leaked');
     assert.equal(state.me.toughGirlWounded, undefined, 'Tough Girl delayed death was disclosed to a player');
     for (const p of state.players) {
       assert.equal(p.allegiance, undefined, 'other players’ allegiance leaked');
@@ -94,6 +95,7 @@ function assertNoLeaks(room) {
     }
     if (player.state.me.power !== 'masons') assert.equal(player.state.me.masons, undefined, 'Mason identities leaked');
     if (player.state.me.power !== 'witch') assert.equal(player.state.me.witchUsed, undefined, 'Witch usage leaked');
+    if (player.state.me.power !== 'bodyguard') assert.equal(player.state.me.lastProtected, undefined, 'Bodyguard history leaked');
     if (player.state.me.power !== 'cutthroat') assert.equal(player.state.me.cutthroatUsed, undefined, 'Cutthroat usage leaked');
   }
 }
@@ -302,6 +304,14 @@ async function finishNightWithPowers(room, wolfVictimId, options = {}) {
     } else if (step === 'silencer') {
       const target = options.silencerTarget || room.players.find(p => p.state.me.alive && p !== holder)?.state.me.id;
       if (target) act(holder, 'power', { target });
+    } else if (step === 'bodyguard') {
+      if (options.bodyguardRejectedTarget) {
+        act(holder, 'power', { target: options.bodyguardRejectedTarget });
+        await new Promise(resolve => setTimeout(resolve, 30));
+        assert.equal(host.state.step, 'bodyguard', 'Bodyguard protected the same person two nights in a row');
+      }
+      const target = options.bodyguardTarget || room.players.find(p => p.state.me.alive && p !== holder)?.state.me.id;
+      if (target) act(holder, 'power', { target });
     }
     await waitUntil(() => host.state.phase !== 'night' || host.state.step !== step, `${step} completes`);
   }
@@ -334,13 +344,14 @@ async function bearAdjacency() {
     'an adjacent living werewolf should trigger a Bear growl');
   assert.ok(room.players[0].says.some(line => line.includes('The Bear growls.')),
     'the party leader should hear the Bear growl announcement');
+
 }
 
 async function roleNeutralNightCalls() {
   const room = await makeRoom(5, 0, 'RN', 1, () => true, {});
   await finishNightWithoutSeer(room, pickVictim(room));
   const prompts = room.players[0].says.join('\n');
-  for (const roleName of ['Masons', 'Soothsayer', 'Seer', 'Witch', 'Silencer']) {
+  for (const roleName of ['Masons', 'Soothsayer', 'Seer', 'Bodyguard', 'Witch', 'Silencer']) {
     assert.ok(prompts.includes(`${roleName}, open your eyes`), `${roleName} prompt was omitted when the power was absent`);
   }
 
@@ -520,6 +531,29 @@ async function newPowerRules() {
   assert.match(room.players[0].state.winner, /Villagers win/);
   assert.match(room.players[0].state.log[0], /2 of 3 eligible voters/,
     'vote result did not use the eligible-voter count');
+
+  // Bodyguard protection cancels the werewolf kill for that night. The
+  // Bodyguard may protect themselves, but not the same person twice in a row.
+  room = await createPowerRoom('BG', 'bodyguard', 6);
+  const bodyguard = room.players.find(p => p.state.me.power === 'bodyguard');
+  const protectedPlayer = room.players.find(p => p !== bodyguard && p.state.me.allegiance !== 'werewolf');
+  await finishNightWithPowers(room, protectedPlayer.state.me.id,
+    { bodyguardTarget: protectedPlayer.state.me.id });
+  assert.equal(protectedPlayer.state.me.alive, true, 'Bodyguard protection did not save the wolves’ target');
+  assert.ok(room.players.every(p => p.state.me.alive), 'someone died despite the Bodyguard save');
+  assert.ok(room.players[0].says.some(line => line.includes('No one died in the night.')),
+    'the village was not told nobody died');
+  assert.equal(bodyguard.state.me.lastProtected, protectedPlayer.state.me.id,
+    'Bodyguard was not told who they protected last night');
+  assertNoLeaks(room);
+  await endDay(room);
+  // Wolves target the Bodyguard; repeating last night's protection is
+  // rejected, then the Bodyguard protects themselves and survives.
+  await finishNightWithPowers(room, bodyguard.state.me.id,
+    { bodyguardTarget: bodyguard.state.me.id, bodyguardRejectedTarget: protectedPlayer.state.me.id });
+  assert.equal(bodyguard.state.me.alive, true, 'Bodyguard self-protection did not save them');
+  assert.ok(room.players.every(p => p.state.me.alive), 'someone died despite the Bodyguard self-save');
+  assertNoLeaks(room);
 
   // Hunter gets a choice after a night death and can take a second player.
   room = await createPowerRoom('HN', 'hunter', 6);
