@@ -53,6 +53,17 @@ const POWERS = {
       return true;
     },
   },
+  bodyguard: {
+    name: 'Bodyguard', nightOrder: 25,
+    wake: 'Bodyguard, open your eyes and choose someone to protect.',
+    sleep: 'Bodyguard, close your eyes.',
+    act(room, actor, target) {
+      if (!target || target === actor) return false;
+      room.protectedId = target.id;
+      recordSecret(room, `Night ${room.nightNumber}: Bodyguard ${actor.name} protected ${target.name} from the werewolves.`);
+      return true;
+    },
+  },
   witch: {
     name: 'Witch', nightOrder: 30,
     wake: 'Witch, open your eyes. You may kill one player, save the village, or keep your potion.',
@@ -282,7 +293,7 @@ async function resolveDeaths(room, deaths, afterDeaths = async () => {}) {
 
 async function night(room) {
   Object.assign(room, { phase: 'night', step: null, nomination: null, picks: {},
-    nightDeaths: [], nightSave: false, silencedId: null,
+    nightDeaths: [], nightSave: false, silencedId: null, protectedId: null,
     nightNumber: (room.nightNumber || 0) + 1 });
   recordPublicEvent(room, `Night ${room.nightNumber} begins.`);
   update(room);
@@ -311,8 +322,11 @@ async function night(room) {
   }
 
   const extraNightDeaths = room.nightDeaths || [];
+  const protectedFromWolves = room.protectedId === victim.id;
+  if (protectedFromWolves)
+    recordSecret(room, `Night ${room.nightNumber}: The Bodyguard's protection saved ${victim.name} from the werewolf attack.`);
   const toughGirlsDue = living(room).filter(p => p.power === 'toughgirl' && p.toughGirlWounded);
-  const newlyWounded = !room.nightSave && victim.power === 'toughgirl' && !victim.toughGirlWounded &&
+  const newlyWounded = !room.nightSave && !protectedFromWolves && victim.power === 'toughgirl' && !victim.toughGirlWounded &&
     !extraNightDeaths.some(death => death.id === victim.id);
   if (newlyWounded) {
     victim.toughGirlWounded = true;
@@ -324,7 +338,7 @@ async function night(room) {
     toughGirlsDue.forEach(p => (p.toughGirlWounded = false));
   }
   const nightDeaths = room.nightSave ? [] : [
-    ...(newlyWounded ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
+    ...(newlyWounded || protectedFromWolves ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
     ...extraNightDeaths,
     ...toughGirlsDue.map(p => ({ id: p.id, cause: 'Delayed Tough Girl death' })),
   ];
@@ -405,7 +419,7 @@ io.on('connection', socket => {
         while (rooms.has(code));
         room = { code, players: [], phase: 'lobby', log: [], picks: {},
           settings: { werewolves: 1, tanners: 1, powers: {
-            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0,
+            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0,
             silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
           } } };
         rooms.set(code, room);
@@ -519,7 +533,7 @@ io.on('connection', socket => {
         const second = room.players.find(p => p.id === target2 && p.alive);
         if (POWERS[me.power].act(room, me, t, second)) {
           me.lastPowerActionNight = room.nightNumber;
-          if (me.power === 'silencer') room.done?.();
+          if (me.power === 'silencer' || me.power === 'bodyguard') room.done?.();
         }
       } else if (type === 'witch' && room.step === 'witch' && me.power === 'witch' && !me.witchUsed) {
         if (value === 'save') {
