@@ -43,6 +43,10 @@ const POWERS = {
     name: 'Terrorist', nightOrder: 90, passive: true,
     wake: 'Terrorist, open your eyes.', sleep: 'Terrorist, close your eyes.',
   },
+  binibro: {
+    name: 'Binibro', nightOrder: 91, passive: true,
+    wake: 'Binibro, open your eyes.', sleep: 'Binibro, close your eyes.',
+  },
   cupid: {
     name: 'Cupid', nightOrder: 5, firstNightOnly: true,
     wake: 'Cupid, open your eyes and choose two lovers.',

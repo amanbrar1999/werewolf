@@ -33,7 +33,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           room = { code, players: [], phase: 'lobby', log: [], picks: {},
             settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, powers: {
               seer: 1, bear: 0, soothsayer: 0, shyamster: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
-              silencer: 0, hunter: 0, vyshnanator: 0, terrorist: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
+              silencer: 0, hunter: 0, vyshnanator: 0, terrorist: 0, binibro: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
             } } };
           rooms.set(code, room);
         }
@@ -68,6 +68,29 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         return;
       }
 
+      if (type === 'binibro') {
+        if (me.alive && me.power === 'binibro' && !me.binibroUsed &&
+            ['day', 'vote'].includes(room.phase) && room.step !== 'hunter') {
+          me.binibroUsed = true;
+          const pool = room.players.filter(p => p.alive);
+          const victim = pool[randomInt(pool.length)];
+          recordPublicEvent(room, `Day ${room.nightNumber}: The Binibro spun the wheel and it landed on ${victim.name}.`);
+          room.log.unshift(`🎰 The Binibro spun the wheel… it landed on ${victim.name}.`);
+          room.nomination = null;
+          room.phase = 'day';
+          await resolveDeaths(room, [{ id: victim.id, cause: 'Binibro roulette',
+            message: `${victim.name} was taken by the Binibro's wheel.` }], async killed => {
+            room.dayEliminations = (room.dayEliminations || 0) + killed.length;
+            if (!checkWin(room)) {
+              room.phase = 'day';
+              if (room.dayEliminations >= 2) return night(room);
+            }
+            update(room);
+          });
+        }
+        update(room);
+        return;
+      }
       if (type === 'cutthroat') {
         if (me.alive && me.power === 'cutthroat' && !me.cutthroatUsed && t && t !== me &&
             ['day', 'vote'].includes(room.phase) && areAdjacent(room, me, t)) {
