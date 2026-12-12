@@ -550,6 +550,11 @@ io.on('connection', socket => {
       if (!room) return reply({ error: 'No lobby has that code.' });
     }
     me = room?.players.find(p => p.token === token);
+    // Reconnect by name: joining an existing lobby with the same name
+    // reattaches to that player's seat, even mid-game and without the
+    // session token (closed tab, new browser, different phone).
+    if (!me && room && name)
+      me = room.players.find(p => p.name.toLowerCase() === name.toLowerCase());
     if (!me) {
       if (!name) return reply({ error: 'Enter your name.' });
       if (room && room.phase !== 'lobby') return reply({ error: 'That game already started.' });
