@@ -9,17 +9,17 @@ let armedLeaderAction = null;
 let armedCutthroat = null;
 let leaderTab = 'game';
 let armedMasonReport = null;
-let armedBinibro = false;
+let armedVishvegas = false;
 // Friend-group pun names and their vanilla equivalents, toggled in setup.
 const VANILLA_NAMES = {
   shyamster: 'Night Soothsayer', vyshnanator: 'Copycat', terrorist: 'Bomb',
-  binibro: 'Roulette', vishvampire: 'Vampire', vytlingwolf: "Wolf in Sheep's Clothing",
+  binibro: 'Roulette', vytlingwolf: "Wolf in Sheep's Clothing",
   knight: 'Knight with the Rusty Sword', villageidiot: 'Village Idiot',
 };
 const PUN_TEXT = [
   [/Shyamster/g, 'Night Soothsayer'], [/Vyshnanator/g, 'Copycat'],
-  [/Terrorist/g, 'Bomb'], [/Binibro/g, 'Roulette'],
-  [/Vishvampire/g, 'Vampire'], [/Vytlingwolf/g, "Wolf in Sheep's Clothing"],
+  [/Terrorist/g, 'Bomb'], [/Vishvegas/g, 'Roulette'],
+  [/Vampire/g, 'Vampire'], [/Vytlingwolf/g, "Wolf in Sheep's Clothing"],
   [/Shovdog Millionaire/g, 'Knight with the Rusty Sword'], [/King Vraj/g, 'Village Idiot'],
 ];
 function vanilla() { return !!S?.settings?.vanillaNames; }
@@ -243,7 +243,7 @@ function lobby() {
     <div class="deck-summary"><span><strong>${deckCount}</strong> allegiance cards · <strong>${powerCardCount}</strong> power cards</span>${deckFan(deckCount + powerCardCount)}</div>
     ${!canDeal ? `<div class="notice" style="margin-top:14px"><span class="notice-icon">!</span><span>${count < 4 ? 'Invite at least four players to begin.' : wolves < 1 ? 'Choose at least one werewolf.' : wolves + tanners + minions + piedpiper > count ? 'There are more allegiance cards than players.' : masonNeedsPair ? 'Masons come in pairs — add at least two Mason cards.' : wolfOnlyNeedsWerewolves ? 'Add one Werewolf for each wolf-only power.' : powerCardCount > count ? 'There are more power cards than players.' : 'Werewolves must start outnumbered by everyone else.'}</span></div>` : ''}
     <div class="actions"><button class="button primary full" onclick="act('start')" ${canDeal ? '' : 'disabled'}>Shuffle &amp; deal the cards <span aria-hidden="true">↗</span></button></div>
-    <div class="notice" style="margin-top:14px"><span class="notice-icon">🏷️</span><span>Role names: ${settings.vanillaNames ? 'vanilla (Copycat, Bomb, Roulette…)' : 'friend-group puns (Vyshnanator, Terrorist, Binibro…)'} <button class="button small" onclick="toggleVanillaNames()">${settings.vanillaNames ? 'Use pun names' : 'Use vanilla names'}</button></span></div>
+    <div class="notice" style="margin-top:14px"><span class="notice-icon">🏷️</span><span>Role names: ${settings.vanillaNames ? 'vanilla (Copycat, Bomb, Roulette…)' : 'friend-group puns (Vyshnanator, Terrorist, Vishvegas…)'} <button class="button small" onclick="toggleVanillaNames()">${settings.vanillaNames ? 'Use pun names' : 'Use vanilla names'}</button></span></div>
     <div class="notice" style="margin-top:14px"><span class="notice-icon">🌙</span><span>First night: werewolves ${settings.firstNightKill ? 'may kill' : 'recognize each other but do not kill'}. <button class="button small" onclick="toggleFirstNightKill()">${settings.firstNightKill ? 'Turn kill off' : 'Allow first-night kill'}</button></span></div><p class="footnote">Everyone else receives a Villager card. Masons are villagers who recognize each other and can hold powers. Wolf-only powers go to Werewolves; other powers may land on any allegiance.</p>
   </section>` : `<section class="panel"><p class="eyebrow">The party leader is building the deck</p><h2>Cards are on the table</h2><p class="lede">Once everyone has joined, the leader will choose the cards and deal the hands.</p><div class="hand" style="margin-top:18px">${cardFace('werewolf')}${cardFace('villager')}${cardFace('seer')}</div></section>`;
   return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">Lobby · ${esc(code)}</p><h1>Set the table.</h1><p class="lede">${me.host ? 'Build the card deck and deal when your village is ready.' : 'You have a seat. Wait for the party leader to finish the deck.'}</p></div><div class="hero-aside"><span class="phase-chip">${count} ${count === 1 ? 'player' : 'players'} joined</span></div></section>
@@ -299,11 +299,11 @@ function binibroPanel() {
   const { me, phase, step } = S;
   if (!me.alive || me.power !== 'binibro' || me.binibroUsed ||
       !['day', 'vote'].includes(phase) || step === 'hunter') return '';
-  return `<section class="panel"><p class="eyebrow">Binibro · once per game</p><h3>Spin the wheel</h3><p class="lede">A random living player dies. It could be anyone — including you. This interrupts an active vote.</p><div class="actions"><button class="button danger full" onclick="binibroTap()">${armedBinibro ? '🎰 Tap again to spin — no take-backs' : '🎰 Spin the wheel'}</button></div></section>`;
+  return `<section class="panel"><p class="eyebrow">Vishvegas · once per game</p><h3>Spin the wheel</h3><p class="lede">A random living player dies. It could be anyone — including you. This interrupts an active vote.</p><div class="actions"><button class="button danger full" onclick="binibroTap()">${armedVishvegas ? '🎰 Tap again to spin — no take-backs' : '🎰 Spin the wheel'}</button></div></section>`;
 }
 function binibroTap() {
-  if (armedBinibro) { armedBinibro = false; act('binibro'); }
-  else { armedBinibro = true; render(); }
+  if (armedVishvegas) { armedVishvegas = false; act('binibro'); }
+  else { armedVishvegas = true; render(); }
 }
 function masonWordPanel() {
   if (!S.settings.masons || !S.me.alive ||
@@ -350,8 +350,8 @@ function gameActions() {
       return `<section class="panel"><p class="eyebrow">Vyshnanator · first night</p><h2>Choose someone to copy.</h2><p class="lede">You gain a copy of their power card for the rest of the game. If they have none, you get nothing.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;
     }
     if (step === 'vishvampire' && me.power === 'vishvampire') {
-      if (me.powerActed) return `<section class="panel"><p class="eyebrow">Vishvampire</p><h2>Drained.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(vanillaText(me.seen || ''))}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
-      return `<section class="panel"><p class="eyebrow">Vishvampire awake</p><h2>Choose someone to drain.</h2><p class="lede">Their power will not work tonight, and you'll learn what it is.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;
+      if (me.powerActed) return `<section class="panel"><p class="eyebrow">Vampire</p><h2>Drained.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(vanillaText(me.seen || ''))}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
+      return `<section class="panel"><p class="eyebrow">Vampire awake</p><h2>Choose someone to drain.</h2><p class="lede">Their power will not work tonight, and you'll learn what it is.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;
     }
     if (me.drained && step === me.power && !me.powerActed) {
       return `<section class="panel"><p class="eyebrow">Drained</p><h2>Your power fails tonight.</h2><p class="lede">Something fed on you in the dark. Rest until dawn.</p><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;

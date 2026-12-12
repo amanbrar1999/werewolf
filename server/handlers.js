@@ -74,12 +74,12 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           me.binibroUsed = true;
           const pool = room.players.filter(p => p.alive);
           const victim = pool[randomInt(pool.length)];
-          recordPublicEvent(room, `Day ${room.nightNumber}: The Binibro spun the wheel and it landed on ${victim.name}.`);
-          room.log.unshift(`🎰 The Binibro spun the wheel… it landed on ${victim.name}.`);
+          recordPublicEvent(room, `Day ${room.nightNumber}: The Vishvegas spun the wheel and it landed on ${victim.name}.`);
+          room.log.unshift(`🎰 The Vishvegas spun the wheel… it landed on ${victim.name}.`);
           room.nomination = null;
           room.phase = 'day';
-          await resolveDeaths(room, [{ id: victim.id, cause: 'Binibro roulette',
-            message: `${victim.name} was taken by the Binibro's wheel.` }], async killed => {
+          await resolveDeaths(room, [{ id: victim.id, cause: 'Vishvegas roulette',
+            message: `${victim.name} was taken by the Vishvegas's wheel.` }], async killed => {
             room.dayEliminations = (room.dayEliminations || 0) + killed.length;
             if (!checkWin(room)) {
               room.phase = 'day';
