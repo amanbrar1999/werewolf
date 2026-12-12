@@ -187,7 +187,7 @@ const POWERS = {
     name: 'Shovdog', passive: true,
   },
   villageidiot: {
-    name: 'Vrajman', passive: true,
+    name: 'King Vraj', passive: true,
   },
   pacifist: {
     name: 'Pacifist', passive: true,
