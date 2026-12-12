@@ -104,10 +104,10 @@ const POWERS = {
       return true;
     },
   },
-  shyamster: {
-    name: 'Shyamster', nightOrder: 16,
-    wake: 'Shyamster, open your eyes and choose two players.',
-    sleep: 'Shyamster, close your eyes.',
+  nightsoothsayer: {
+    name: 'Night Soothsayer', nightOrder: 16,
+    wake: 'Night Soothsayer, open your eyes and choose two players.',
+    sleep: 'Night Soothsayer, close your eyes.',
     act(room, actor, first, second) {
       if (actor.shyamsterUsed) return false;
       if (!first || !second || first === actor || second === actor || first === second) return false;
@@ -115,7 +115,7 @@ const POWERS = {
       const group = player => readsWerewolf(player) ? 'werewolf' : 'villager';
       actor.seen = `${first.name} and ${second.name} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
-      recordSecret(room, `Night ${room.nightNumber}: Shyamster ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
+      recordSecret(room, `Night ${room.nightNumber}: Night Soothsayer ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
       return true;
     },
   },

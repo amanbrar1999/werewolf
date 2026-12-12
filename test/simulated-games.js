@@ -314,9 +314,9 @@ async function finishNightWithPowers(room, wolfVictimId, options = {}) {
     } else if (step === 'cupid') {
       const pair = options.cupidPair || room.players.filter(p => p.state.me.alive && p !== holder).slice(0, 2).map(p => p.state.me.id);
       act(holder, 'power', { target: pair[0], target2: pair[1] });
-    } else if (step === 'shyamster' && holder.state.me.shyamsterUsed) {
+    } else if (step === 'nightsoothsayer' && holder.state.me.shyamsterUsed) {
       act(holder, 'done');
-    } else if (step === 'soothsayer' || step === 'shyamster') {
+    } else if (step === 'soothsayer' || step === 'nightsoothsayer') {
       const pair = options.soothsayerPair || room.players.filter(p => p.state.me.alive && p !== holder).slice(0, 2).map(p => p.state.me.id);
       const previousReadingCount = holder.state.me.readings.length;
       act(holder, 'power', { target: pair[0], target2: pair[1] });
