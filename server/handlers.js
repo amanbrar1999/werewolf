@@ -244,11 +244,21 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       } else if (type === 'endDay' && host && room.phase === 'day') {
         recordPublicEvent(room, `Day ${room.nightNumber} ended.`);
         return night(room);
-      } else if (type === 'again' && host && room.phase === 'over') {
+      } else if (type === 'endGame' && host && !['lobby', 'over'].includes(room.phase)) {
+        room.gen = (room.gen || 0) + 1;
+        room.done?.();
+        room.winner = 'Game ended by the party leader';
+        room.phase = 'over';
+        recordPublicEvent(room, 'The party leader ended the game.');
+        revealGameSummary(room);
+      } else if ((type === 'again' && host && room.phase === 'over') ||
+                 (type === 'restart' && host && room.phase !== 'lobby')) {
+        room.gen = (room.gen || 0) + 1;
+        room.done?.();
         Object.assign(room, { phase: 'lobby', winner: null, nomination: null, log: [],
           dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
           protectedId: null, lastProtectedId: null, lovers: null, knightRevenge: null,
-          playByPlay: [], gameSummary: null });
+          playByPlay: [], gameSummary: null, charmed: [], ravenMark: null, wolvesSickDue: null, lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0 });
         room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
           witchUsed: false, cutthroatUsed: false, toughGirlWounded: false,
           foxLost: false, princeRevealed: false, shyamsterUsed: false,

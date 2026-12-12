@@ -203,6 +203,8 @@ module.exports = function createEngine({ io, update }) {
   }
 
   async function night(room) {
+    const gen = room.gen || 0;
+    const stale = () => (room.gen || 0) !== gen;
     Object.assign(room, { phase: 'night', step: null, nomination: null, picks: {},
       nightDeaths: [], nightSave: false, silencedId: null, protectedId: null, ravenMark: null,
       nightNumber: (room.nightNumber || 0) + 1 });
@@ -219,6 +221,7 @@ module.exports = function createEngine({ io, update }) {
       await runStep(room, 'wolves', 'Werewolves, open your eyes and choose a victim.',
         'Werewolves, close your eyes.', true);
     }
+    if (stale()) return;
     const victim = firstNightNoKill ? null
       : room.players.find(p => p.id === room.picks[wolves(room)[0].id]);
     if (victim) recordSecret(room, `Night ${room.nightNumber}: Werewolves agreed to kill ${victim.name}.`);
@@ -242,6 +245,7 @@ module.exports = function createEngine({ io, update }) {
       const awake = inPlay && living(room).some(p => p.power === id);
       recordSecret(room, `Night ${room.nightNumber}: ${POWERS[id].name} were called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
       await runStep(room, id, POWERS[id].wake, POWERS[id].sleep, awake);
+      if (stale()) return;
     }
     if (room.settings.piedpiper) {
       const awake = living(room).some(p => p.allegiance === 'piedpiper');
@@ -249,6 +253,7 @@ module.exports = function createEngine({ io, update }) {
       await runStep(room, 'piedpiper',
         'Pied Piper, open your eyes and choose two players to charm.',
         'Pied Piper, close your eyes.', awake);
+      if (stale()) return;
     }
 
     const extraNightDeaths = room.nightDeaths || [];
