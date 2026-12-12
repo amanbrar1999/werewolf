@@ -112,7 +112,7 @@ async function makeRoom(count, tanners, prefix, werewolves = 1, acceptRoles = ()
   const room = { players, staleSockets: [], code: host.code, roles: new Map() };
   rooms.push(room);
 
-  act(host, 'settings', { value: { werewolves, tanners, minions, piedpiper, powers: powerSelection } });
+  act(host, 'settings', { value: { werewolves, tanners, minions, piedpiper, firstNightKill: true, powers: powerSelection } });
   await waitUntil(() => host.state.settings.tanners === tanners, 'host settings update');
   act(players[1], 'settings', { value: { werewolves: count - 1, tanners: 0, powers: {} } });
   await new Promise(resolve => setTimeout(resolve, 15));
