@@ -45,7 +45,7 @@ lobbies.
 ### Winning
 
 - **Villagers** win when no living werewolves remain.
-- **Werewolves** win when they equal or outnumber everyone else alive.
+- **Werewolves** win when they (plus any Minion) strictly outnumber everyone else alive. Merely matching the village doesn't end it — at parity the village can still carry a vote, especially if a werewolf is the Village Idiot.
 - **Tanner** is a lone role who wins only by being voted out.
 - **Minion** knows who the werewolves are (they don't know the Minion) and wins with them. The Seer reads the Minion as not a werewolf, and the Bear doesn't growl at them.
 
