@@ -297,7 +297,10 @@ module.exports = function createEngine({ io, update }) {
     const uniqueDeaths = [...new Map(nightDeaths.map(death => [death.id, death])).values()];
     await resolveDeaths(room, uniqueDeaths, async killed => {
       const growl = bearDetectsWolf(room);
-      recordPublicEvent(room, growl
+      // The Bear is only mentioned at dawn when it was selected in setup;
+      // otherwise there is no growl to report either way.
+      const bearInGame = !!room.settings.powers.bear;
+      if (bearInGame) recordPublicEvent(room, growl
         ? `Day ${room.nightNumber}: The Bear growled.`
         : `Day ${room.nightNumber}: No Bear growl was heard.`);
       const gameOver = checkWin(room);
@@ -306,7 +309,7 @@ module.exports = function createEngine({ io, update }) {
         recordPublicEvent(room, `Day ${room.nightNumber} begins.`);
       }
       room.dayEliminations = 0;
-      room.log.unshift(growl
+      if (bearInGame) room.log.unshift(growl
         ? 'The Bear growled. A living werewolf is beside the Bear.'
         : 'No Bear growl was heard today.');
       const marked = room.players.find(p => p.id === room.ravenMark && p.alive);
@@ -319,7 +322,8 @@ module.exports = function createEngine({ io, update }) {
         : 'No one died in the night.';
       emitSound(room, 'dawn');
       if (growl) emitSound(room, 'bear');
-      await say(room, `Everyone, open your eyes. ${news} ${growl ? 'The Bear growls.' : 'No Bear growl is heard.'} ${room.winner || ''}`);
+      const bearNews = bearInGame ? (growl ? 'The Bear growls.' : 'No Bear growl is heard.') : '';
+      await say(room, `Everyone, open your eyes. ${news} ${bearNews} ${room.winner || ''}`);
     });
   }
 
