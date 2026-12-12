@@ -33,7 +33,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           room = { code, players: [], phase: 'lobby', log: [], picks: {},
             settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, powers: {
               seer: 1, bear: 0, soothsayer: 0, nightsoothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
-              silencer: 0, hunter: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
+              silencer: 0, hunter: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
             } } };
           rooms.set(code, room);
         }
@@ -279,6 +279,15 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       } else if (type === 'endDay' && host && room.phase === 'day') {
         recordPublicEvent(room, `Day ${room.nightNumber} ended.`);
         return night(room);
+      } else if (type === 'shyamsterReveal' && host && !['lobby', 'over'].includes(room.phase) &&
+          room.settings.powers.shyamster && room.settings.tanners > 0) {
+        room.gen = (room.gen || 0) + 1;
+        room.done?.();
+        const tanner = room.players.find(p => p.allegiance === 'tanner');
+        room.winner = tanner ? `${tanner.name} the Tanner wins` : 'Tanner wins';
+        room.phase = 'over';
+        recordPublicEvent(room, 'The Shyamster explicitly revealed the Tanner. The Tanner wins.');
+        revealGameSummary(room);
       } else if (type === 'endGame' && host && !['lobby', 'over'].includes(room.phase)) {
         room.gen = (room.gen || 0) + 1;
         room.done?.();

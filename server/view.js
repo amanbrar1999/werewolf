@@ -36,6 +36,7 @@ module.exports = function createView(io) {
       binillionaireUsed: me.power === 'binillionaire' ? !!me.binillionaireUsed : undefined,
       bribed: room.nomination?.bribedBy === me.id || undefined,
       masons: me.allegiance === 'mason' && room.masonsRevealed ? room.masons.filter(id => id !== me.id) : undefined,
+      tannerId: me.power === 'shyamster' ? room.players.find(p => p.allegiance === 'tanner')?.id : undefined,
       foxLost: me.power === 'fox' ? !!me.foxLost : undefined,
       shyamsterUsed: me.power === 'nightsoothsayer' ? !!me.shyamsterUsed : undefined,
       vyshnanated: me.vyshnanated || undefined,

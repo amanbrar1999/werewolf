@@ -71,6 +71,10 @@ const POWERS = {
     name: 'Binillionaire', nightOrder: 93, passive: true,
     wake: 'Binillionaire, open your eyes.', sleep: 'Binillionaire, close your eyes.',
   },
+  shyamster: {
+    name: 'Shyamster', nightOrder: 94, passive: true, allegiance: 'villager',
+    wake: 'Shyamster, open your eyes.', sleep: 'Shyamster, close your eyes.',
+  },
   cupid: {
     name: 'Cupid', nightOrder: 5, firstNightOnly: true,
     wake: 'Cupid, open your eyes and choose two lovers.',
