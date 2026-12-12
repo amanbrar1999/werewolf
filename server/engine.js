@@ -9,6 +9,13 @@ const {
 // The game engine: night sequence, deaths, votes, and win checks.
 // `update` (from view.js) pushes each player's private state.
 module.exports = function createEngine({ io, update }) {
+  // Sound effects are broadcast to everyone and only ever mark public
+  // events (phase changes, vote results, wins) — never hidden information.
+  function emitSound(room, name) {
+    for (const player of room.players)
+      if (player.socket) io.to(player.socket).emit('sound', name);
+  }
+
   async function say(room, text, pause = promptPause) {
     // Broadcast to everyone; each client decides whether to speak it
     // (narrator toggle), so remote players can follow along by ear.
@@ -46,6 +53,14 @@ module.exports = function createEngine({ io, update }) {
 
   function revealGameSummary(room) {
     if (room.gameSummary) return;
+    const winner = room.winner || '';
+    emitSound(room,
+      winner.includes('Tanner') ? 'win-tanner' :
+      winner.includes('Pied Piper') ? 'win-piper' :
+      winner.includes('Angel') ? 'win-angel' :
+      winner.includes('Lovers') ? 'win-lovers' :
+      winner.includes('White Wolf') ? 'win-whitewolf' :
+      winner.includes('Werewolves') ? 'win-werewolves' : 'win-villagers');
     room.gameSummary = {
       cards: room.players.map(player => ({
         player: player.name,
@@ -181,6 +196,7 @@ module.exports = function createEngine({ io, update }) {
       nightNumber: (room.nightNumber || 0) + 1 });
     recordPublicEvent(room, `Night ${room.nightNumber} begins.`);
     update(room);
+    emitSound(room, 'night');
     await say(room, 'Night falls. Everyone, close your eyes.');
     await runStep(room, 'wolves', 'Werewolves, open your eyes and choose a victim.',
       'Werewolves, close your eyes.', true);
@@ -293,6 +309,8 @@ module.exports = function createEngine({ io, update }) {
       const news = killed.length
         ? `${killed.join(' and ')} ${killed.length === 1 ? 'was' : 'were'} killed in the night.`
         : 'No one died in the night.';
+      emitSound(room, 'dawn');
+      if (growl) emitSound(room, 'bear');
       await say(room, `Everyone, open your eyes. ${news} ${growl ? 'The Bear growls.' : 'No Bear growl is heard.'} ${room.winner || ''}`);
     });
   }
@@ -309,6 +327,7 @@ module.exports = function createEngine({ io, update }) {
     const passed = yes.length + ravenBonus > eligibleVoters.length / 2;
     recordSecret(room, `Day ${room.nightNumber}: Vote on ${target.name}: Yes — ${yes.map(p => p.name).join(', ') || 'nobody'}; No — ${no.map(p => p.name).join(', ') || 'nobody'}; ${eligibleVoters.length} eligible voters.`);
     recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} Yes${ravenBonus ? ' + 2 Raven votes' : ''} of ${eligibleVoters.length} eligible voters).`);
+    emitSound(room, passed ? 'vote-out' : 'vote-survived');
     room.log.unshift(`${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length}${ravenBonus ? ' + 2 Raven votes' : ''} of ${eligibleVoters.length} eligible voters). Yes: ${yes.map(p => p.name).join(', ') || 'nobody'}.`);
     room.nomination = null;
     room.phase = 'day';
@@ -316,6 +335,7 @@ module.exports = function createEngine({ io, update }) {
     room.dayEliminations = (room.dayEliminations || 0) + 1;
     if (target.power === 'prince' && !target.princeRevealed) {
       target.princeRevealed = true;
+      emitSound(room, 'prince');
       room.log.unshift(`${target.name} is the Prince and survives the vote!`);
       recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} revealed as the Prince and survived the vote.`);
       update(room);
@@ -337,5 +357,5 @@ module.exports = function createEngine({ io, update }) {
     });
   }
 
-  return { say, checkWin, revealGameSummary, resolveDeaths, night, resolveVote };
+  return { say, emitSound, checkWin, revealGameSummary, resolveDeaths, night, resolveVote };
 };
