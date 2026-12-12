@@ -70,12 +70,9 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
 
       if (type === 'cutthroat') {
         if (me.alive && me.power === 'cutthroat' && !me.cutthroatUsed && t && t !== me &&
-            ['night', 'day', 'vote'].includes(room.phase) && areAdjacent(room, me, t)) {
+            ['day', 'vote'].includes(room.phase) && areAdjacent(room, me, t)) {
           me.cutthroatUsed = true;
-          if (room.phase === 'night') {
-            recordSecret(room, `Night ${room.nightNumber}: Cutthroat ${me.name} killed adjacent player ${t.name}.`);
-            room.nightDeaths.push({ id: t.id, cause: 'Cutthroat' });
-          } else {
+          {
             recordSecret(room, `Day ${room.nightNumber}: Cutthroat ${me.name} killed adjacent player ${t.name}.`);
             room.nomination = null;
             room.phase = 'day';

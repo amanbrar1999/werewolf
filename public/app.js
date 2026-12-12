@@ -248,7 +248,7 @@ function resetSoothsayerFirst() { soothsayerFirst = null; render(); }
 function cutthroatPanel() {
   const { me, phase, step } = S;
   if (!me.alive || me.power !== 'cutthroat' || me.cutthroatUsed ||
-      !['night', 'day', 'vote'].includes(phase) || step === 'hunter') return '';
+      !['day', 'vote'].includes(phase) || step === 'hunter') return '';
   const seats = [...S.players].sort((a, b) => a.seat - b.seat);
   const index = seats.findIndex(player => player.id === me.id);
   const adjacentIds = index < 0 || seats.length < 2 ? [] : [
@@ -256,7 +256,7 @@ function cutthroatPanel() {
     seats[(index + 1) % seats.length].id,
   ];
   const targets = S.players.filter(player => player.alive && adjacentIds.includes(player.id));
-  return `<section class="panel"><p class="eyebrow">Cutthroat · once per game</p><h3>Strike at an adjacent seat</h3><p class="lede">You may use this during night, discussion, or voting. This kill interrupts an active vote.</p>${targets.length ? `<div class="choice-grid">${targets.map(player => `<button class="choice" onclick="act('cutthroat',{target:'${player.id}'})"><span class="choice-glyph">✦</span><span class="choice-name">${esc(player.name)}</span><span class="choice-mark">→</span></button>`).join('')}</div>` : '<div class="notice">No adjacent living player can be targeted right now.</div>'}</section>`;
+  return `<section class="panel"><p class="eyebrow">Cutthroat · once per game</p><h3>Strike at an adjacent seat</h3><p class="lede">You may use this during discussion or voting — daytime only. This kill interrupts an active vote.</p>${targets.length ? `<div class="choice-grid">${targets.map(player => `<button class="choice" onclick="act('cutthroat',{target:'${player.id}'})"><span class="choice-glyph">✦</span><span class="choice-name">${esc(player.name)}</span><span class="choice-mark">→</span></button>`).join('')}</div>` : '<div class="notice">No adjacent living player can be targeted right now.</div>'}</section>`;
 }
 function masonWordPanel() {
   if (!S.settings.powers.masons || !S.me.alive ||

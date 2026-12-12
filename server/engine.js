@@ -89,7 +89,7 @@ module.exports = function createEngine({ io, update }) {
     const seats = [...room.players].filter(p => p.alive).sort((a, b) => a.seat - b.seat);
     if (seats.length < 2) return false;
     return seats.some((player, index) => {
-      if (player.power !== 'bear') return false;
+      if (player.power !== 'bear' || room.silencedId === player.id) return false;
       const left = seats[(index - 1 + seats.length) % seats.length];
       const right = seats[(index + 1) % seats.length];
       return [left, right].some(neighbor => neighbor.allegiance === 'werewolf' || neighbor.power === 'lycan');
