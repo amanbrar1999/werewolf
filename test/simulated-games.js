@@ -98,6 +98,7 @@ function assertNoLeaks(room) {
     if (player.state.me.power !== 'bodyguard') assert.equal(player.state.me.lastProtected, undefined, 'Bodyguard history leaked');
     if (player.state.me.power !== 'cutthroat') assert.equal(player.state.me.cutthroatUsed, undefined, 'Cutthroat usage leaked');
     if (player.state.me.allegiance !== 'minion') assert.equal(player.state.me.wolves, undefined, 'Minion wolf list leaked');
+    if (player.state.me.lover) assert.ok(room.players.some(p => p.state.me.id === player.state.me.lover), 'lover id invalid');
   }
 }
 
@@ -291,6 +292,9 @@ async function finishNightWithPowers(room, wolfVictimId, options = {}) {
         await waitUntil(() => holder.state.me.readings.length > previousReadingCount && holder.state.me.powerActed, 'Seer result');
         act(holder, 'done');
       }
+    } else if (step === 'cupid') {
+      const pair = options.cupidPair || room.players.filter(p => p.state.me.alive && p !== holder).slice(0, 2).map(p => p.state.me.id);
+      act(holder, 'power', { target: pair[0], target2: pair[1] });
     } else if (step === 'soothsayer') {
       const pair = options.soothsayerPair || room.players.filter(p => p.state.me.alive && p !== holder).slice(0, 2).map(p => p.state.me.id);
       const previousReadingCount = holder.state.me.readings.length;
@@ -420,7 +424,7 @@ async function roleNeutralNightCalls() {
   const room = await makeRoom(5, 0, 'RN', 1, () => true, {});
   await finishNightWithoutSeer(room, pickVictim(room));
   const prompts = room.players[0].says.join('\n');
-  for (const roleName of ['Masons', 'Soothsayer', 'Seer', 'Bodyguard', 'Witch', 'Silencer']) {
+  for (const roleName of ['Cupid', 'Masons', 'Soothsayer', 'Seer', 'Bodyguard', 'Witch', 'Silencer']) {
     assert.ok(prompts.includes(`${roleName}, open your eyes`), `${roleName} prompt was omitted when the power was absent`);
   }
 
@@ -778,6 +782,31 @@ async function minionAllegiance() {
   assert.match(room2.players[0].state.winner, /Villagers win/);
 }
 
+async function cupidLovers() {
+  // Lovers die together.
+  let room = await createPowerRoom('CU', 'cupid', 6);
+  let cupid = room.players.find(p => p.state.me.power === 'cupid');
+  let lovers = room.players.filter(p => p !== cupid && p.state.me.allegiance !== 'werewolf').slice(0, 2);
+  await finishNightWithPowers(room, lovers[0].state.me.id,
+    { cupidPair: lovers.map(p => p.state.me.id) });
+  assert.equal(lovers[0].state.me.alive, false);
+  assert.equal(lovers[1].state.me.alive, false, 'lover survived their partner\'s death');
+  assert.ok(room.players[0].state.log.some(line => line.includes('died of a broken heart')));
+
+  // Lovers win as the last two standing.
+  room = await createPowerRoom('CL', 'cupid', 4);
+  cupid = room.players.find(p => p.state.me.power === 'cupid');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  lovers = room.players.filter(p => p !== cupid && p !== wolf);
+  assert.equal(lovers.length, 2);
+  await finishNightWithPowers(room, cupid.state.me.id,
+    { cupidPair: lovers.map(p => p.state.me.id) });
+  assert.equal(lovers[0].state.me.lover, lovers[1].state.me.id, 'lover does not know their partner');
+  const status = await callVote(room, wolf.state.me.id, new Set(living(room)));
+  assert.equal(status, 'over');
+  assert.match(room.players[0].state.winner, /Lovers win/);
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -785,6 +814,7 @@ async function main() {
   await wolfWinAndStrictMajority();
   await bearAdjacency();
   await minionAllegiance();
+  await cupidLovers();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();

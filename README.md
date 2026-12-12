@@ -56,6 +56,7 @@ too. The exceptions are noted.
 
 | Power | What it does |
 | --- | --- |
+| **Cupid** | First night only: choose two lovers (yourself included). If one dies, the other dies too; lovers win together if they're the last two standing. |
 | **Seer** | Each night, check one player and learn only whether they're a werewolf. |
 | **Soothsayer** | First night only: pick two players and learn whether they share an allegiance (Tanner counts as Villager). |
 | **Masons** | Villager-only, always dealt as a pair. The two Masons learn each other's identity on the first night. |
