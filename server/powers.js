@@ -1,0 +1,177 @@
+const { recordSecret } = require('./log');
+const { living } = require('./util');
+
+// Add new powers here. nightOrder decides when they wake.
+const POWERS = {
+  seer: {
+    name: 'Seer', nightOrder: 20,
+    wake: 'Seer, open your eyes and choose someone to check.',
+    sleep: 'Seer, close your eyes.',
+    act(room, actor, target) {
+      if (target === actor) return false;
+      actor.seen = `${target.name} is ${target.allegiance === 'werewolf' || target.power === 'lycan' ? '' : 'not '}a werewolf.`;
+      actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
+      recordSecret(room, `Night ${room.nightNumber}: Seer ${actor.name} checked ${target.name}: ${actor.seen}`);
+      if (target.allegiance === 'werewolf' && target.power === 'kamikazewolf') {
+        room.nightDeaths.push(
+          { id: target.id, cause: 'Kamikaze Wolf' },
+          { id: actor.id, cause: 'Kamikaze Wolf' },
+        );
+        recordSecret(room, `Night ${room.nightNumber}: Kamikaze Wolf ${target.name} triggered; both ${target.name} and Seer ${actor.name} were marked to die.`);
+      }
+      return true; // night continues once the Seer taps Done
+    },
+  },
+  cupid: {
+    name: 'Cupid', nightOrder: 5, firstNightOnly: true,
+    wake: 'Cupid, open your eyes and choose two lovers.',
+    sleep: 'Cupid, close your eyes.',
+    act(room, actor, first, second) {
+      if (!first || !second || first === second) return false;
+      room.lovers = [first.id, second.id];
+      recordSecret(room, `Night ${room.nightNumber}: Cupid ${actor.name} made ${first.name} and ${second.name} lovers.`);
+      return true;
+    },
+  },
+  whitewolf: {
+    name: 'White Wolf', nightOrder: 8, allegiance: 'werewolf',
+    wake: 'White Wolf, open your eyes.',
+    sleep: 'White Wolf, close your eyes.',
+    act(room, actor, target) {
+      if (room.nightNumber % 2 !== 0 || !target || target === actor ||
+        target.allegiance !== 'werewolf') return false;
+      room.nightDeaths.push({ id: target.id, cause: 'White Wolf' });
+      recordSecret(room, `Night ${room.nightNumber}: White Wolf ${actor.name} chose to kill werewolf ${target.name}.`);
+      return true;
+    },
+  },
+  masons: {
+    name: 'Masons', nightOrder: 10, firstNightOnly: true, automatic: true,
+    wake: 'Masons, open your eyes and recognize each other.',
+    sleep: 'Masons, close your eyes.',
+  },
+  soothsayer: {
+    name: 'Soothsayer', nightOrder: 15, firstNightOnly: true,
+    wake: 'Soothsayer, open your eyes and choose two players.',
+    sleep: 'Soothsayer, close your eyes.',
+    act(room, actor, first, second) {
+      if (!first || !second || first === actor || second === actor || first === second) return false;
+      const group = player => ['werewolf', 'minion'].includes(player.allegiance) ? 'werewolf' : 'villager';
+      actor.seen = `${first.name} and ${second.name} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
+      actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
+      recordSecret(room, `Night ${room.nightNumber}: Soothsayer ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
+      return true;
+    },
+  },
+  fox: {
+    name: 'Fox', nightOrder: 22,
+    wake: 'Fox, open your eyes and choose someone to sniff out.',
+    sleep: 'Fox, close your eyes.',
+    act(room, actor, target) {
+      if (!target || target === actor || actor.foxLost) return false;
+      const circle = living(room).sort((a, b) => a.seat - b.seat);
+      const index = circle.indexOf(target);
+      const trio = [circle[(index - 1 + circle.length) % circle.length], target,
+        circle[(index + 1) % circle.length]];
+      const found = trio.some(p => p.allegiance === 'werewolf' || p.power === 'lycan');
+      actor.seen = found
+        ? `A werewolf is ${target.name} or sitting beside them.`
+        : `No werewolf is ${target.name} or sitting beside them. Your nose goes quiet — the power is spent.`;
+      if (!found) actor.foxLost = true;
+      actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
+      recordSecret(room, `Night ${room.nightNumber}: Fox ${actor.name} sniffed ${target.name}: ${actor.seen}`);
+      return true;
+    },
+  },
+  bodyguard: {
+    name: 'Bodyguard', nightOrder: 25,
+    wake: 'Bodyguard, open your eyes and choose someone to protect.',
+    sleep: 'Bodyguard, close your eyes.',
+    act(room, actor, target) {
+      if (!target || target.id === room.lastProtectedId) return false;
+      room.protectedId = target.id;
+      room.lastProtectedId = target.id;
+      recordSecret(room, `Night ${room.nightNumber}: Bodyguard ${actor.name} protected ${target.name} from the werewolves.`);
+      return true;
+    },
+  },
+  witch: {
+    name: 'Witch', nightOrder: 30,
+    wake: 'Witch, open your eyes. You may kill one player, save the village, or keep your potion.',
+    sleep: 'Witch, close your eyes.',
+  },
+  silencer: {
+    name: 'Silencer', nightOrder: 40,
+    wake: 'Silencer, open your eyes and choose someone to silence.',
+    sleep: 'Silencer, close your eyes.',
+    act(room, actor, target) {
+      if (!target || target === actor) return false;
+      room.silencedId = target.id;
+      recordSecret(room, `Night ${room.nightNumber}: Silencer ${actor.name} silenced ${target.name} for the day.`);
+      return true;
+    },
+  },
+  hunter: {
+    name: 'Hunter', passive: true,
+  },
+  cutthroat: {
+    name: 'Cutthroat', passive: true,
+  },
+  toughgirl: {
+    name: 'Tough Girl', passive: true,
+  },
+  kamikazewolf: {
+    name: 'Kamikaze Wolf', passive: true, allegiance: 'werewolf',
+  },
+  bear: {
+    name: 'Bear', nightOrder: 100, passive: true,
+  },
+  knight: {
+    name: 'Knight with the Rusty Sword', passive: true,
+  },
+  villageidiot: {
+    name: 'Village Idiot', passive: true,
+  },
+  pacifist: {
+    name: 'Pacifist', passive: true,
+  },
+  lycan: {
+    name: 'Lycan', passive: true, allegiance: 'villager',
+  },
+  prince: {
+    name: 'Prince', passive: true,
+  },
+  diseased: {
+    name: 'Diseased', passive: true,
+  },
+  angel: {
+    name: 'Angel', passive: true,
+  },
+  raven: {
+    name: 'Raven', nightOrder: 35,
+    wake: 'Raven, open your eyes and choose someone to mark.',
+    sleep: 'Raven, close your eyes.',
+    act(room, actor, target) {
+      if (!target || target === actor) return false;
+      room.ravenMark = target.id;
+      recordSecret(room, `Night ${room.nightNumber}: Raven ${actor.name} marked ${target.name}.`);
+      return true;
+    },
+  },
+  cursed: {
+    name: 'Cursed', passive: true, allegiance: 'villager',
+  },
+  piedpiper: {
+    name: 'Pied Piper', nightOrder: 45,
+    wake: 'Pied Piper, open your eyes and choose two players to charm.',
+    sleep: 'Pied Piper, close your eyes.',
+    act(room, actor, first, second) {
+      if (!first || !second || first === second || first === actor || second === actor) return false;
+      room.charmed = [...new Set([...(room.charmed || []), first.id, second.id])];
+      recordSecret(room, `Night ${room.nightNumber}: Pied Piper ${actor.name} charmed ${first.name} and ${second.name}.`);
+      return true;
+    },
+  },
+};
+
+module.exports = { POWERS };

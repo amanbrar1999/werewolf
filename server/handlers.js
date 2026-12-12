@@ -1,0 +1,208 @@
+const { randomUUID, randomInt } = require('crypto');
+const { POWERS } = require('./powers');
+const { recordSecret, recordPublicEvent } = require('./log');
+const { shuffle, living, wolves, isSilenced, areAdjacent } = require('./util');
+
+// Socket handlers: joining/reconnecting and every player action.
+module.exports = function registerHandlers({ io, rooms, update, engine }) {
+  const { night, resolveVote, resolveDeaths, checkWin, revealGameSummary } = engine;
+  io.on('connection', socket => {
+    let room, me;
+
+    socket.on('join', ({ name, code, token } = {}, reply = () => {}) => {
+      name = String(name || '').trim().slice(0, 20);
+      code = String(code || '').trim().toUpperCase();
+      if (code) {
+        room = rooms.get(code);
+        if (!room) return reply({ error: 'No lobby has that code.' });
+      }
+      me = room?.players.find(p => p.token === token);
+      // Reconnect by name: joining an existing lobby with the same name
+      // reattaches to that player's seat, even mid-game and without the
+      // session token (closed tab, new browser, different phone).
+      if (!me && room && name)
+        me = room.players.find(p => p.name.toLowerCase() === name.toLowerCase());
+      if (!me) {
+        if (!name) return reply({ error: 'Enter your name.' });
+        if (room && room.phase !== 'lobby') return reply({ error: 'That game already started.' });
+        if (room?.players.some(p => p.name.toLowerCase() === name.toLowerCase()))
+          return reply({ error: 'That name is taken.' });
+        if (!room) {
+          do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[randomInt(23)]).join('');
+          while (rooms.has(code));
+          room = { code, players: [], phase: 'lobby', log: [], picks: {},
+            settings: { werewolves: 1, tanners: 0, minions: 0, powers: {
+              seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, piedpiper: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
+              silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
+            } } };
+          rooms.set(code, room);
+        }
+        me = { id: randomUUID(), token: randomUUID(), name, seat: room.players.length, alive: true };
+        room.players.push(me);
+      }
+      me.socket = socket.id;
+      reply({ code: room.code, token: me.token });
+      update(room);
+    });
+
+    socket.on('act', async ({ type, target, target2, value } = {}, reply = () => {}) => {
+      // A token can reconnect on a new socket. The old connection must lose control.
+      if (!me || me.socket !== socket.id) return;
+      const host = me === room.players[0];
+      const t = room.players.find(p => p.id === target && p.alive);
+      const n = room.nomination;
+
+      if (room.pendingHunter) {
+        if (type === 'hunter' && room.pendingHunter === me.id && t && typeof room.done === 'function')
+          room.done(t.id);
+        return;
+      }
+
+      if (type === 'cutthroat') {
+        if (me.alive && me.power === 'cutthroat' && !me.cutthroatUsed && t && t !== me &&
+            ['night', 'day', 'vote'].includes(room.phase) && areAdjacent(room, me, t)) {
+          me.cutthroatUsed = true;
+          if (room.phase === 'night') {
+            recordSecret(room, `Night ${room.nightNumber}: Cutthroat ${me.name} killed adjacent player ${t.name}.`);
+            room.nightDeaths.push({ id: t.id, cause: 'Cutthroat' });
+          } else {
+            recordSecret(room, `Day ${room.nightNumber}: Cutthroat ${me.name} killed adjacent player ${t.name}.`);
+            room.nomination = null;
+            room.phase = 'day';
+            await resolveDeaths(room, [{ id: t.id, cause: 'Cutthroat', message: `${t.name} was killed by the Cutthroat.` }], async () => {
+              if (!checkWin(room)) room.phase = 'day';
+              update(room);
+            });
+          }
+        }
+        update(room);
+        return;
+      }
+
+      if (type === 'settings' && host && room.phase === 'lobby') {
+        const num = x => Math.max(0, Math.min(20, parseInt(x, 10) || 0));
+        room.settings = { werewolves: num(value.werewolves), tanners: num(value.tanners),
+          minions: num(value.minions),
+          powers: Object.fromEntries(Object.keys(POWERS).map(id => [id, value.powers?.[id] ? 1 : 0])) };
+      } else if (type === 'moveSeat' && host && room.phase === 'lobby') {
+        const player = room.players.find(p => p.id === target);
+        const direction = Number(value);
+        if (player && (direction === -1 || direction === 1) && room.players.length > 1) {
+          const seats = [...room.players].sort((a, b) => a.seat - b.seat);
+          const index = seats.indexOf(player);
+          const neighbor = seats[(index + direction + seats.length) % seats.length];
+          [player.seat, neighbor.seat] = [neighbor.seat, player.seat];
+        }
+      } else if (type === 'start' && host && room.phase === 'lobby') {
+        const { werewolves: w, tanners, minions = 0, powers } = room.settings;
+        const count = room.players.length;
+        if (count < 4) return reply('You need at least 4 players.');
+        if (w < 1 || w + tanners + minions > count || w >= count - w)
+          return reply('Use at least 1 werewolf, fewer than half the players.');
+        const villagerCount = count - w - tanners - minions;
+        if (powers.masons && villagerCount < 2)
+          return reply('Masons needs at least two Villager allegiance cards.');
+        const wolfPowerCount = Object.entries(powers).reduce((total, [id, enabled]) =>
+          total + (enabled && POWERS[id].allegiance === 'werewolf' ? 1 : 0), 0);
+        if (wolfPowerCount > w)
+          return reply('There must be at least one Werewolf for every wolf-only power.');
+        const powerCardCount = Object.entries(powers).reduce((total, [id, enabled]) =>
+          total + (enabled ? (id === 'masons' ? 2 : 1) : 0), 0);
+        if (powerCardCount > count)
+          return reply('There are more power cards than players.');
+        const sides = shuffle(room.players.map((_, i) =>
+          i < w ? 'werewolf' : i < w + tanners ? 'tanner' :
+          i < w + tanners + minions ? 'minion' : 'villager'));
+        room.players.forEach((p, i) => Object.assign(p,
+          { allegiance: sides[i], power: null, alive: true, ready: false, seen: null,
+            readings: [], lastPowerActionNight: null,
+            witchUsed: false, cutthroatUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false }));
+        const masonHolders = powers.masons
+          ? shuffle(room.players.filter(p => p.allegiance === 'villager')).slice(0, 2)
+          : [];
+        masonHolders.forEach(p => (p.power = 'masons'));
+        const powerRecipients = shuffle(room.players.filter(p => !p.power));
+        const selectedPowerIds = Object.keys(powers).filter(id => powers[id] && id !== 'masons')
+          .sort((a, b) => Number(!!POWERS[b].allegiance) - Number(!!POWERS[a].allegiance));
+        for (const id of selectedPowerIds) {
+          const eligible = POWERS[id].allegiance
+            ? powerRecipients.filter(p => p.allegiance === POWERS[id].allegiance)
+            : powerRecipients;
+          const recipient = eligible.pop();
+          if (!recipient) return reply(`${POWERS[id].name} needs an eligible allegiance card.`);
+          recipient.power = id;
+          powerRecipients.splice(powerRecipients.indexOf(recipient), 1);
+        }
+        room.masons = masonHolders.map(p => p.id);
+        Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0,
+          dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null,
+          protectedId: null, lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], ravenMark: null, wolvesSickDue: null, knightRevenge: null });
+      } else if (type === 'ready' && room.phase === 'reveal') {
+        me.ready = true;
+        if (room.players.every(p => p.ready)) return night(room);
+      } else if (room.phase === 'night' && me.alive) {
+        if (type === 'pick' && room.step === 'wolves' && me.allegiance === 'werewolf' && t && t.allegiance !== 'werewolf') {
+          room.picks[me.id] = t.id;
+          recordSecret(room, `Night ${room.nightNumber}: Werewolf ${me.name} chose ${t.name}.`);
+          if (wolves(room).every(p => room.picks[p.id] === t.id)) room.done?.();
+        } else if (type === 'power' && room.step === me.power && typeof POWERS[me.power]?.act === 'function' && t && me.lastPowerActionNight !== room.nightNumber) {
+          const second = room.players.find(p => p.id === target2 && p.alive);
+          if (POWERS[me.power].act(room, me, t, second)) {
+            me.lastPowerActionNight = room.nightNumber;
+            if (['silencer', 'bodyguard', 'cupid', 'piedpiper', 'raven'].includes(me.power)) room.done?.();
+          }
+        } else if (type === 'witch' && room.step === 'witch' && me.power === 'witch' && !me.witchUsed) {
+          if (value === 'save') {
+            me.witchUsed = true;
+            room.nightSave = true;
+            recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} chose to save everyone from tonight's deaths.`);
+            room.done?.();
+          } else if (value === 'kill' && t && t !== me) {
+            me.witchUsed = true;
+            room.nightDeaths.push({ id: t.id, cause: 'Witch' });
+            recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} chose to kill ${t.name}.`);
+            room.done?.();
+          }
+        } else if (type === 'done' && room.step === me.power && (me.lastPowerActionNight === room.nightNumber || me.power === 'witch' ||
+            (me.power === 'fox' && me.foxLost) ||
+            me.power === 'whitewolf')) {
+          if (me.power === 'witch' && !me.witchUsed)
+            recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} kept the potion.`);
+          room.done?.();
+        }
+      } else if (type === 'nominate' && room.phase === 'day' && !n && me.alive && !isSilenced(room, me) && t && t !== me) {
+        room.nomination = { target: t.id, by: me.id, votes: {} };
+        recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} nominated ${t.name}.`);
+      } else if (type === 'second' && room.phase === 'day' && n && me.alive && !isSilenced(room, me) && me.id !== n.by && me.id !== n.target) {
+        room.phase = 'vote';
+        recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} seconded the nomination of ${room.players.find(p => p.id === n.target)?.name}.`);
+      } else if (type === 'withdraw' && room.phase === 'day' && n && !isSilenced(room, me) && (me.id === n.by || host)) {
+        recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} withdrew the nomination of ${room.players.find(p => p.id === n.target)?.name}.`);
+        room.nomination = null;
+      } else if (type === 'vote' && room.phase === 'vote' && me.alive && !isSilenced(room, me)) {
+        // A ballot is final once cast, even if a client sends another event.
+        if (me.id in n.votes) return;
+        // The Village Idiot always votes yes and the Pacifist always votes no,
+        // whatever their clients send.
+        const ballot = me.power === 'villageidiot' ? true : me.power === 'pacifist' ? false : !!value;
+        n.votes[me.id] = ballot;
+        recordSecret(room, `Day ${room.nightNumber}: ${me.name} voted ${ballot ? 'Yes' : 'No'} on ${room.players.find(p => p.id === n.target)?.name}.`);
+        await resolveVote(room);
+      } else if (type === 'endDay' && host && room.phase === 'day') {
+        recordPublicEvent(room, `Day ${room.nightNumber} ended.`);
+        return night(room);
+      } else if (type === 'again' && host && room.phase === 'over') {
+        Object.assign(room, { phase: 'lobby', winner: null, nomination: null, log: [],
+          dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
+          protectedId: null, lastProtectedId: null, lovers: null, knightRevenge: null,
+          playByPlay: [], gameSummary: null });
+        room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
+          witchUsed: false, cutthroatUsed: false, toughGirlWounded: false,
+          foxLost: false, princeRevealed: false,
+          seen: null, readings: [], lastPowerActionNight: null }));
+      }
+      update(room);
+    });
+  });
+
+};

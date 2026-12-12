@@ -1,0 +1,341 @@
+const { randomInt } = require('crypto');
+const { POWERS } = require('./powers');
+const { recordSecret, recordPublicEvent } = require('./log');
+const {
+  sleep, promptPause, closePromptPause, deadRolePause, deadRoleJitter,
+  living, wolves, areAdjacent, isSilenced,
+} = require('./util');
+
+// The game engine: night sequence, deaths, votes, and win checks.
+// `update` (from view.js) pushes each player's private state.
+module.exports = function createEngine({ io, update }) {
+  async function say(room, text, pause = promptPause) {
+    // Broadcast to everyone; each client decides whether to speak it
+    // (narrator toggle), so remote players can follow along by ear.
+    for (const player of room.players)
+      if (player.socket) io.to(player.socket).emit('say', text);
+    await sleep(pause);
+  }
+
+  function checkWin(room) {
+    if (room.winner) { room.phase = 'over'; return true; }
+    const w = wolves(room).length;
+    const alive = living(room);
+    if (alive.length === 1 && alive[0].power === 'whitewolf') room.winner = 'White Wolf wins';
+    else if (alive.some(p => p.power === 'piedpiper') &&
+      alive.every(p => p.power === 'piedpiper' || room.charmed?.includes(p.id)))
+      room.winner = 'Pied Piper wins';
+    else if (room.lovers && alive.length === 2 && alive.every(p => room.lovers.includes(p.id)))
+      room.winner = 'Lovers win';
+    else if (w === 0) room.winner = 'Villagers win';
+    else if (w === 1 && alive.length === 2 && alive.some(p =>
+      p.allegiance === 'villager' && p.power === 'toughgirl')) room.winner = 'Villagers win';
+    // Strictly outnumber, not merely match: at parity the village may still
+    // carry a vote (e.g. a werewolf Village Idiot forced to vote yes, or a
+    // Tanner who would rather hang a wolf), so the game plays on.
+    else if (w + alive.filter(p => p.allegiance === 'minion').length >
+      alive.filter(p => !['werewolf', 'minion'].includes(p.allegiance)).length)
+      room.winner = 'Werewolves win';
+    if (room.winner) {
+      room.phase = 'over';
+      recordPublicEvent(room, `${room.winner}.`);
+      revealGameSummary(room);
+    }
+    return !!room.winner;
+  }
+
+  function revealGameSummary(room) {
+    if (room.gameSummary) return;
+    room.gameSummary = {
+      cards: room.players.map(player => ({
+        player: player.name,
+        allegiance: player.allegiance,
+        power: player.power ? POWERS[player.power]?.name || player.power : null,
+      })),
+      events: [...(room.playByPlay || [])],
+    };
+  }
+
+  function bearDetectsWolf(room) {
+    // Judged on the daybreak state: the circle of living players closes up
+    // over empty seats, so a Bear's neighbors are the nearest living players
+    // on either side after that night's deaths have been resolved.
+    const seats = [...room.players].filter(p => p.alive).sort((a, b) => a.seat - b.seat);
+    if (seats.length < 2) return false;
+    return seats.some((player, index) => {
+      if (player.power !== 'bear') return false;
+      const left = seats[(index - 1 + seats.length) % seats.length];
+      const right = seats[(index + 1) % seats.length];
+      return [left, right].some(neighbor => neighbor.allegiance === 'werewolf' || neighbor.power === 'lycan');
+    });
+  }
+
+  async function runAutomaticStep(room, step, wake, close) {
+    await say(room, wake);
+    room.step = step;
+    if (step === 'masons') {
+      room.masonsRevealed = true;
+      if (room.settings.powers.masons) {
+        const names = room.players.filter(p => p.power === 'masons').map(p => p.name);
+        recordSecret(room, `Night ${room.nightNumber}: Masons ${names.join(' and ')} recognized each other.`);
+      }
+    }
+    update(room);
+    // Give the role time to look, with the same randomized pause used for hidden roles.
+    await sleep(deadRolePause + randomInt(deadRoleJitter));
+    room.step = null;
+    update(room);
+    await say(room, close, closePromptPause);
+  }
+
+  async function runStep(room, step, wake, close, someoneAwake) {
+    await say(room, wake);
+    room.step = step;
+    const done = new Promise(r => (room.done = r));
+    update(room);
+    // Keep every role call open for a few seconds, including absent and dead roles.
+    const artificialPause = sleep(deadRolePause + randomInt(deadRoleJitter));
+    await Promise.all([someoneAwake ? done : Promise.resolve(), artificialPause]);
+    room.step = null;
+    update(room);
+    await say(room, close, closePromptPause);
+  }
+
+  function loverDeathPending(room) {
+    if (!room.lovers) return false;
+    const lovers = room.lovers.map(id => room.players.find(p => p.id === id));
+    return lovers.some(p => p && !p.alive) && lovers.some(p => p && p.alive);
+  }
+
+  async function resolveDeaths(room, deaths, afterDeaths = async () => {}) {
+    const hunterQueue = [];
+    const killed = [];
+    for (const death of deaths) {
+      const player = room.players.find(p => p.id === death.id && p.alive);
+      if (!player) continue;
+      player.alive = false;
+      player.toughGirlWounded = false;
+      killed.push(player.name);
+      recordSecret(room, `${player.name} died${death.cause ? ` from ${death.cause}` : ''}.`);
+      if (death.message !== false) room.log.unshift(death.message || `${player.name} was killed in the night.`);
+      if (player.power === 'hunter') hunterQueue.push(player.id);
+    }
+    room.pendingHunter = null;
+    update(room);
+
+    while (hunterQueue.length || loverDeathPending(room)) {
+      if (!hunterQueue.length) {
+        const partner = room.players.find(p => room.lovers.includes(p.id) && p.alive);
+        partner.alive = false;
+        partner.toughGirlWounded = false;
+        killed.push(partner.name);
+        room.log.unshift(`${partner.name} died of a broken heart.`);
+        recordSecret(room, `${partner.name} died of a broken heart after their lover died.`);
+        if (partner.power === 'hunter') hunterQueue.push(partner.id);
+        update(room);
+        continue;
+      }
+      const hunterId = hunterQueue.shift();
+      const hunter = room.players.find(p => p.id === hunterId);
+      if (!hunter || hunter.alive || !living(room).length) continue;
+      room.pendingHunter = hunterId;
+      room.step = 'hunter';
+      const hunterChoice = new Promise(resolve => { room.done = resolve; });
+      update(room);
+      await say(room, 'The Hunter, choose one player to take with you.');
+      const targetId = await hunterChoice;
+      room.done = null;
+      room.pendingHunter = null;
+      room.step = null;
+      const target = room.players.find(p => p.id === targetId && p.alive);
+      if (!target) continue;
+      target.alive = false;
+      target.toughGirlWounded = false;
+      killed.push(target.name);
+      room.log.unshift(`${target.name} was taken by the Hunter.`);
+      recordSecret(room, `${hunter.name} the Hunter took ${target.name} with them.`);
+      recordSecret(room, `${target.name} died from the Hunter's shot.`);
+      if (target.power === 'hunter') hunterQueue.push(target.id);
+      update(room);
+    }
+
+    room.pendingHunter = null;
+    room.step = null;
+    const angel = room.players.find(p => p.power === 'angel' && !p.alive);
+    if (angel && room.nightNumber === 1 && killed.includes(angel.name) && !room.winner) {
+      room.winner = `${angel.name} the Angel wins`;
+      recordPublicEvent(room, `${angel.name} was the Angel and wins by dying in the first round.`);
+    }
+    await afterDeaths(killed);
+    if (room.winner && room.phase !== 'over') {
+      room.phase = 'over';
+      revealGameSummary(room);
+      update(room);
+    }
+    return killed;
+  }
+
+  async function night(room) {
+    Object.assign(room, { phase: 'night', step: null, nomination: null, picks: {},
+      nightDeaths: [], nightSave: false, silencedId: null, protectedId: null, ravenMark: null,
+      nightNumber: (room.nightNumber || 0) + 1 });
+    recordPublicEvent(room, `Night ${room.nightNumber} begins.`);
+    update(room);
+    await say(room, 'Night falls. Everyone, close your eyes.');
+    await runStep(room, 'wolves', 'Werewolves, open your eyes and choose a victim.',
+      'Werewolves, close your eyes.', true);
+    const victim = room.players.find(p => p.id === room.picks[wolves(room)[0].id]);
+    recordSecret(room, `Night ${room.nightNumber}: Werewolves agreed to kill ${victim.name}.`);
+
+    // Only powers selected during setup are narrated. A selected power is
+    // still called every night after its holder dies, so the prompt
+    // sequence never leaks who is gone.
+    const order = Object.keys(POWERS)
+      .filter(id => !POWERS[id].passive && room.settings.powers[id])
+      .sort((a, b) => POWERS[a].nightOrder - POWERS[b].nightOrder);
+    for (const id of order) {
+      if (POWERS[id].firstNightOnly && room.nightNumber !== 1) continue;
+      if (POWERS[id].automatic) {
+        recordSecret(room, `Night ${room.nightNumber}: ${POWERS[id].name} were called; the role step was given its full pause.`);
+        await runAutomaticStep(room, id, POWERS[id].wake, POWERS[id].sleep);
+        continue;
+      }
+      // Powers act even if their holder is the wolves' target tonight.
+      const inPlay = !!room.settings.powers[id];
+      const awake = inPlay && living(room).some(p => p.power === id);
+      recordSecret(room, `Night ${room.nightNumber}: ${POWERS[id].name} were called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
+      await runStep(room, id, POWERS[id].wake, POWERS[id].sleep, awake);
+    }
+
+    const extraNightDeaths = room.nightDeaths || [];
+    const protectedFromWolves = room.protectedId === victim.id;
+    if (protectedFromWolves)
+      recordSecret(room, `Night ${room.nightNumber}: The Bodyguard's protection saved ${victim.name} from the werewolf attack.`);
+    const toughGirlsDue = living(room).filter(p => p.power === 'toughgirl' && p.toughGirlWounded);
+    const newlyWounded = !room.nightSave && !protectedFromWolves && victim.power === 'toughgirl' && !victim.toughGirlWounded &&
+      !extraNightDeaths.some(death => death.id === victim.id);
+    if (newlyWounded) {
+      victim.toughGirlWounded = true;
+      recordSecret(room, `Night ${room.nightNumber}: The wolves attacked Tough Girl ${victim.name}; the delayed death was scheduled for the following night.`);
+    }
+    if (room.nightSave) {
+      recordSecret(room, `Night ${room.nightNumber}: The Witch used the blanket save${extraNightDeaths.length ? `; it prevented ${extraNightDeaths.map(d => room.players.find(p => p.id === d.id)?.name).filter(Boolean).join(', ')} from dying` : ''}.`);
+      if (toughGirlsDue.length) recordSecret(room, `Night ${room.nightNumber}: The Witch's blanket save prevented Tough Girl ${toughGirlsDue.map(p => p.name).join(' and ')} from dying.`);
+      toughGirlsDue.forEach(p => (p.toughGirlWounded = false));
+    }
+    const wolvesSick = room.wolvesSickDue === room.nightNumber;
+    if (wolvesSick) {
+      recordSecret(room, `Night ${room.nightNumber}: The werewolves were too sick to kill ${victim.name}.`);
+      room.wolvesSickDue = null;
+    }
+    const cursedTurns = !room.nightSave && !protectedFromWolves && !wolvesSick && victim.power === 'cursed' &&
+      victim.allegiance === 'villager' &&
+      !extraNightDeaths.some(death => death.id === victim.id);
+    if (cursedTurns) {
+      victim.allegiance = 'werewolf';
+      recordSecret(room, `Night ${room.nightNumber}: The wolves attacked Cursed ${victim.name}, who turned into a werewolf instead of dying.`);
+    }
+    const nightDeaths = room.nightSave ? [] : [
+      ...(newlyWounded || protectedFromWolves || cursedTurns || wolvesSick ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
+      ...extraNightDeaths,
+      ...toughGirlsDue.map(p => ({ id: p.id, cause: 'Delayed Tough Girl death' })),
+    ];
+    if (!room.nightSave && room.knightRevenge?.dueNight === room.nightNumber) {
+      const target = room.players.find(p => p.id === room.knightRevenge.targetId && p.alive);
+      if (target) {
+        nightDeaths.push({ id: target.id, cause: 'Knight with the Rusty Sword',
+          message: `${target.name} died from the Knight's rusty sword.` });
+        recordSecret(room, `Night ${room.nightNumber}: The Knight's rusty sword claimed ${target.name}.`);
+      }
+      room.knightRevenge = null;
+    }
+    if (!room.nightSave && !protectedFromWolves && victim.power === 'knight' &&
+        nightDeaths.some(death => death.id === victim.id && death.cause === 'Werewolf attack')) {
+      const circle = living(room).sort((a, b) => a.seat - b.seat);
+      const index = circle.indexOf(victim);
+      let revengeTarget = null;
+      for (let distance = 1; distance < circle.length && !revengeTarget; distance++) {
+        const left = circle[(index - distance + circle.length) % circle.length];
+        const right = circle[(index + distance) % circle.length];
+        if (left.allegiance === 'werewolf') revengeTarget = left;
+        else if (right.allegiance === 'werewolf') revengeTarget = right;
+      }
+      if (revengeTarget) {
+        room.knightRevenge = { targetId: revengeTarget.id, dueNight: room.nightNumber + 1 };
+        recordSecret(room, `Night ${room.nightNumber}: Knight ${victim.name} was killed by the werewolves; the rusty sword will claim ${revengeTarget.name} after the following night.`);
+      }
+    }
+    if (!room.nightSave && victim.power === 'diseased' &&
+        nightDeaths.some(death => death.id === victim.id && death.cause === 'Werewolf attack')) {
+      room.wolvesSickDue = room.nightNumber + 1;
+      recordSecret(room, `Night ${room.nightNumber}: The wolves ate Diseased ${victim.name} and will be too sick to kill the following night.`);
+    }
+    const uniqueDeaths = [...new Map(nightDeaths.map(death => [death.id, death])).values()];
+    await resolveDeaths(room, uniqueDeaths, async killed => {
+      const growl = bearDetectsWolf(room);
+      recordPublicEvent(room, growl
+        ? `Day ${room.nightNumber}: The Bear growled.`
+        : `Day ${room.nightNumber}: No Bear growl was heard.`);
+      const gameOver = checkWin(room);
+      if (!gameOver) {
+        room.phase = 'day';
+        recordPublicEvent(room, `Day ${room.nightNumber} begins.`);
+      }
+      room.dayEliminations = 0;
+      room.log.unshift(growl
+        ? 'The Bear growled. A living werewolf is beside the Bear.'
+        : 'No Bear growl was heard today.');
+      const marked = room.players.find(p => p.id === room.ravenMark && p.alive);
+      if (marked) room.log.unshift(`The Raven marked ${marked.name}. Votes against them count double today.`);
+      const silenced = room.players.find(p => p.id === room.silencedId && p.alive);
+      if (silenced) room.log.unshift(`${silenced.name} is silenced and cannot speak or vote today.`);
+      update(room);
+      const news = killed.length
+        ? `${killed.join(' and ')} ${killed.length === 1 ? 'was' : 'were'} killed in the night.`
+        : 'No one died in the night.';
+      await say(room, `Everyone, open your eyes. ${news} ${growl ? 'The Bear growls.' : 'No Bear growl is heard.'} ${room.winner || ''}`);
+    });
+  }
+
+  async function resolveVote(room) {
+    const n = room.nomination;
+    const alive = living(room);
+    const eligibleVoters = alive.filter(p => !isSilenced(room, p));
+    if (!eligibleVoters.every(p => p.id in n.votes)) return;
+    const target = room.players.find(p => p.id === n.target);
+    const yes = alive.filter(p => n.votes[p.id]);
+    const no = alive.filter(p => p.id in n.votes && !n.votes[p.id]);
+    const ravenBonus = room.ravenMark === target.id ? 2 : 0;
+    const passed = yes.length + ravenBonus > eligibleVoters.length / 2;
+    recordSecret(room, `Day ${room.nightNumber}: Vote on ${target.name}: Yes — ${yes.map(p => p.name).join(', ') || 'nobody'}; No — ${no.map(p => p.name).join(', ') || 'nobody'}; ${eligibleVoters.length} eligible voters.`);
+    recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} Yes${ravenBonus ? ' + 2 Raven votes' : ''} of ${eligibleVoters.length} eligible voters).`);
+    room.log.unshift(`${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length}${ravenBonus ? ' + 2 Raven votes' : ''} of ${eligibleVoters.length} eligible voters). Yes: ${yes.map(p => p.name).join(', ') || 'nobody'}.`);
+    room.nomination = null;
+    room.phase = 'day';
+    if (!passed) { update(room); return; }
+    room.dayEliminations = (room.dayEliminations || 0) + 1;
+    if (target.power === 'prince' && !target.princeRevealed) {
+      target.princeRevealed = true;
+      room.log.unshift(`${target.name} is the Prince and survives the vote!`);
+      recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} revealed as the Prince and survived the vote.`);
+      update(room);
+      if (room.dayEliminations >= 2) return night(room);
+      return;
+    }
+    const tannerVotedOut = target.allegiance === 'tanner';
+    await resolveDeaths(room, [{ id: target.id, cause: 'Village vote', message: false }], async () => {
+      if (tannerVotedOut) {
+        room.winner = `${target.name} the Tanner wins`;
+        room.phase = 'over';
+        recordPublicEvent(room, `${target.name} was the Tanner and wins by being voted out.`);
+        revealGameSummary(room);
+      } else if (!checkWin(room)) {
+        room.phase = 'day';
+        if (room.dayEliminations >= 2) return night(room);
+      }
+      update(room);
+    });
+  }
+
+  return { say, checkWin, revealGameSummary, resolveDeaths, night, resolveVote };
+};
