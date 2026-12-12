@@ -1,5 +1,6 @@
 const { POWERS } = require('./powers');
 const { living, isSilenced } = require('./util');
+const { compactEvents } = require('./log');
 
 module.exports = function createView(io) {
   // Each player only ever receives what they are allowed to know.
@@ -15,7 +16,7 @@ module.exports = function createView(io) {
     spectate: spectating ? {
       cards: room.players.map(p => ({ id: p.id, name: p.name, alive: p.alive,
         allegiance: p.allegiance, power: p.power ? POWERS[p.power]?.name || p.power : null })),
-      events: [...(room.playByPlay || [])],
+      events: compactEvents(room.playByPlay),
     } : undefined,
     powers: Object.entries(POWERS).map(([id, p]) => ({ id, name: p.name })),
     step: room.step,
