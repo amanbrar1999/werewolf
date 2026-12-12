@@ -9,7 +9,7 @@ const roleInfo = {
   masons: { name: 'Masons', kind: 'masons', caption: 'Two villagers recognize each other on the first night.', type: 'POWER', villagerOnly: true },
   soothsayer: { name: 'Soothsayer', kind: 'soothsayer', caption: 'On the first night, learn whether two players share an allegiance. Tanner counts as Villager, Minion counts as Werewolf.', type: 'POWER' },
   witch: { name: 'Witch', kind: 'witch', caption: 'Once per game, kill one player or save everyone from night deaths.', type: 'POWER' },
-  diseased: { name: 'Diseased', kind: 'diseased', caption: 'If the werewolves kill you, they are too sick to kill anyone the following night.', type: 'POWER' },
+  diseased: { name: 'Diseased', kind: 'diseased', caption: 'Never dealt to a werewolf. If the werewolves kill you, they are too sick to kill anyone the following night.', type: 'POWER' },
   angel: { name: 'Angel', kind: 'angel', caption: 'Win alone if you die during the first night or the first day. After that, win with your allegiance.', type: 'POWER' },
   raven: { name: 'Raven', kind: 'raven', caption: 'Each night, mark a player. Votes against them count double the next day, and the mark is public.', type: 'POWER' },
   cursed: { name: 'Cursed', kind: 'cursed', caption: 'Villager only. If the werewolves attack you, you turn into a werewolf instead of dying.', type: 'POWER', villagerOnly: true },

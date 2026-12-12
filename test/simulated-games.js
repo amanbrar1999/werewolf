@@ -1093,6 +1093,8 @@ async function angelWin() {
 async function diseasedSickWolves() {
   const room = await createPowerRoom('DI', 'diseased', 6);
   const diseased = room.players.find(p => p.state.me.power === 'diseased');
+  assert.notEqual(diseased.state.me.allegiance, 'werewolf',
+    'Diseased was dealt to a werewolf');
   const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
   await finishNightWithPowers(room, diseased.state.me.id);
   assert.equal(diseased.state.me.alive, false);
