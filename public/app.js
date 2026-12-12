@@ -56,13 +56,17 @@ function roleReference() {
   </details>`;
 }
 function narratorOn() {
-  const saved = localStorage.getItem('ww_narrator');
+  // Default: only the party leader narrates. A manual toggle is remembered
+  // for this tab/session only — a saved preference from hosting an earlier
+  // game (or another tab on the same browser) must not turn narration on
+  // for every player.
+  const saved = sessionStorage.getItem('ww_narrator');
   if (saved !== null) return saved === '1';
   return !!S?.me?.host;
 }
 function toggleNarrator() {
   const next = !narratorOn();
-  localStorage.setItem('ww_narrator', next ? '1' : '0');
+  sessionStorage.setItem('ww_narrator', next ? '1' : '0');
   if ('speechSynthesis' in window) {
     speechSynthesis.cancel();
     if (next) speechSynthesis.speak(new SpeechSynthesisUtterance('Narrator on.'));
