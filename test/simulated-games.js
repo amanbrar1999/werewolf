@@ -95,6 +95,7 @@ function assertNoLeaks(room) {
     }
     if (player.state.me.power !== 'masons') assert.equal(player.state.me.masons, undefined, 'Mason identities leaked');
     if (player.state.me.power !== 'witch') assert.equal(player.state.me.witchUsed, undefined, 'Witch usage leaked');
+    if (player.state.me.power !== 'fox') assert.equal(player.state.me.foxLost, undefined, 'Fox state leaked');
     if (player.state.me.power !== 'bodyguard') assert.equal(player.state.me.lastProtected, undefined, 'Bodyguard history leaked');
     if (player.state.me.power !== 'cutthroat') assert.equal(player.state.me.cutthroatUsed, undefined, 'Cutthroat usage leaked');
     if (player.state.me.allegiance !== 'minion') assert.equal(player.state.me.wolves, undefined, 'Minion wolf list leaked');
@@ -292,6 +293,12 @@ async function finishNightWithPowers(room, wolfVictimId, options = {}) {
         await waitUntil(() => holder.state.me.readings.length > previousReadingCount && holder.state.me.powerActed, 'Seer result');
         act(holder, 'done');
       }
+    } else if (step === 'fox') {
+      const target = options.foxTarget ||
+        room.players.find(p => p.state.me.alive && p !== holder).state.me.id;
+      act(holder, 'power', { target });
+      await waitUntil(() => holder.state.me.powerActed || holder.state.me.foxLost, 'Fox result');
+      act(holder, 'done');
     } else if (step === 'cupid') {
       const pair = options.cupidPair || room.players.filter(p => p.state.me.alive && p !== holder).slice(0, 2).map(p => p.state.me.id);
       act(holder, 'power', { target: pair[0], target2: pair[1] });
@@ -424,7 +431,7 @@ async function roleNeutralNightCalls() {
   const room = await makeRoom(5, 0, 'RN', 1, () => true, {});
   await finishNightWithoutSeer(room, pickVictim(room));
   const prompts = room.players[0].says.join('\n');
-  for (const roleName of ['Cupid', 'Masons', 'Soothsayer', 'Seer', 'Bodyguard', 'Witch', 'Silencer']) {
+  for (const roleName of ['Cupid', 'Masons', 'Soothsayer', 'Seer', 'Fox', 'Bodyguard', 'Witch', 'Silencer']) {
     assert.ok(prompts.includes(`${roleName}, open your eyes`), `${roleName} prompt was omitted when the power was absent`);
   }
 
@@ -807,6 +814,37 @@ async function cupidLovers() {
   assert.match(room.players[0].state.winner, /Lovers win/);
 }
 
+async function foxSniff() {
+  const room = await createPowerRoom('FX', 'fox', 7);
+  const fox = room.players.find(p => p.state.me.power === 'fox');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  const seats = [...room.players].sort((a, b) =>
+    a.state.players.find(p => p.id === a.state.me.id).seat -
+    b.state.players.find(p => p.id === b.state.me.id).seat);
+  const wolfIndex = seats.indexOf(wolf);
+  const besideWolf = [seats[(wolfIndex + 1) % seats.length],
+    seats[(wolfIndex - 1 + seats.length) % seats.length]].find(p => p !== fox);
+  const farFromWolf = seats[(wolfIndex + 3) % seats.length];
+  const victim1 = room.players.find(p => p !== fox && p !== wolf && p !== besideWolf);
+  await finishNightWithPowers(room, victim1.state.me.id, { foxTarget: besideWolf.state.me.id });
+  assert.match(fox.state.me.seen, /A werewolf is/, 'Fox missed the wolf beside the target');
+  assert.equal(fox.state.me.foxLost, false);
+  const livingSeats = seats.filter(p => p.state.me.alive);
+  const far2 = livingSeats.find((p, i) => p !== fox && p !== wolf &&
+    ![livingSeats[(i - 1 + livingSeats.length) % livingSeats.length], p,
+      livingSeats[(i + 1) % livingSeats.length]].includes(wolf));
+  const victim2 = room.players.find(p => p.state.me.alive && p !== fox && p !== wolf && p !== far2);
+  await endDay(room);
+  await finishNightWithPowers(room, victim2.state.me.id, { foxTarget: far2.state.me.id });
+  assert.match(fox.state.me.seen, /No werewolf is/, 'Fox reported a wolf where there was none');
+  assert.equal(fox.state.me.foxLost, true, 'Fox kept the power after a wrong sniff');
+  const seenAfterLoss = fox.state.me.seen;
+  const victim3 = room.players.find(p => p.state.me.alive && p !== fox && p !== wolf);
+  await endDay(room);
+  await finishNightWithPowers(room, victim3.state.me.id, { foxTarget: wolf.state.me.id });
+  assert.equal(fox.state.me.seen, seenAfterLoss, 'spent Fox acted again');
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -815,6 +853,7 @@ async function main() {
   await bearAdjacency();
   await minionAllegiance();
   await cupidLovers();
+  await foxSniff();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();

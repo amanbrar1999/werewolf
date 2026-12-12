@@ -64,6 +64,26 @@ const POWERS = {
       return true;
     },
   },
+  fox: {
+    name: 'Fox', nightOrder: 22,
+    wake: 'Fox, open your eyes and choose someone to sniff out.',
+    sleep: 'Fox, close your eyes.',
+    act(room, actor, target) {
+      if (!target || target === actor || actor.foxLost) return false;
+      const circle = living(room).sort((a, b) => a.seat - b.seat);
+      const index = circle.indexOf(target);
+      const trio = [circle[(index - 1 + circle.length) % circle.length], target,
+        circle[(index + 1) % circle.length]];
+      const found = trio.some(p => p.allegiance === 'werewolf');
+      actor.seen = found
+        ? `A werewolf is ${target.name} or sitting beside them.`
+        : `No werewolf is ${target.name} or sitting beside them. Your nose goes quiet — the power is spent.`;
+      if (!found) actor.foxLost = true;
+      actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
+      recordSecret(room, `Night ${room.nightNumber}: Fox ${actor.name} sniffed ${target.name}: ${actor.seen}`);
+      return true;
+    },
+  },
   bodyguard: {
     name: 'Bodyguard', nightOrder: 25,
     wake: 'Bodyguard, open your eyes and choose someone to protect.',
@@ -140,6 +160,7 @@ function view(room, me) {
       lastProtected: me.power === 'bodyguard' ? room.lastProtectedId : undefined,
       cutthroatUsed: me.power === 'cutthroat' ? !!me.cutthroatUsed : undefined,
       masons: me.power === 'masons' && room.masonsRevealed ? room.masons.filter(id => id !== me.id) : undefined,
+      foxLost: me.power === 'fox' ? !!me.foxLost : undefined,
       lover: room.lovers?.includes(me.id) ? room.lovers.find(id => id !== me.id) : undefined,
       wolves: me.allegiance === 'minion'
         ? room.players.filter(p => p.allegiance === 'werewolf').map(p => p.id) : undefined,
@@ -458,8 +479,8 @@ io.on('connection', socket => {
         do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[randomInt(23)]).join('');
         while (rooms.has(code));
         room = { code, players: [], phase: 'lobby', log: [], picks: {},
-          settings: { werewolves: 1, tanners: 1, minions: 0, powers: {
-            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0,
+          settings: { werewolves: 1, tanners: 0, minions: 0, powers: {
+            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0,
             silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
           } } };
         rooms.set(code, room);
@@ -543,7 +564,7 @@ io.on('connection', socket => {
       room.players.forEach((p, i) => Object.assign(p,
         { allegiance: sides[i], power: null, alive: true, ready: false, seen: null,
           readings: [], lastPowerActionNight: null,
-          witchUsed: false, cutthroatUsed: false, toughGirlWounded: false }));
+          witchUsed: false, cutthroatUsed: false, toughGirlWounded: false, foxLost: false, foxLost: false }));
       const masonHolders = powers.masons
         ? shuffle(room.players.filter(p => p.allegiance === 'villager')).slice(0, 2)
         : [];
@@ -590,7 +611,8 @@ io.on('connection', socket => {
           recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} chose to kill ${t.name}.`);
           room.done?.();
         }
-      } else if (type === 'done' && room.step === me.power && (me.lastPowerActionNight === room.nightNumber || me.power === 'witch')) {
+      } else if (type === 'done' && room.step === me.power && (me.lastPowerActionNight === room.nightNumber || me.power === 'witch' ||
+          (me.power === 'fox' && me.foxLost))) {
         if (me.power === 'witch' && !me.witchUsed)
           recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} kept the potion.`);
         room.done?.();
