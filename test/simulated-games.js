@@ -303,6 +303,10 @@ async function finishNightWithPowers(room, wolfVictimId, options = {}) {
       act(holder, 'power', { target });
       await waitUntil(() => holder.state.me.powerActed || holder.state.me.foxLost, 'Fox result');
       act(holder, 'done');
+    } else if (step === 'raven') {
+      const target = options.ravenTarget ||
+        room.players.find(p => p.state.me.alive && p !== holder).state.me.id;
+      act(holder, 'power', { target });
     } else if (step === 'piedpiper') {
       const pair = options.piperPair || room.players.filter(p => p.state.me.alive && p !== holder).slice(0, 2).map(p => p.state.me.id);
       act(holder, 'power', { target: pair[0], target2: pair[1] });
@@ -438,7 +442,7 @@ async function roleNeutralNightCalls() {
   const room = await makeRoom(5, 0, 'RN', 1, () => true, {});
   await finishNightWithoutSeer(room, pickVictim(room));
   const prompts = room.players[0].says.join('\n');
-  for (const roleName of ['Cupid', 'White Wolf', 'Masons', 'Soothsayer', 'Seer', 'Fox', 'Bodyguard', 'Witch', 'Silencer', 'Pied Piper']) {
+  for (const roleName of ['Cupid', 'White Wolf', 'Masons', 'Soothsayer', 'Seer', 'Fox', 'Bodyguard', 'Witch', 'Silencer', 'Raven', 'Pied Piper']) {
     assert.ok(prompts.includes(`${roleName}, open your eyes`), `${roleName} prompt was omitted when the power was absent`);
   }
 
@@ -1032,6 +1036,22 @@ async function cursedTurns() {
   assert.ok(room.players[0].says.some(line => line.includes('No one died in the night.')));
 }
 
+async function ravenMark() {
+  const room = await createPowerRoom('RA', 'raven', 6);
+  const raven = room.players.find(p => p.state.me.power === 'raven');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  const victim = room.players.find(p => p !== raven && p !== wolf);
+  await finishNightWithPowers(room, victim.state.me.id, { ravenTarget: wolf.state.me.id });
+  assert.equal(room.players[0].state.ravenMark, wolf.state.me.id, 'Raven mark not public');
+  // Five alive, threshold three: a single genuine yes plus the Raven's
+  // double vote carries the elimination.
+  const yesVoter = room.players.find(p =>
+    p.state.me.alive && p !== wolf && p !== raven);
+  const status = await callVote(room, wolf.state.me.id, new Set([yesVoter.state.me.id]));
+  assert.equal(wolf.state.me.alive, false, 'Raven double vote did not carry');
+  assert.equal(status, 'over');
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -1051,6 +1071,7 @@ async function main() {
   await piedPiperWin();
   await reconnectByName();
   await cursedTurns();
+  await ravenMark();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();
