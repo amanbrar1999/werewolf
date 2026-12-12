@@ -35,6 +35,17 @@ const POWERS = {
       return true; // night continues once the Seer taps Done
     },
   },
+  cupid: {
+    name: 'Cupid', nightOrder: 5, firstNightOnly: true,
+    wake: 'Cupid, open your eyes and choose two lovers.',
+    sleep: 'Cupid, close your eyes.',
+    act(room, actor, first, second) {
+      if (!first || !second || first === second) return false;
+      room.lovers = [first.id, second.id];
+      recordSecret(room, `Night ${room.nightNumber}: Cupid ${actor.name} made ${first.name} and ${second.name} lovers.`);
+      return true;
+    },
+  },
   masons: {
     name: 'Masons', nightOrder: 10, firstNightOnly: true, automatic: true,
     wake: 'Masons, open your eyes and recognize each other.',
@@ -129,6 +140,7 @@ function view(room, me) {
       lastProtected: me.power === 'bodyguard' ? room.lastProtectedId : undefined,
       cutthroatUsed: me.power === 'cutthroat' ? !!me.cutthroatUsed : undefined,
       masons: me.power === 'masons' && room.masonsRevealed ? room.masons.filter(id => id !== me.id) : undefined,
+      lover: room.lovers?.includes(me.id) ? room.lovers.find(id => id !== me.id) : undefined,
       wolves: me.allegiance === 'minion'
         ? room.players.filter(p => p.allegiance === 'werewolf').map(p => p.id) : undefined,
       vote: room.nomination?.votes?.[me.id] },
@@ -160,7 +172,9 @@ async function say(room, text, pause = promptPause) {
 function checkWin(room) {
   const w = wolves(room).length;
   const alive = living(room);
-  if (w === 0) room.winner = 'Villagers win';
+  if (room.lovers && alive.length === 2 && alive.every(p => room.lovers.includes(p.id)))
+    room.winner = 'Lovers win';
+  else if (w === 0) room.winner = 'Villagers win';
   else if (w === 1 && alive.length === 2 && alive.some(p =>
     p.allegiance === 'villager' && p.power === 'toughgirl')) room.winner = 'Villagers win';
   else if (w + alive.filter(p => p.allegiance === 'minion').length >=
@@ -253,6 +267,12 @@ async function runStep(room, step, wake, close, someoneAwake) {
   await say(room, close, closePromptPause);
 }
 
+function loverDeathPending(room) {
+  if (!room.lovers) return false;
+  const lovers = room.lovers.map(id => room.players.find(p => p.id === id));
+  return lovers.some(p => p && !p.alive) && lovers.some(p => p && p.alive);
+}
+
 async function resolveDeaths(room, deaths, afterDeaths = async () => {}) {
   const hunterQueue = [];
   const killed = [];
@@ -269,7 +289,18 @@ async function resolveDeaths(room, deaths, afterDeaths = async () => {}) {
   room.pendingHunter = null;
   update(room);
 
-  while (hunterQueue.length) {
+  while (hunterQueue.length || loverDeathPending(room)) {
+    if (!hunterQueue.length) {
+      const partner = room.players.find(p => room.lovers.includes(p.id) && p.alive);
+      partner.alive = false;
+      partner.toughGirlWounded = false;
+      killed.push(partner.name);
+      room.log.unshift(`${partner.name} died of a broken heart.`);
+      recordSecret(room, `${partner.name} died of a broken heart after their lover died.`);
+      if (partner.power === 'hunter') hunterQueue.push(partner.id);
+      update(room);
+      continue;
+    }
     const hunterId = hunterQueue.shift();
     const hunter = room.players.find(p => p.id === hunterId);
     if (!hunter || hunter.alive || !living(room).length) continue;
@@ -428,7 +459,7 @@ io.on('connection', socket => {
         while (rooms.has(code));
         room = { code, players: [], phase: 'lobby', log: [], picks: {},
           settings: { werewolves: 1, tanners: 1, minions: 0, powers: {
-            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0,
+            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0,
             silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
           } } };
         rooms.set(code, room);
@@ -532,7 +563,7 @@ io.on('connection', socket => {
       room.masons = masonHolders.map(p => p.id);
       Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0,
         dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null,
-        protectedId: null, lastProtectedId: null });
+        protectedId: null, lastProtectedId: null, lovers: null });
     } else if (type === 'ready' && room.phase === 'reveal') {
       me.ready = true;
       if (room.players.every(p => p.ready)) return night(room);
@@ -545,7 +576,7 @@ io.on('connection', socket => {
         const second = room.players.find(p => p.id === target2 && p.alive);
         if (POWERS[me.power].act(room, me, t, second)) {
           me.lastPowerActionNight = room.nightNumber;
-          if (me.power === 'silencer' || me.power === 'bodyguard') room.done?.();
+          if (['silencer', 'bodyguard', 'cupid'].includes(me.power)) room.done?.();
         }
       } else if (type === 'witch' && room.step === 'witch' && me.power === 'witch' && !me.witchUsed) {
         if (value === 'save') {
@@ -585,7 +616,7 @@ io.on('connection', socket => {
     } else if (type === 'again' && host && room.phase === 'over') {
       Object.assign(room, { phase: 'lobby', winner: null, nomination: null, log: [],
         dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
-        protectedId: null, lastProtectedId: null,
+        protectedId: null, lastProtectedId: null, lovers: null,
         playByPlay: [], gameSummary: null });
       room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
         witchUsed: false, cutthroatUsed: false, toughGirlWounded: false,
