@@ -142,7 +142,7 @@ const POWERS = {
     name: 'Prince', passive: true,
   },
   diseased: {
-    name: 'Diseased', passive: true,
+    name: 'Diseased', passive: true, notWerewolf: true,
   },
   angel: {
     name: 'Angel', passive: true,

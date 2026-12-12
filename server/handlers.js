@@ -157,11 +157,13 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         masonHolders.forEach(p => (p.power = 'masons'));
         const powerRecipients = shuffle(room.players.filter(p => !p.power));
         const selectedPowerIds = Object.keys(powers).filter(id => powers[id] && id !== 'masons')
-          .sort((a, b) => Number(!!POWERS[b].allegiance) - Number(!!POWERS[a].allegiance));
+          .sort((a, b) => Number(!!(POWERS[b].allegiance || POWERS[b].notWerewolf)) - Number(!!(POWERS[a].allegiance || POWERS[a].notWerewolf)));
         for (const id of selectedPowerIds) {
           const eligible = POWERS[id].allegiance
             ? powerRecipients.filter(p => p.allegiance === POWERS[id].allegiance)
-            : powerRecipients;
+            : POWERS[id].notWerewolf
+              ? powerRecipients.filter(p => p.allegiance !== 'werewolf')
+              : powerRecipients;
           const recipient = eligible.pop();
           if (!recipient) return reply(`${POWERS[id].name} needs an eligible allegiance card.`);
           recipient.power = id;

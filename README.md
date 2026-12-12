@@ -69,7 +69,7 @@ too. The exceptions are noted.
 | **Cutthroat** | Once per game, kill a player in an adjacent seat — during the night, discussion, or a vote. |
 | **Tough Girl** | Survives the first werewolf attack, then dies at dawn after the following night. |
 | **Bear** | Passive. At dawn the Bear growls if a living werewolf sits beside them. "Beside" is judged at daybreak, after the night's deaths — the circle of living players closes up over empty seats. |
-| **Diseased** | If the werewolves kill you, they are too sick to kill anyone the following night. |
+| **Diseased** | Never dealt to a werewolf. If the werewolves kill you, they are too sick to kill anyone the following night. |
 | **Angel** | Win alone if you die during the first night or first day. After that, win with your allegiance. |
 | **Raven** | Each night, mark a player. Votes against them count double the next day, and the mark is public. |
 | **Cursed** | Villager only. If the werewolves attack you, you turn into a werewolf instead of dying. |
