@@ -58,7 +58,8 @@ function roleReference() {
   const tanners = Number(S.settings.tanners || 0);
   const minions = Number(S.settings.minions || 0);
   const piedpiper = Number(S.settings.piedpiper || 0);
-  const villagers = Math.max(0, count - wolves - tanners - minions - piedpiper);
+  const masons = Number(S.settings.masons || 0);
+  const villagers = Math.max(0, count - wolves - tanners - minions - piedpiper - masons);
   const selected = S.powers.filter(power => S.settings.powers[power.id]);
   return `<details class="role-reference">
     <summary>Roles in play</summary>
@@ -70,10 +71,11 @@ function roleReference() {
         <div class="role-count-row"><span>Tanner</span><strong>${tanners}</strong></div>
         <div class="role-count-row"><span>Minion</span><strong>${minions}</strong></div>
         <div class="role-count-row"><span>Pied Piper</span><strong>${piedpiper}</strong></div>
+        <div class="role-count-row"><span>Mason</span><strong>${masons}</strong></div>
       </div>
       <div class="rule-line"></div>
-      <h3>Power cards · ${selected.reduce((n, p) => n + (p.id === 'masons' ? 2 : 1), 0)} total</h3>
-      ${selected.length ? `<div class="role-entry-list">${selected.map(power => `<div class="role-entry"><strong>${esc(power.name)}${power.id === 'masons' ? ' × 2' : ''}</strong><small>${esc(roleInfo[power.id]?.caption || '')}</small></div>`).join('')}</div>` : '<p class="footnote">No powers selected.</p>'}
+      <h3>Power cards · ${selected.length} total</h3>
+      ${selected.length ? `<div class="role-entry-list">${selected.map(power => `<div class="role-entry"><strong>${esc(power.name)}</strong><small>${esc(roleInfo[power.id]?.caption || '')}</small></div>`).join('')}</div>` : '<p class="footnote">No powers selected.</p>'}
       <p class="footnote">This shows the deck composition, not who holds each card. Player cards stay private until the game ends.</p>
     </div>
   </details>`;
@@ -149,7 +151,7 @@ function toggleFirstNightKill() {
 }
 function changeRole(id, delta) {
   const settings = { ...S.settings, powers: { ...S.settings.powers } };
-  const key = id === 'werewolf' ? 'werewolves' : id === 'minion' ? 'minions' : id === 'piedpiper' ? 'piedpiper' : 'tanners';
+  const key = id === 'werewolf' ? 'werewolves' : id === 'minion' ? 'minions' : id === 'piedpiper' ? 'piedpiper' : id === 'mason' ? 'masons' : 'tanners';
   settings[key] = Math.max(0, Math.min(id === 'piedpiper' ? 1 : 20, Number(settings[key] || 0) + delta));
   act('settings', { value: settings });
 }
@@ -174,20 +176,20 @@ function deckFan(count) {
 function lobby() {
   const { me, players, settings, code } = S;
   const count = players.length;
-  const wolves = Number(settings.werewolves), tanners = Number(settings.tanners), minions = Number(settings.minions || 0), piedpiper = Number(settings.piedpiper || 0);
-  const villagers = Math.max(0, count - wolves - tanners - minions - piedpiper);
+  const wolves = Number(settings.werewolves), tanners = Number(settings.tanners), minions = Number(settings.minions || 0), piedpiper = Number(settings.piedpiper || 0), masons = Number(settings.masons || 0);
+  const villagers = Math.max(0, count - wolves - tanners - minions - piedpiper - masons);
   const selectedPowers = S.powers.filter(power => settings.powers[power.id]);
   const powerGroups = [
     { title: 'Villager-only powers', note: 'Always dealt with Villager allegiance.', items: S.powers.filter(power => roleInfo[power.id]?.villagerOnly) },
     { title: 'Werewolf-only powers', note: 'Always dealt with Werewolf allegiance.', items: S.powers.filter(power => roleInfo[power.id]?.wolfOnly) },
     { title: 'Powers for both sides', note: 'Can go to Villagers or Werewolves; they may also be dealt to a Tanner.', items: S.powers.filter(power => !roleInfo[power.id]?.villagerOnly && !roleInfo[power.id]?.wolfOnly) },
   ];
-  const powerCardCount = selectedPowers.reduce((total, power) => total + (power.id === 'masons' ? 2 : 1), 0);
-  const masonNeedsVillagers = Boolean(settings.powers.masons) && count - wolves - tanners - minions - piedpiper < 2;
+  const powerCardCount = selectedPowers.length;
+  const masonNeedsPair = masons === 1;
   const wolfOnlyPowerCount = selectedPowers.filter(power => roleInfo[power.id]?.wolfOnly).length;
   const wolfOnlyNeedsWerewolves = wolfOnlyPowerCount > wolves;
-  const canDeal = count >= 4 && wolves >= 1 && wolves + tanners + minions + piedpiper <= count && wolves < count - wolves && !masonNeedsVillagers && !wolfOnlyNeedsWerewolves && powerCardCount <= count;
-  const deckCount = wolves + tanners + minions + piedpiper + villagers;
+  const canDeal = count >= 4 && wolves >= 1 && wolves + tanners + minions + piedpiper + masons <= count && wolves < count - wolves && !masonNeedsPair && !wolfOnlyNeedsWerewolves && powerCardCount <= count;
+  const deckCount = wolves + tanners + minions + piedpiper + masons + villagers;
   const readyCount = players.filter(player => player.ready).length;
   const setup = me.host ? `<section class="panel">
     <div class="panel-head"><div><p class="eyebrow">Build the deck</p><h2 class="panel-title">Choose your cards</h2><p>Pick the allegiance cards, then add any powers you want in play. The deck is shuffled and dealt to every phone.</p></div><span class="count-pill">${count} ${count === 1 ? 'seat' : 'seats'}</span></div>
@@ -196,17 +198,18 @@ function lobby() {
       ${roleDeckCard('tanner', tanners, qtyControls('tanner', tanners))}
       ${roleDeckCard('minion', minions, qtyControls('minion', minions))}
       ${roleDeckCard('piedpiper', piedpiper, qtyControls('piedpiper', piedpiper))}
+      ${roleDeckCard('mason', masons, qtyControls('mason', masons))}
       ${roleDeckCard('villager', villagers, `<div class="auto-count">${count >= wolves + tanners + minions + piedpiper ? 'Fills the remaining seats' : 'Need more seats for this deck'}</div>`)}
     </div>
     <div class="rule-line"></div>
-    <div class="panel-head"><div><p class="eyebrow">Optional cards</p><h3 class="panel-title">Powers in the deck</h3><p>Power cards are dealt separately. Masons adds two matching cards.</p></div></div>
+    <div class="panel-head"><div><p class="eyebrow">Optional cards</p><h3 class="panel-title">Powers in the deck</h3><p>Power cards are dealt separately, so Masons can hold powers too.</p></div></div>
     <div class="power-groups">${powerGroups.map(group => `<section class="power-group"><div class="power-group-head"><h4>${group.title}</h4><p>${group.note}</p></div><div class="power-grid">${group.items.map(power => `<button type="button" class="power-option ${settings.powers[power.id] ? 'selected' : ''}" aria-pressed="${Boolean(settings.powers[power.id])}" onclick="togglePower('${power.id}')">
       <span class="power-art" aria-hidden="true">${cardIllustration(power.id)}</span><span><strong>${esc(power.name)}</strong><small>${esc(roleInfo[power.id]?.caption || 'A secret ability for the night.')}</small></span><span class="power-check" aria-hidden="true">${settings.powers[power.id] ? '✓' : '+'}</span>
     </button>`).join('')}</div></section>`).join('')}</div>
     <div class="deck-summary"><span><strong>${deckCount}</strong> allegiance cards · <strong>${powerCardCount}</strong> power cards</span>${deckFan(deckCount + powerCardCount)}</div>
-    ${!canDeal ? `<div class="notice" style="margin-top:14px"><span class="notice-icon">!</span><span>${count < 4 ? 'Invite at least four players to begin.' : wolves < 1 ? 'Choose at least one werewolf.' : wolves + tanners + minions + piedpiper > count ? 'There are more allegiance cards than players.' : masonNeedsVillagers ? 'Masons needs at least two Villager allegiance cards.' : wolfOnlyNeedsWerewolves ? 'Add one Werewolf for each wolf-only power.' : powerCardCount > count ? 'There are more power cards than players.' : 'Werewolves must start outnumbered by everyone else.'}</span></div>` : ''}
+    ${!canDeal ? `<div class="notice" style="margin-top:14px"><span class="notice-icon">!</span><span>${count < 4 ? 'Invite at least four players to begin.' : wolves < 1 ? 'Choose at least one werewolf.' : wolves + tanners + minions + piedpiper > count ? 'There are more allegiance cards than players.' : masonNeedsPair ? 'Masons come in pairs — add at least two Mason cards.' : wolfOnlyNeedsWerewolves ? 'Add one Werewolf for each wolf-only power.' : powerCardCount > count ? 'There are more power cards than players.' : 'Werewolves must start outnumbered by everyone else.'}</span></div>` : ''}
     <div class="actions"><button class="button primary full" onclick="act('start')" ${canDeal ? '' : 'disabled'}>Shuffle &amp; deal the cards <span aria-hidden="true">↗</span></button></div>
-    <div class="notice" style="margin-top:14px"><span class="notice-icon">🌙</span><span>First night: werewolves ${settings.firstNightKill ? 'may kill' : 'recognize each other but do not kill'}. <button class="button small" onclick="toggleFirstNightKill()">${settings.firstNightKill ? 'Turn kill off' : 'Allow first-night kill'}</button></span></div><p class="footnote">Everyone else receives a Villager card. Masons always go to Villagers, wolf-only powers go to Werewolves, and other powers may land on any allegiance, including Tanner, Minion, and Pied Piper.</p>
+    <div class="notice" style="margin-top:14px"><span class="notice-icon">🌙</span><span>First night: werewolves ${settings.firstNightKill ? 'may kill' : 'recognize each other but do not kill'}. <button class="button small" onclick="toggleFirstNightKill()">${settings.firstNightKill ? 'Turn kill off' : 'Allow first-night kill'}</button></span></div><p class="footnote">Everyone else receives a Villager card. Masons are villagers who recognize each other and can hold powers. Wolf-only powers go to Werewolves; other powers may land on any allegiance.</p>
   </section>` : `<section class="panel"><p class="eyebrow">The party leader is building the deck</p><h2>Cards are on the table</h2><p class="lede">Once everyone has joined, the leader will choose the cards and deal the hands.</p><div class="hand" style="margin-top:18px">${cardFace('werewolf')}${cardFace('villager')}${cardFace('seer')}</div></section>`;
   return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">Lobby · ${esc(code)}</p><h1>Set the table.</h1><p class="lede">${me.host ? 'Build the card deck and deal when your village is ready.' : 'You have a seat. Wait for the party leader to finish the deck.'}</p></div><div class="hero-aside"><span class="phase-chip">${count} ${count === 1 ? 'player' : 'players'} joined</span></div></section>
     <div class="layout"><div class="stack">${setup}<section class="panel"><div class="panel-head"><div><p class="eyebrow">Share the invitation</p><h3 class="panel-title">Lobby code</h3><p>Everyone at the table joins with this code.</p></div></div><div class="code-box"><strong>${esc(code)}</strong><button class="button small" onclick="copyCode()">Copy code</button></div></section></div>
@@ -258,11 +261,11 @@ function cutthroatPanel() {
   return `<section class="panel"><p class="eyebrow">Cutthroat · once per game</p><h3>Strike at an adjacent seat</h3><p class="lede">You may use this during discussion or voting — daytime only. This kill interrupts an active vote.</p>${targets.length ? `<div class="choice-grid">${targets.map(player => `<button class="choice" onclick="act('cutthroat',{target:'${player.id}'})"><span class="choice-glyph">✦</span><span class="choice-name">${esc(player.name)}</span><span class="choice-mark">→</span></button>`).join('')}</div>` : '<div class="notice">No adjacent living player can be targeted right now.</div>'}</section>`;
 }
 function masonWordPanel() {
-  if (!S.settings.powers.masons || !S.me.alive ||
+  if (!S.settings.masons || !S.me.alive ||
       !['day', 'vote'].includes(S.phase) || S.step === 'hunter') return '';
   if (!masonConfirm)
     return `<section class="panel"><p class="eyebrow">The forbidden word</p><p class="lede">Nobody may say "Mason" out loud. If you did, own up — the narrator is listening.</p><button class="button" onclick="masonConfirm = true; render()">I said "Mason"</button></section>`;
-  return `<section class="panel"><p class="eyebrow">The forbidden word</p><p class="lede">This cannot be undone. ${S.me.power === 'masons' ? 'Both Masons will die.' : 'You will die.'}</p><div class="actions"><button class="button danger" onclick="masonConfirm = false; act('saidMason')">Yes, I said it</button><button class="button" onclick="masonConfirm = false; render()">Never mind</button></div></section>`;
+  return `<section class="panel"><p class="eyebrow">The forbidden word</p><p class="lede">This cannot be undone. ${S.me.allegiance === 'mason' ? 'All Masons will die.' : 'You will die.'}</p><div class="actions"><button class="button danger" onclick="masonConfirm = false; act('saidMason')">Yes, I said it</button><button class="button" onclick="masonConfirm = false; render()">Never mind</button></div></section>`;
 }
 function alivePanel() {
   const alive = S.players.filter(player => player.alive);
@@ -284,7 +287,7 @@ function gameActions() {
     return `<section class="panel"><p class="eyebrow">Your story continues</p><h2>You’re out of the village.</h2><p class="lede">Keep your cards to yourself and stay quiet while the living players finish the game.</p>${me.host && phase === 'day' ? `<div class="actions"><button class="button primary full" onclick="act('endDay')">Call the next night</button></div>` : ''}</section>`;
   }
   if (phase === 'night') {
-    if (step === 'masons' && me.power === 'masons') {
+    if (step === 'masons' && me.allegiance === 'mason') {
       const partnerNames = (me.masons || []).map(id => findName(id));
       return `<section class="panel"><p class="eyebrow">Masons awake · first night</p><h2>You know each other now.</h2><div class="end-banner"><p style="margin:0;color:var(--cream)">Your fellow Mason is <strong>${partnerNames[0] || 'the other Mason'}</strong>. Remember this for the rest of the game.</p></div><p class="footnote">The leader will close this night step shortly.</p></section>`;
     }

@@ -101,8 +101,8 @@ module.exports = function createEngine({ io, update }) {
     room.step = step;
     if (step === 'masons') {
       room.masonsRevealed = true;
-      if (room.settings.powers.masons) {
-        const names = room.players.filter(p => p.power === 'masons').map(p => p.name);
+      if (room.settings.masons) {
+        const names = room.players.filter(p => p.allegiance === 'mason').map(p => p.name);
         recordSecret(room, `Night ${room.nightNumber}: Masons ${names.join(' and ')} recognized each other.`);
       }
     }
@@ -234,6 +234,11 @@ module.exports = function createEngine({ io, update }) {
     const order = Object.keys(POWERS)
       .filter(id => !POWERS[id].passive && room.settings.powers[id])
       .sort((a, b) => POWERS[a].nightOrder - POWERS[b].nightOrder);
+    if (room.settings.masons && room.nightNumber === 1) {
+      await runAutomaticStep(room, 'masons',
+        'Masons, open your eyes and recognize each other.', 'Masons, close your eyes.');
+      if (stale()) return;
+    }
     for (const id of order) {
       if (POWERS[id].firstNightOnly && room.nightNumber !== 1) continue;
       // No wolf kill tonight means nothing for the Bodyguard to guard
