@@ -22,6 +22,23 @@ const POWERS = {
       return true; // night continues once the Seer taps Done
     },
   },
+  vyshnanator: {
+    name: 'Vyshnanator', nightOrder: 6, firstNightOnly: true,
+    wake: 'Vyshnanator, open your eyes and choose someone to copy.',
+    sleep: 'Vyshnanator, close your eyes.',
+    act(room, actor, target) {
+      if (!target || target === actor) return false;
+      const copied = target.power;
+      actor.vyshnanated = copied || 'none';
+      if (copied) actor.power = copied;
+      actor.seen = copied
+        ? `You copied ${target.name} and gained their power. Check your hand.`
+        : `${target.name} had no power to copy.`;
+      actor.readings.push({ power: 'vyshnanator', night: room.nightNumber, text: actor.seen });
+      recordSecret(room, `Night ${room.nightNumber}: Vyshnanator ${actor.name} copied ${target.name}${copied ? ` and gained ${copied}` : ', who had no power'}.`);
+      return true;
+    },
+  },
   cupid: {
     name: 'Cupid', nightOrder: 5, firstNightOnly: true,
     wake: 'Cupid, open your eyes and choose two lovers.',

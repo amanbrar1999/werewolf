@@ -33,7 +33,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           room = { code, players: [], phase: 'lobby', log: [], picks: {},
             settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, powers: {
               seer: 1, bear: 0, soothsayer: 0, shyamster: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
-              silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
+              silencer: 0, hunter: 0, vyshnanator: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
             } } };
           rooms.set(code, room);
         }
@@ -196,7 +196,9 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           if (wolves(room).every(p => room.picks[p.id] === t.id)) room.done?.();
         } else if (type === 'power' && room.step === me.power && typeof POWERS[me.power]?.act === 'function' && t && me.lastPowerActionNight !== room.nightNumber) {
           const second = room.players.find(p => p.id === target2 && p.alive);
+          const actingPower = me.power;
           if (POWERS[me.power].act(room, me, t, second)) {
+            if (actingPower === 'vyshnanator') me.lastPowerActionNight = null;
             me.lastPowerActionNight = room.nightNumber;
             if (['silencer', 'bodyguard', 'cupid', 'raven'].includes(me.power)) room.done?.();
           }
