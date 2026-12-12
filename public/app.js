@@ -20,7 +20,7 @@ const PUN_TEXT = [
   [/Shyamster/g, 'Night Soothsayer'], [/Vyshnanator/g, 'Copycat'],
   [/Terrorist/g, 'Bomb'], [/Binibro/g, 'Roulette'],
   [/Vishvampire/g, 'Vampire'], [/Vytlingwolf/g, "Wolf in Sheep's Clothing"],
-  [/Shovdog/g, 'Knight'], [/King Vraj/g, 'Village Idiot'],
+  [/Shovdog Millionaire/g, 'Knight'], [/King Vraj/g, 'Village Idiot'],
 ];
 function vanilla() { return !!S?.settings?.vanillaNames; }
 function roleName(id) {

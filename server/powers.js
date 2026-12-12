@@ -184,7 +184,7 @@ const POWERS = {
     name: 'Bear', nightOrder: 100, passive: true,
   },
   knight: {
-    name: 'Shovdog', passive: true,
+    name: 'Shovdog Millionaire', passive: true,
   },
   villageidiot: {
     name: 'King Vraj', passive: true,

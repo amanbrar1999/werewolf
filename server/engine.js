@@ -327,8 +327,8 @@ module.exports = function createEngine({ io, update }) {
     if (!room.nightSave && room.knightRevenge?.dueNight === room.nightNumber) {
       const target = room.players.find(p => p.id === room.knightRevenge.targetId && p.alive);
       if (target) {
-        nightDeaths.push({ id: target.id, cause: 'Shovdog',
-          message: `${target.name} died from the Shovdog's rusty sword.` });
+        nightDeaths.push({ id: target.id, cause: 'Shovdog Millionaire',
+          message: `${target.name} died from the Shovdog Millionaire's rusty sword.` });
         recordSecret(room, `Night ${room.nightNumber}: The Knight's rusty sword claimed ${target.name}.`);
       }
       room.knightRevenge = null;
@@ -346,7 +346,7 @@ module.exports = function createEngine({ io, update }) {
       }
       if (revengeTarget) {
         room.knightRevenge = { targetId: revengeTarget.id, dueNight: room.nightNumber + 1 };
-        recordSecret(room, `Night ${room.nightNumber}: Shovdog ${victim.name} was killed by the werewolves; the rusty sword will claim ${revengeTarget.name} after the following night.`);
+        recordSecret(room, `Night ${room.nightNumber}: Shovdog Millionaire ${victim.name} was killed by the werewolves; the rusty sword will claim ${revengeTarget.name} after the following night.`);
       }
     }
     if (!room.nightSave && victim?.power === 'diseased' &&
