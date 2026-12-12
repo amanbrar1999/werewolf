@@ -69,8 +69,14 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             recordSecret(room, `Day ${room.nightNumber}: Cutthroat ${me.name} killed adjacent player ${t.name}.`);
             room.nomination = null;
             room.phase = 'day';
-            await resolveDeaths(room, [{ id: t.id, cause: 'Cutthroat', message: `${t.name} was killed by the Cutthroat.` }], async () => {
-              if (!checkWin(room)) room.phase = 'day';
+            await resolveDeaths(room, [{ id: t.id, cause: 'Cutthroat', message: `${t.name} was killed by the Cutthroat.` }], async killed => {
+              // Daytime deaths count toward the two-deaths-per-day limit,
+              // including Hunter/lover chains the kill sets off.
+              room.dayEliminations = (room.dayEliminations || 0) + killed.length;
+              if (!checkWin(room)) {
+                room.phase = 'day';
+                if (room.dayEliminations >= 2) return night(room);
+              }
               update(room);
             });
           }
