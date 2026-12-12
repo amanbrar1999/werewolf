@@ -430,7 +430,7 @@ function gameActions() {
 function endGame() {
   const winner = S.winner || 'The village is quiet.';
   return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">The cards are revealed</p><h1>The game is over.</h1><p class="lede">The village can finally turn over every card.</p></div><span class="phase-chip">Final hand</span></section>
-    <div class="layout"><div class="stack"><section class="end-banner"><p class="eyebrow">The outcome</p><h2>${esc(winner)}</h2></section>${playByPlay()}<section class="panel"><div class="panel-head"><div><p class="eyebrow">Every hand revealed</p><h3 class="panel-title">Cards at the table</h3></div></div>${playerList(true)}</section>${S.me.host ? `<button class="button primary full" onclick="act('again')">Shuffle for another game ↻</button>` : ''}</div>
+    <div class="layout"><div class="stack"><section class="end-banner"><p class="eyebrow">The outcome</p><h2>${esc(winner)}</h2>${S.me.host ? `<div class="actions"><button class="button primary full" onclick="act('again')">↺ Back to Set the table</button></div>` : '<p class="footnote">The party leader can reset back to Set the table for another game.</p>'}</section>${playByPlay()}<section class="panel"><div class="panel-head"><div><p class="eyebrow">Every hand revealed</p><h3 class="panel-title">Cards at the table</h3></div></div>${playerList(true)}</section></div>
     <aside class="stack">${ownHand()}${eventLog()}</aside></div>`, S.code);
 }
 function playByPlay() {
@@ -469,7 +469,7 @@ function masonReportTap(id) {
 }
 function deadTabs() {
   if (S.me.alive || !S.spectate) return '';
-  return `<div class="actions" style="margin-bottom:12px"><button class="button ${deadTab === 'hand' ? 'primary' : ''}" onclick="deadTab = 'hand'; render()">Your hand</button><button class="button ${deadTab === 'all' ? 'primary' : ''}" onclick="deadTab = 'all'; render()">All information</button></div>`;
+  return `<div class="tab-bar" role="tablist"><button class="tab ${deadTab === 'hand' ? 'active' : ''}" onclick="deadTab = 'hand'; render()">Your hand</button><button class="tab ${deadTab === 'all' ? 'active' : ''}" onclick="deadTab = 'all'; render()">All information</button></div>`;
 }
 function game() {
   const [title, detail] = phaseCopy[S.phase] || ['The village waits', ''];
