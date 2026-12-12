@@ -167,6 +167,7 @@ module.exports = function createEngine({ io, update }) {
       target.alive = false;
       target.toughGirlWounded = false;
       killed.push(target.name);
+      emitSound(room, 'shot');
       room.log.unshift(`${target.name} was taken by the Hunter.`);
       recordSecret(room, `${hunter.name} the Hunter took ${target.name} with them.`);
       recordSecret(room, `${target.name} died from the Hunter's shot.`);
