@@ -1069,6 +1069,24 @@ async function angelWin() {
   assert.match(room.players[0].state.winner, /Angel wins/);
 }
 
+async function diseasedSickWolves() {
+  const room = await createPowerRoom('DI', 'diseased', 6);
+  const diseased = room.players.find(p => p.state.me.power === 'diseased');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  await finishNightWithPowers(room, diseased.state.me.id);
+  assert.equal(diseased.state.me.alive, false);
+  await endDay(room);
+  const victim2 = room.players.find(p =>
+    p.state.me.alive && p.state.me.allegiance === 'villager');
+  await finishNightWithPowers(room, victim2.state.me.id);
+  assert.equal(victim2.state.me.alive, true,
+    'sick werewolves killed the following night');
+  await endDay(room);
+  await finishNightWithPowers(room, victim2.state.me.id);
+  assert.equal(victim2.state.me.alive, false,
+    'werewolves stayed sick for more than one night');
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -1090,6 +1108,7 @@ async function main() {
   await cursedTurns();
   await ravenMark();
   await angelWin();
+  await diseasedSickWolves();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();
