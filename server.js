@@ -145,6 +145,9 @@ const POWERS = {
   villageidiot: {
     name: 'Village Idiot', passive: true,
   },
+  pacifist: {
+    name: 'Pacifist', passive: true,
+  },
 };
 
 const shuffle = a => {
@@ -527,7 +530,7 @@ io.on('connection', socket => {
         while (rooms.has(code));
         room = { code, players: [], phase: 'lobby', log: [], picks: {},
           settings: { werewolves: 1, tanners: 0, minions: 0, powers: {
-            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0,
+            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0,
             silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
           } } };
         rooms.set(code, room);
@@ -677,8 +680,9 @@ io.on('connection', socket => {
     } else if (type === 'vote' && room.phase === 'vote' && me.alive && !isSilenced(room, me)) {
       // A ballot is final once cast, even if a client sends another event.
       if (me.id in n.votes) return;
-      // The Village Idiot always votes yes, whatever their client sends.
-      const ballot = me.power === 'villageidiot' ? true : !!value;
+      // The Village Idiot always votes yes and the Pacifist always votes no,
+      // whatever their clients send.
+      const ballot = me.power === 'villageidiot' ? true : me.power === 'pacifist' ? false : !!value;
       n.votes[me.id] = ballot;
       recordSecret(room, `Day ${room.nightNumber}: ${me.name} voted ${ballot ? 'Yes' : 'No'} on ${room.players.find(p => p.id === n.target)?.name}.`);
       await resolveVote(room);
