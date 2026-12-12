@@ -37,11 +37,22 @@ module.exports = function createEngine({ io, update }) {
     else if (w === 0) room.winner = 'Villagers win';
     else if (w === 1 && alive.length === 2 && alive.some(p =>
       p.allegiance === 'villager' && p.power === 'toughgirl')) room.winner = 'Villagers win';
-    // Strictly outnumber, not merely match: at parity the village may still
-    // carry a vote (e.g. a werewolf Village Idiot forced to vote yes, or a
-    // Tanner who would rather hang a wolf), so the game plays on.
-    else if (w + alive.filter(p => p.allegiance === 'minion').length >
-      alive.filter(p => !['werewolf', 'minion'].includes(p.allegiance)).length)
+    // Werewolves win once they match or outnumber everyone else — unless
+    // the village still has a real path to kill a wolf at parity: a
+    // wolf-side Village Idiot forced to vote yes, a Tanner or Pied Piper
+    // wildcard who might hang a wolf, or a living village-side power that
+    // can kill or swing a vote (Hunter, Cutthroat, Witch, Knight,
+    // Silencer, Raven). A lone Bodyguard against a lone werewolf has no
+    // such path, so that game ends on the spot.
+    else if (w + alive.filter(p => p.allegiance === 'minion').length >=
+      alive.filter(p => !['werewolf', 'minion'].includes(p.allegiance)).length &&
+      !alive.some(p => ['werewolf', 'minion'].includes(p.allegiance) && p.power === 'villageidiot') &&
+      !alive.some(p => ['tanner', 'piedpiper'].includes(p.allegiance)) &&
+      !alive.some(p => !['werewolf', 'minion'].includes(p.allegiance) &&
+        ['hunter', 'silencer', 'raven', 'knight'].includes(p.power) ||
+        (!['werewolf', 'minion'].includes(p.allegiance) &&
+          ((p.power === 'cutthroat' && !p.cutthroatUsed) ||
+           (p.power === 'witch' && !p.witchUsed)))))
       room.winner = 'Werewolves win';
     if (room.winner) {
       room.phase = 'over';

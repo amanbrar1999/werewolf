@@ -785,12 +785,9 @@ async function wolfWinAndStrictMajority() {
   await endDay(room);
   const nightTwo = await finishNight(room, pickVictim(room));
   assert.equal(nightTwo.seerWake.me.alive, false, 'dead Seer was not called on the later night');
-  // Two werewolves against two others is only parity, so the game plays on;
-  // one more night kill puts the werewolves strictly ahead and ends it.
-  assert.equal(room.players[0].state.phase, 'day', 'game ended at parity');
-  await endDay(room);
-  await finishNight(room, pickVictim(room));
-  assert.equal(room.players[0].state.phase, 'over');
+  // Two werewolves against two others with no village kill path left ends
+  // the game at parity — the village can never carry a vote.
+  assert.equal(room.players[0].state.phase, 'over', 'parity with no village path did not end the game');
   assert.match(room.players[0].state.winner, /Werewolves win/);
   assertEndCards(room);
 }
