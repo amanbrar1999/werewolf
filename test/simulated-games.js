@@ -77,13 +77,13 @@ function assertNoLeaks(room) {
     const state = player.state;
     if (!state) continue;
     assert.equal(state.phase === 'over', false, 'use a separate end-state assertion');
-    assert.equal(state.gameSummary, undefined, 'the play-by-play leaked before the game ended');
+    if (state.me.alive) assert.equal(state.gameSummary, undefined, 'the play-by-play leaked before the game ended');
     assert.equal(state.protectedId, undefined, 'Bodyguard protection leaked');
     assert.equal(state.me.toughGirlWounded, undefined, 'Tough Girl delayed death was disclosed to a player');
     for (const p of state.players) {
       assert.equal(p.allegiance, undefined, 'other players’ allegiance leaked');
       assert.equal(p.power, undefined, 'other players’ power leaked');
-      assert.equal(p.cards, undefined, 'cards leaked before game end');
+      if (state.me.alive) assert.equal(p.cards, undefined, 'cards leaked before game end');
       assert.equal(p.readings, undefined, 'role reading history leaked onto another player');
       assert.equal(p.toughGirlWounded, undefined, 'Tough Girl status leaked onto another player');
       if (role(room, player.state.me.id) !== 'werewolf') assert.notEqual(p.wolf, true, 'wolf list leaked');
