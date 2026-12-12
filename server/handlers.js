@@ -156,7 +156,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         room.players.forEach((p, i) => Object.assign(p,
           { allegiance: sides[i], power: null, alive: true, ready: false, seen: null,
             readings: [], lastPowerActionNight: null,
-            witchUsed: false, cutthroatUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false }));
+            witchUsed: false, cutthroatUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, shyamsterUsed: false }));
         const masonHolders = powers.masons
           ? shuffle(room.players.filter(p => p.allegiance === 'villager')).slice(0, 2)
           : [];
@@ -214,7 +214,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} chose to kill ${t.name}.`);
             room.done?.();
           }
-        } else if (type === 'done' && room.step === me.power && (me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' ||
+        } else if (type === 'done' && room.step === me.power && (me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' || me.power === 'shyamster' ||
             (me.power === 'fox' && me.foxLost) ||
             me.power === 'whitewolf')) {
           if (me.power === 'witch' && !me.witchUsed)
@@ -251,7 +251,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           playByPlay: [], gameSummary: null });
         room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
           witchUsed: false, cutthroatUsed: false, toughGirlWounded: false,
-          foxLost: false, princeRevealed: false,
+          foxLost: false, princeRevealed: false, shyamsterUsed: false,
           seen: null, readings: [], lastPowerActionNight: null }));
       }
       update(room);
