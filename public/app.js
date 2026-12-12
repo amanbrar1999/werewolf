@@ -14,13 +14,13 @@ let armedBinibro = false;
 const VANILLA_NAMES = {
   shyamster: 'Night Soothsayer', vyshnanator: 'Copycat', terrorist: 'Bomb',
   binibro: 'Roulette', vishvampire: 'Vampire', vytlingwolf: "Wolf in Sheep's Clothing",
-  knight: 'Knight', villageidiot: 'Village Idiot',
+  knight: 'Knight with the Rusty Sword', villageidiot: 'Village Idiot',
 };
 const PUN_TEXT = [
   [/Shyamster/g, 'Night Soothsayer'], [/Vyshnanator/g, 'Copycat'],
   [/Terrorist/g, 'Bomb'], [/Binibro/g, 'Roulette'],
   [/Vishvampire/g, 'Vampire'], [/Vytlingwolf/g, "Wolf in Sheep's Clothing"],
-  [/Shovdog Millionaire/g, 'Knight'], [/King Vraj/g, 'Village Idiot'],
+  [/Shovdog Millionaire/g, 'Knight with the Rusty Sword'], [/King Vraj/g, 'Village Idiot'],
 ];
 function vanilla() { return !!S?.settings?.vanillaNames; }
 function roleName(id) {
