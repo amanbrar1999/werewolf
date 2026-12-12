@@ -7,7 +7,7 @@ const roleInfo = {
   seer: { name: 'Seer', kind: 'seer', caption: 'Each night, learn if one player is a wolf.', type: 'POWER' },
   bear: { name: 'Bear', kind: 'bear', caption: 'Growl at dawn if a living wolf sits beside you.', type: 'POWER' },
   masons: { name: 'Masons', kind: 'masons', caption: 'Two villagers recognize each other on the first night.', type: 'POWER', villagerOnly: true },
-  soothsayer: { name: 'Soothsayer', kind: 'soothsayer', caption: 'On the first night, learn whether two players share an allegiance. Tanner counts as Villager, Minion counts as Werewolf.', type: 'POWER' },
+  soothsayer: { name: 'Soothsayer', kind: 'soothsayer', caption: 'On the first night, learn whether two players are on the same side: werewolf or not werewolf. Tanner, Minion, and Pied Piper count as not werewolf.', type: 'POWER' },
   witch: { name: 'Witch', kind: 'witch', caption: 'Once per game, kill one player or save everyone from night deaths.', type: 'POWER' },
   diseased: { name: 'Diseased', kind: 'diseased', caption: 'Never dealt to a werewolf. If the werewolves kill you, they are too sick to kill anyone the following night.', type: 'POWER' },
   angel: { name: 'Angel', kind: 'angel', caption: 'Win alone if you die during the first night or the first day. After that, win with your allegiance.', type: 'POWER' },

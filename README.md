@@ -59,7 +59,7 @@ too. The exceptions are noted.
 | --- | --- |
 | **Cupid** | First night only: choose two lovers, yourself included. The lovers learn who each other are. If one lover dies, the other dies of a broken heart. If the lovers are the last two players standing, they win together, whatever their allegiances — even a Werewolf and a Villager. |
 | **Seer** | Each night, check one player and learn only whether they're a werewolf. |
-| **Soothsayer** | First night only: pick two players and learn whether they share an allegiance (Tanner counts as Villager). |
+| **Soothsayer** | First night only: pick two players and learn whether they're on the same side — werewolf or not werewolf (Tanner, Minion, and Pied Piper count as not werewolf). |
 | **Masons** | Villager-only, always dealt as a pair. The two Masons learn each other's identity on the first night. Nobody may say "Mason" out loud: self-report with the button if you do — a Mason saying it kills both Masons, anyone else dies alone. |
 | **Fox** | Each night, learn if a player or either living neighbor is a werewolf. If none of them is, the power is spent. |
 | **Bodyguard** | Each night, protect one player from the werewolves — yourself included, but never the same person two nights in a row. If the wolves pick your protected player, they survive the night. |

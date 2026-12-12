@@ -543,6 +543,19 @@ async function newPowerRules() {
   assert.equal(seer.state.me.readings.length, 1, 'Soothsayer result was not saved to private history');
   assertNoLeaks(room);
 
+  // Detectors are binary: a Minion is "not a werewolf" to the Soothsayer,
+  // so Minion + Werewolf do not share a side.
+  room = await makeRoom(6, 0, 'SM', 1, candidate =>
+    candidate.players.some(p => p.state.me.power === 'soothsayer'),
+    { soothsayer: true }, async () => {}, 1);
+  const sooth = room.players.find(p => p.state.me.power === 'soothsayer');
+  const minion = room.players.find(p => p.state.me.allegiance === 'minion');
+  const wolf2 = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  await finishNightWithPowers(room, pickVictim(room),
+    { soothsayerPair: [minion.state.me.id, wolf2.state.me.id] });
+  assert.match(sooth.state.me.seen, /do not share/,
+    'Soothsayer grouped Minion with Werewolf');
+
   // Seer history remains visible and intact across later nights.
   room = await createPowerRoom('SH', 'seer', 7);
   const persistentSeer = room.players.find(p => p.state.me.power === 'seer');
