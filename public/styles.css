@@ -105,6 +105,7 @@ h3 { margin-bottom: 7px; font-size: 20px; }
 .playing-card.bear { background: linear-gradient(145deg, #eee5d2, #d9cba9); }
 .playing-card.masons { background: linear-gradient(145deg, #dfe9df, #cbd9cb); }
 .playing-card.soothsayer { background: linear-gradient(145deg, #ece2ef, #d5c5df); }
+.playing-card.shyamster { background: linear-gradient(145deg, #dff0e4, #b8d8c9); }
 .playing-card.witch { background: linear-gradient(145deg, #e6e1ef, #c8c2dc); }
 .playing-card.bodyguard { background: linear-gradient(145deg, #dfe4da, #bcc7b2); }
 .playing-card.cupid { background: linear-gradient(145deg, #f3dde0, #e3b7bf); }
@@ -140,6 +141,7 @@ h3 { margin-bottom: 7px; font-size: 20px; }
 .card-illustration.masons-art .ink { fill: #44594b; }
 .card-illustration.bear-art .ink { fill: #614c36; }
 .card-illustration.soothsayer-art .ink { fill: #554763; }
+.card-illustration.shyamster-art .ink { fill: #2f5546; }
 .card-illustration.witch-art .ink { fill: #50465e; }
 .card-illustration.bodyguard-art .ink { fill: #43543f; }
 .card-illustration.cupid-art .ink { fill: #8c4453; }

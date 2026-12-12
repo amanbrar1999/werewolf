@@ -64,6 +64,19 @@ const POWERS = {
       return true;
     },
   },
+  shyamster: {
+    name: 'Shyamster', nightOrder: 16,
+    wake: 'Shyamster, open your eyes and choose two players.',
+    sleep: 'Shyamster, close your eyes.',
+    act(room, actor, first, second) {
+      if (!first || !second || first === actor || second === actor || first === second) return false;
+      const group = player => player.allegiance === 'werewolf' || player.power === 'lycan' ? 'werewolf' : 'villager';
+      actor.seen = `${first.name} and ${second.name} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
+      actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
+      recordSecret(room, `Night ${room.nightNumber}: Shyamster ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
+      return true;
+    },
+  },
   fox: {
     name: 'Fox', nightOrder: 22,
     wake: 'Fox, open your eyes and choose someone to sniff out.',
