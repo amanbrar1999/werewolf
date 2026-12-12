@@ -334,7 +334,9 @@ module.exports = function createEngine({ io, update }) {
       emitSound(room, 'dawn');
       if (growl) emitSound(room, 'bear');
       const bearNews = bearInGame ? (growl ? 'The Bear growls.' : 'No Bear growl is heard.') : '';
-      await say(room, `Everyone, open your eyes. ${news} ${bearNews} ${room.winner || ''}`);
+      const silencedNews = silenced ? `${silenced.name} is silenced and cannot speak or vote today.` : '';
+      const markedNews = marked ? `The Raven marked ${marked.name}. Votes against them count double today.` : '';
+      await say(room, `Everyone, open your eyes. ${news} ${bearNews} ${silencedNews} ${markedNews} ${room.winner || ''}`);
     });
   }
 
