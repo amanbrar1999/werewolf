@@ -2,7 +2,7 @@
 
 A narrator-free, in-person Werewolf game. Everyone sits around the same table
 and joins one lobby from their phones — the cards are dealt on screen, the
-party leader's device speaks the night prompts, and nobody has to sit out as
+night prompts are spoken aloud — on the party leader's device by default, and any player can flip the Narrator toggle in the header to hear them too, which makes remote play work — and nobody has to sit out as
 the moderator.
 
 ## Running it
