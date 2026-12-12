@@ -446,11 +446,13 @@ async function night(room) {
   const victim = room.players.find(p => p.id === room.picks[wolves(room)[0].id]);
   recordSecret(room, `Night ${room.nightNumber}: Werewolves agreed to kill ${victim.name}.`);
 
+  // Only powers selected during setup are narrated. A selected power is
+  // still called every night after its holder dies, so the prompt
+  // sequence never leaks who is gone.
   const order = Object.keys(POWERS)
-    .filter(id => !POWERS[id].passive)
+    .filter(id => !POWERS[id].passive && room.settings.powers[id])
     .sort((a, b) => POWERS[a].nightOrder - POWERS[b].nightOrder);
   for (const id of order) {
-    if (POWERS[id].passive) continue;
     if (POWERS[id].firstNightOnly && room.nightNumber !== 1) continue;
     if (POWERS[id].automatic) {
       recordSecret(room, `Night ${room.nightNumber}: ${POWERS[id].name} were called; the role step was given its full pause.`);
