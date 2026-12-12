@@ -56,10 +56,11 @@ too. The exceptions are noted.
 
 | Power | What it does |
 | --- | --- |
-| **Cupid** | First night only: choose two lovers (yourself included). If one dies, the other dies too; lovers win together if they're the last two standing. |
+| **Cupid** | First night only: choose two lovers, yourself included. The lovers learn who each other are. If one lover dies, the other dies of a broken heart. If the lovers are the last two players standing, they win together, whatever their allegiances — even a Werewolf and a Villager. |
 | **Seer** | Each night, check one player and learn only whether they're a werewolf. |
 | **Soothsayer** | First night only: pick two players and learn whether they share an allegiance (Tanner counts as Villager). |
 | **Masons** | Villager-only, always dealt as a pair. The two Masons learn each other's identity on the first night. |
+| **Fox** | Each night, learn if a player or either living neighbor is a werewolf. If none of them is, the power is spent. |
 | **Bodyguard** | Each night, protect one player from the werewolves — yourself included, but never the same person two nights in a row. If the wolves pick your protected player, they survive the night. |
 | **Witch** | One potion per game: kill one player at night, or save everyone from that night's deaths. |
 | **Silencer** | Each night, silence one player: they can't speak, nominate, second, or vote the next day. |
