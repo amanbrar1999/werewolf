@@ -79,6 +79,39 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         return;
       }
 
+      if (type === 'saidMason') {
+        // The forbidden word: a Mason who says "Mason" dooms both Masons;
+        // anyone else who says it dies alone. Self-reported, day or vote.
+        if (me.alive && room.settings.powers.masons &&
+            ['day', 'vote'].includes(room.phase) && room.step !== 'hunter') {
+          const masons = room.players.filter(p => p.power === 'masons' && p.alive);
+          const isMason = me.power === 'masons';
+          const doomed = isMason ? masons : [me];
+          recordPublicEvent(room, isMason
+            ? `Day ${room.nightNumber}: ${me.name} said "Mason" — both Masons die.`
+            : `Day ${room.nightNumber}: ${me.name} said "Mason" and died.`);
+          room.log.unshift(isMason
+            ? `${me.name} said "Mason" — both Masons die.`
+            : `${me.name} said "Mason" and died.`);
+          emitSound(room, 'vote-out');
+          room.nomination = null;
+          room.phase = 'day';
+          room.dayEliminations = (room.dayEliminations || 0) + doomed.length;
+          await resolveDeaths(room, doomed.map(p => ({
+            id: p.id, cause: 'Said "Mason"',
+            message: `${p.name} died for saying "Mason".`,
+          })), async () => {
+            if (!checkWin(room)) {
+              room.phase = 'day';
+              if (room.dayEliminations >= 2) return night(room);
+            }
+            update(room);
+          });
+        }
+        update(room);
+        return;
+      }
+
       if (type === 'settings' && host && room.phase === 'lobby') {
         const num = x => Math.max(0, Math.min(20, parseInt(x, 10) || 0));
         room.settings = { werewolves: num(value.werewolves), tanners: num(value.tanners),

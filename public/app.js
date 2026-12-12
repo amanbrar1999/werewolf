@@ -2,6 +2,7 @@ const socket = io();
 const app = document.getElementById('app');
 let S = null;
 let soothsayerFirst = null;
+let masonConfirm = false;
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -223,6 +224,13 @@ function cutthroatPanel() {
   const targets = S.players.filter(player => player.alive && adjacentIds.includes(player.id));
   return `<section class="panel"><p class="eyebrow">Cutthroat · once per game</p><h3>Strike at an adjacent seat</h3><p class="lede">You may use this during night, discussion, or voting. This kill interrupts an active vote.</p>${targets.length ? `<div class="choice-grid">${targets.map(player => `<button class="choice" onclick="act('cutthroat',{target:'${player.id}'})"><span class="choice-glyph">✦</span><span class="choice-name">${esc(player.name)}</span><span class="choice-mark">→</span></button>`).join('')}</div>` : '<div class="notice">No adjacent living player can be targeted right now.</div>'}</section>`;
 }
+function masonWordPanel() {
+  if (!S.settings.powers.masons || !S.me.alive ||
+      !['day', 'vote'].includes(S.phase) || S.step === 'hunter') return '';
+  if (!masonConfirm)
+    return `<section class="panel"><p class="eyebrow">The forbidden word</p><p class="lede">Nobody may say "Mason" out loud. If you did, own up — the narrator is listening.</p><button class="button" onclick="masonConfirm = true; render()">I said "Mason"</button></section>`;
+  return `<section class="panel"><p class="eyebrow">The forbidden word</p><p class="lede">This cannot be undone. ${S.me.power === 'masons' ? 'Both Masons will die.' : 'You will die.'}</p><div class="actions"><button class="button danger" onclick="masonConfirm = false; act('saidMason')">Yes, I said it</button><button class="button" onclick="masonConfirm = false; render()">Never mind</button></div></section>`;
+}
 function alivePanel() {
   const alive = S.players.filter(player => player.alive);
   return `<section class="panel"><div class="panel-head"><div><p class="eyebrow">The village</p><h3 class="panel-title">Still standing</h3></div><span class="count-pill">${alive.length} alive</span></div>${playerList(false)}</section>`;
@@ -333,7 +341,7 @@ function game() {
   const [title, detail] = phaseCopy[S.phase] || ['The village waits', ''];
   const icon = S.phase === 'night' ? '☾' : S.phase === 'day' ? '☀' : S.phase === 'vote' ? '⚖' : '✦';
   return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">${S.phase === 'reveal' ? 'Deal complete' : `The village · ${S.phase}`}</p><h1>${title}</h1><p class="lede">${detail}</p></div><div class="hero-aside"><span class="phase-chip">${icon} ${S.phase}</span></div></section>
-    <div class="layout"><div class="stack">${ownHand()}${cutthroatPanel()}${gameActions()}${eventLog()}</div><aside class="stack">${alivePanel()}</aside></div>`, S.code);
+    <div class="layout"><div class="stack">${ownHand()}${cutthroatPanel()}${masonWordPanel()}${gameActions()}${eventLog()}</div><aside class="stack">${alivePanel()}</aside></div>`, S.code);
 }
 function render() {
   if (!S) return home();
