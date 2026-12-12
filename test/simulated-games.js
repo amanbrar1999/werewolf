@@ -970,6 +970,24 @@ async function lycanReadsWolf() {
   assert.match(seer.state.me.seen, /is a werewolf/, 'Seer did not read the Lycan as a werewolf');
 }
 
+async function princeSurvivesVote() {
+  const room = await createPowerRoom('PR', 'prince', 6);
+  const prince = room.players.find(p => p.state.me.power === 'prince');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  const victim = room.players.find(p => p !== prince && p !== wolf);
+  await finishNightWithPowers(room, victim.state.me.id);
+  const everyone = new Set(living(room));
+  let status = await callVote(room, prince.state.me.id, everyone);
+  assert.equal(prince.state.me.alive, true, 'Prince died to the first vote');
+  assert.equal(status, 'day');
+  assert.ok(room.players[0].state.log.some(line => line.includes('is the Prince')),
+    'Prince was not publicly revealed');
+  assert.equal(room.players[0].state.players.find(p => p.id === prince.state.me.id).prince, true);
+  // The second vote the same day eliminates them for real.
+  status = await callVote(room, prince.state.me.id, everyone);
+  assert.equal(prince.state.me.alive, false, 'Prince survived the second vote');
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -985,6 +1003,7 @@ async function main() {
   await parityPlaysOn();
   await pacifistVote();
   await lycanReadsWolf();
+  await princeSurvivesVote();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();
