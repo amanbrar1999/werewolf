@@ -403,7 +403,10 @@ module.exports = function createEngine({ io, update }) {
     const yes = alive.filter(p => n.votes[p.id]);
     const no = alive.filter(p => p.id in n.votes && !n.votes[p.id]);
     const ravenBonus = room.ravenMark === target.id ? 2 : 0;
-    const passed = yes.length + ravenBonus > eligibleVoters.length / 2;
+    const bribeBonus = n.bribedBy && n.votes[n.bribedBy] ? 2 : 0;
+    const bribeExtra = n.bribedBy ? 2 : 0;
+    const passed = yes.length + ravenBonus + bribeBonus >
+      (eligibleVoters.length + bribeExtra) / 2;
     recordSecret(room, `Day ${room.nightNumber}: Vote on ${target.name}: Yes — ${yes.map(p => p.name).join(', ') || 'nobody'}; No — ${no.map(p => p.name).join(', ') || 'nobody'}; ${eligibleVoters.length} eligible voters.`);
     recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} Yes${ravenBonus ? ' + 2 Raven votes' : ''} of ${eligibleVoters.length} eligible voters).`);
     emitSound(room, passed ? 'vote-out' : 'vote-survived');
