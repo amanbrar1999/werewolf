@@ -154,6 +154,9 @@ const POWERS = {
   prince: {
     name: 'Prince', passive: true,
   },
+  diseased: {
+    name: 'Diseased', passive: true,
+  },
   angel: {
     name: 'Angel', passive: true,
   },
@@ -474,7 +477,12 @@ async function night(room) {
     if (toughGirlsDue.length) recordSecret(room, `Night ${room.nightNumber}: The Witch's blanket save prevented Tough Girl ${toughGirlsDue.map(p => p.name).join(' and ')} from dying.`);
     toughGirlsDue.forEach(p => (p.toughGirlWounded = false));
   }
-  const cursedTurns = !room.nightSave && !protectedFromWolves && victim.power === 'cursed' &&
+  const wolvesSick = room.wolvesSickDue === room.nightNumber;
+  if (wolvesSick) {
+    recordSecret(room, `Night ${room.nightNumber}: The werewolves were too sick to kill ${victim.name}.`);
+    room.wolvesSickDue = null;
+  }
+  const cursedTurns = !room.nightSave && !protectedFromWolves && !wolvesSick && victim.power === 'cursed' &&
     victim.allegiance === 'villager' &&
     !extraNightDeaths.some(death => death.id === victim.id);
   if (cursedTurns) {
@@ -482,7 +490,7 @@ async function night(room) {
     recordSecret(room, `Night ${room.nightNumber}: The wolves attacked Cursed ${victim.name}, who turned into a werewolf instead of dying.`);
   }
   const nightDeaths = room.nightSave ? [] : [
-    ...(newlyWounded || protectedFromWolves || cursedTurns ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
+    ...(newlyWounded || protectedFromWolves || cursedTurns || wolvesSick ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
     ...extraNightDeaths,
     ...toughGirlsDue.map(p => ({ id: p.id, cause: 'Delayed Tough Girl death' })),
   ];
@@ -510,6 +518,11 @@ async function night(room) {
       room.knightRevenge = { targetId: revengeTarget.id, dueNight: room.nightNumber + 1 };
       recordSecret(room, `Night ${room.nightNumber}: Knight ${victim.name} was killed by the werewolves; the rusty sword will claim ${revengeTarget.name} after the following night.`);
     }
+  }
+  if (!room.nightSave && victim.power === 'diseased' &&
+      nightDeaths.some(death => death.id === victim.id && death.cause === 'Werewolf attack')) {
+    room.wolvesSickDue = room.nightNumber + 1;
+    recordSecret(room, `Night ${room.nightNumber}: The wolves ate Diseased ${victim.name} and will be too sick to kill the following night.`);
   }
   const uniqueDeaths = [...new Map(nightDeaths.map(death => [death.id, death])).values()];
   await resolveDeaths(room, uniqueDeaths, async killed => {
@@ -604,7 +617,7 @@ io.on('connection', socket => {
         while (rooms.has(code));
         room = { code, players: [], phase: 'lobby', log: [], picks: {},
           settings: { werewolves: 1, tanners: 0, minions: 0, powers: {
-            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, piedpiper: 0, cursed: 0, raven: 0, angel: 0,
+            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, piedpiper: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
             silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
           } } };
         rooms.set(code, room);
@@ -708,7 +721,7 @@ io.on('connection', socket => {
       room.masons = masonHolders.map(p => p.id);
       Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0,
         dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null,
-        protectedId: null, lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], ravenMark: null, knightRevenge: null });
+        protectedId: null, lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], ravenMark: null, wolvesSickDue: null, knightRevenge: null });
     } else if (type === 'ready' && room.phase === 'reveal') {
       me.ready = true;
       if (room.players.every(p => p.ready)) return night(room);
