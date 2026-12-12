@@ -163,7 +163,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             ? powerRecipients.filter(p => p.allegiance === POWERS[id].allegiance)
             : POWERS[id].notWerewolf
               ? powerRecipients.filter(p => p.allegiance !== 'werewolf')
-              : powerRecipients;
+              : [...powerRecipients];
           const recipient = eligible.pop();
           if (!recipient) return reply(`${POWERS[id].name} needs an eligible allegiance card.`);
           recipient.power = id;
