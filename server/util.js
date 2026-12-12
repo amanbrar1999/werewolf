@@ -15,6 +15,10 @@ const shuffle = a => {
 };
 const living = room => room.players.filter(p => p.alive);
 const wolves = room => living(room).filter(p => p.allegiance === 'werewolf');
+// Binary detection: werewolf or Lycan reads as werewolf — except the
+// Vytlingwolf, a werewolf every detector reads as not a werewolf.
+const readsWerewolf = p => p.power !== 'vytlingwolf' &&
+  (p.allegiance === 'werewolf' || p.power === 'lycan');
 
 function areAdjacent(room, a, b) {
   const seats = [...room.players].sort((x, y) => x.seat - y.seat);
@@ -28,7 +32,7 @@ function isSilenced(room, player) {
   return room.silencedId === player.id && ['day', 'vote'].includes(room.phase);
 }
 
-module.exports = {
+module.exports = { readsWerewolf,
   sleep, promptPause, closePromptPause, deadRolePause, deadRoleJitter,
   shuffle, living, wolves, areAdjacent, isSilenced,
 };

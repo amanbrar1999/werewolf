@@ -1,5 +1,5 @@
 const { recordSecret } = require('./log');
-const { living } = require('./util');
+const { living, readsWerewolf } = require('./util');
 
 // Add new powers here. nightOrder decides when they wake.
 const POWERS = {
@@ -9,7 +9,7 @@ const POWERS = {
     sleep: 'Seer, close your eyes.',
     act(room, actor, target) {
       if (target === actor) return false;
-      actor.seen = `${target.name} is ${target.allegiance === 'werewolf' || target.power === 'lycan' ? '' : 'not '}a werewolf.`;
+      actor.seen = `${target.name} is ${readsWerewolf(target) ? '' : 'not '}a werewolf.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Seer ${actor.name} checked ${target.name}: ${actor.seen}`);
       if (target.allegiance === 'werewolf' && target.power === 'kamikazewolf') {
@@ -63,6 +63,10 @@ const POWERS = {
       return true;
     },
   },
+  vytlingwolf: {
+    name: 'Vytlingwolf', nightOrder: 92, passive: true, allegiance: 'werewolf',
+    wake: 'Vytlingwolf, open your eyes.', sleep: 'Vytlingwolf, close your eyes.',
+  },
   cupid: {
     name: 'Cupid', nightOrder: 5, firstNightOnly: true,
     wake: 'Cupid, open your eyes and choose two lovers.',
@@ -93,7 +97,7 @@ const POWERS = {
     act(room, actor, first, second) {
       if (!first || !second || first === actor || second === actor || first === second) return false;
       // Binary, like every other detector: werewolf (or Lycan) vs not.
-      const group = player => player.allegiance === 'werewolf' || player.power === 'lycan' ? 'werewolf' : 'villager';
+      const group = player => readsWerewolf(player) ? 'werewolf' : 'villager';
       actor.seen = `${first.name} and ${second.name} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Soothsayer ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
@@ -108,7 +112,7 @@ const POWERS = {
       if (actor.shyamsterUsed) return false;
       if (!first || !second || first === actor || second === actor || first === second) return false;
       actor.shyamsterUsed = true;
-      const group = player => player.allegiance === 'werewolf' || player.power === 'lycan' ? 'werewolf' : 'villager';
+      const group = player => readsWerewolf(player) ? 'werewolf' : 'villager';
       actor.seen = `${first.name} and ${second.name} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Shyamster ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
@@ -125,7 +129,7 @@ const POWERS = {
       const index = circle.indexOf(target);
       const trio = [circle[(index - 1 + circle.length) % circle.length], target,
         circle[(index + 1) % circle.length]];
-      const found = trio.some(p => p.allegiance === 'werewolf' || p.power === 'lycan');
+      const found = trio.some(readsWerewolf);
       actor.seen = found
         ? `A werewolf is ${target.name} or sitting beside them.`
         : `No werewolf is ${target.name} or sitting beside them. Your nose goes quiet — the power is spent.`;

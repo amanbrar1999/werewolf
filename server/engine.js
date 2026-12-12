@@ -3,7 +3,7 @@ const { POWERS } = require('./powers');
 const { recordSecret, recordPublicEvent, compactEvents } = require('./log');
 const {
   sleep, promptPause, closePromptPause, deadRolePause, deadRoleJitter,
-  living, wolves, areAdjacent, isSilenced,
+  living, wolves, readsWerewolf, areAdjacent, isSilenced,
 } = require('./util');
 
 // The game engine: night sequence, deaths, votes, and win checks.
@@ -44,8 +44,10 @@ module.exports = function createEngine({ io, update }) {
     // can kill or swing a vote (Hunter, Cutthroat, Witch, Knight,
     // Silencer, Raven). A lone Bodyguard against a lone werewolf has no
     // such path, so that game ends on the spot.
-    else if (w + alive.filter(p => p.allegiance === 'minion').length >=
-      alive.filter(p => !['werewolf', 'minion'].includes(p.allegiance)).length &&
+    else if (w - alive.filter(p => p.power === 'vytlingwolf').length +
+        alive.filter(p => p.allegiance === 'minion').length >=
+      alive.filter(p => !['werewolf', 'minion'].includes(p.allegiance) ||
+        p.power === 'vytlingwolf').length &&
       !alive.some(p => ['werewolf', 'minion'].includes(p.allegiance) && p.power === 'villageidiot') &&
       !alive.some(p => ['tanner', 'piedpiper'].includes(p.allegiance)) &&
       !alive.some(p => !['werewolf', 'minion'].includes(p.allegiance) &&
@@ -92,7 +94,7 @@ module.exports = function createEngine({ io, update }) {
       if (player.power !== 'bear' || room.silencedId === player.id || room.drainedId === player.id) return false;
       const left = seats[(index - 1 + seats.length) % seats.length];
       const right = seats[(index + 1) % seats.length];
-      return [left, right].some(neighbor => neighbor.allegiance === 'werewolf' || neighbor.power === 'lycan');
+      return [left, right].some(readsWerewolf);
     });
   }
 
