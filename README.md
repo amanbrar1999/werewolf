@@ -68,6 +68,7 @@ too. The exceptions are noted.
 | **Cutthroat** | Once per game, kill a player in an adjacent seat — during the night, discussion, or a vote. |
 | **Tough Girl** | Survives the first werewolf attack, then dies at dawn after the following night. |
 | **Bear** | Passive. At dawn the Bear growls if a living werewolf sits beside them. "Beside" is judged at daybreak, after the night's deaths — the circle of living players closes up over empty seats. |
+| **Prince** | The first time the village votes you out, you survive and are publicly revealed. The second time, you die. |
 | **Lycan** | Villager only. The Seer reads you as a werewolf, the Bear growls at you, and the Fox smells wolf on you — but you're a villager. |
 | **Pacifist** | Always votes no to eliminate the nominated player. Can land on any allegiance. |
 | **Village Idiot** | Always votes yes to eliminate the nominated player. Can land on any allegiance. |

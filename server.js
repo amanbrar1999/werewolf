@@ -151,6 +151,9 @@ const POWERS = {
   lycan: {
     name: 'Lycan', passive: true, allegiance: 'villager',
   },
+  prince: {
+    name: 'Prince', passive: true,
+  },
 };
 
 const shuffle = a => {
@@ -194,6 +197,7 @@ function view(room, me) {
       wolf: isWolf && p.allegiance === 'werewolf',
       pick: isWolf && room.step === 'wolves' ? room.picks[p.id] : undefined,
       silenced: room.silencedId === p.id && ['day', 'vote'].includes(room.phase),
+      prince: p.princeRevealed || undefined,
       cards: over ? [p.allegiance, p.power] : undefined,
     })),
   };
@@ -497,6 +501,14 @@ async function resolveVote(room) {
   room.phase = 'day';
   if (!passed) { update(room); return; }
   room.dayEliminations = (room.dayEliminations || 0) + 1;
+  if (target.power === 'prince' && !target.princeRevealed) {
+    target.princeRevealed = true;
+    room.log.unshift(`${target.name} is the Prince and survives the vote!`);
+    recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} revealed as the Prince and survived the vote.`);
+    update(room);
+    if (room.dayEliminations >= 2) return night(room);
+    return;
+  }
   const tannerVotedOut = target.allegiance === 'tanner';
   await resolveDeaths(room, [{ id: target.id, cause: 'Village vote', message: false }], async () => {
     if (tannerVotedOut) {
@@ -533,7 +545,7 @@ io.on('connection', socket => {
         while (rooms.has(code));
         room = { code, players: [], phase: 'lobby', log: [], picks: {},
           settings: { werewolves: 1, tanners: 0, minions: 0, powers: {
-            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0,
+            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0,
             silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
           } } };
         rooms.set(code, room);
@@ -617,7 +629,7 @@ io.on('connection', socket => {
       room.players.forEach((p, i) => Object.assign(p,
         { allegiance: sides[i], power: null, alive: true, ready: false, seen: null,
           readings: [], lastPowerActionNight: null,
-          witchUsed: false, cutthroatUsed: false, toughGirlWounded: false, foxLost: false, foxLost: false }));
+          witchUsed: false, cutthroatUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false }));
       const masonHolders = powers.masons
         ? shuffle(room.players.filter(p => p.allegiance === 'villager')).slice(0, 2)
         : [];
@@ -695,10 +707,11 @@ io.on('connection', socket => {
     } else if (type === 'again' && host && room.phase === 'over') {
       Object.assign(room, { phase: 'lobby', winner: null, nomination: null, log: [],
         dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
-        protectedId: null, lastProtectedId: null, lovers: null,
+        protectedId: null, lastProtectedId: null, lovers: null, knightRevenge: null,
         playByPlay: [], gameSummary: null });
       room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
         witchUsed: false, cutthroatUsed: false, toughGirlWounded: false,
+        foxLost: false, princeRevealed: false,
         seen: null, readings: [], lastPowerActionNight: null }));
     }
     update(room);

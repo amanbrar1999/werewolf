@@ -122,6 +122,7 @@
     .playing-card.villageidiot { background: linear-gradient(145deg, #e6ecd2, #c2cf9a); }
     .playing-card.pacifist { background: linear-gradient(145deg, #e2ecf2, #b7d0de); }
     .playing-card.lycan { background: linear-gradient(145deg, #d8d2e4, #a99cc4); }
+    .playing-card.prince { background: linear-gradient(145deg, #f2e3ba, #dec27e); }
     .playing-card.silencer { background: linear-gradient(145deg, #e1e7e6, #c3d0cd); }
     .playing-card.hunter { background: linear-gradient(145deg, #eee0d4, #d9c4b0); }
     .playing-card.cutthroat { background: linear-gradient(145deg, #eedbd5, #d9b7ad); }
@@ -151,6 +152,7 @@
     .card-illustration.villageidiot-art .ink { fill: #5d6b3a; }
     .card-illustration.pacifist-art .ink { fill: #46657a; }
     .card-illustration.lycan-art .ink { fill: #4c4266; }
+    .card-illustration.prince-art .ink { fill: #8a6d2f; }
     .card-illustration.silencer-art .ink { fill: #46585a; }
     .card-illustration.hunter-art .ink { fill: #6a5140; }
     .card-illustration.cutthroat-art .ink { fill: #693e3b; }
@@ -310,6 +312,7 @@
       masons: { name: 'Masons', kind: 'masons', caption: 'Two villagers recognize each other on the first night.', type: 'POWER', villagerOnly: true },
       soothsayer: { name: 'Soothsayer', kind: 'soothsayer', caption: 'On the first night, learn whether two players share an allegiance. Tanner counts as Villager, Minion counts as Werewolf.', type: 'POWER' },
       witch: { name: 'Witch', kind: 'witch', caption: 'Once per game, kill one player or save everyone from night deaths.', type: 'POWER' },
+      prince: { name: 'Prince', kind: 'prince', caption: 'The first time the village votes you out, you survive and are publicly revealed as the Prince.', type: 'POWER' },
       lycan: { name: 'Lycan', kind: 'lycan', caption: 'Villager only. You are a villager, but the Seer reads you as a werewolf, the Bear growls at you, and the Fox smells wolf on you.', type: 'POWER', villagerOnly: true },
       pacifist: { name: 'Pacifist', kind: 'pacifist', caption: 'You always vote no to eliminate the nominated player. No exceptions.', type: 'POWER' },
       villageidiot: { name: 'Village Idiot', kind: 'villageidiot', caption: 'You always vote yes to eliminate the nominated player. No exceptions.', type: 'POWER' },
@@ -334,6 +337,7 @@
       bear: `<svg class="card-illustration bear-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="64" r="55" fill="#ddcfb0"/><circle class="ink" cx="38" cy="41" r="22"/><circle class="ink" cx="102" cy="41" r="22"/><circle fill="#b28b64" cx="38" cy="41" r="10"/><circle fill="#b28b64" cx="102" cy="41" r="10"/><path class="ink" d="M29 64q0-39 41-39t41 39q0 45-41 50-41-5-41-50Z"/><ellipse fill="#b28b64" cx="70" cy="79" rx="25" ry="20"/><circle fill="#251f19" cx="51" cy="63" r="4"/><circle fill="#251f19" cx="89" cy="63" r="4"/><path class="ink" d="M62 75q8-9 16 0l-8 8Z"/><path class="line" d="M62 91q8 7 16 0"/></svg>`,
       soothsayer: `<svg class="card-illustration soothsayer-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#d8cfe0"/><path class="ink" d="M26 77q0-33 24-33 20 0 20 24v10H26Zm44-9q0-24 20-24 24 0 24 33H70Z"/><circle class="mid" cx="50" cy="59" r="4"/><circle class="mid" cx="91" cy="59" r="4"/><path class="line" d="M61 92h18m-9-9v18"/><circle class="light" cx="70" cy="92" r="7"/><path class="line" d="M23 32h18m76 0h-18M32 20l8 8m68-8-8 8"/></svg>`,
       witch: `<svg class="card-illustration witch-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#d2cadf"/><path class="light" d="M89 21a28 28 0 1 0 29 38A33 33 0 0 1 89 21Z"/><path class="ink" d="M36 72h68l-8 35H44Z"/><path class="line" d="M31 69q39-18 78 0M52 85q18 11 36 0M60 54q-8-12 1-20m18 20q-8-12 1-20"/><circle class="light" cx="61" cy="34" r="4"/><circle class="light" cx="80" cy="35" r="4"/></svg>`,
+      prince: `<svg class="card-illustration prince-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#eed9a8"/><path class="ink" d="M34 84 26 40l26 18L70 30l18 28 26-18-8 44Z"/><rect class="ink" x="34" y="84" width="72" height="12" rx="4"/><circle fill="#b8544e" cx="52" cy="64" r="6"/><circle fill="#4e7a9e" cx="70" cy="56" r="6"/><circle fill="#5d8a5a" cx="88" cy="64" r="6"/></svg>`,
       lycan: `<svg class="card-illustration lycan-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#c9c0da"/><circle fill="#e9e4f2" cx="98" cy="34" r="16"/><path class="ink" d="M30 112q4-34 34-38l6-22 10 14 8-20 8 22q24 6 26 44Z"/><path class="line" d="M52 66h1m26 0h1M58 86q12 8 24 0"/></svg>`,
       pacifist: `<svg class="card-illustration pacifist-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#d3e2ec"/><circle class="line" cx="70" cy="62" r="40"/><path class="line" d="M70 22v80M70 62 42 90m28-28 28 28"/><path class="ink" d="M96 30q10-12 24-10-2 14-14 20Z"/></svg>`,
       villageidiot: `<svg class="card-illustration villageidiot-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#dde5c4"/><path class="ink" d="M34 58q-16-6-14-24 14 2 20 16 8-20 30-20t30 20q6-14 20-16 2 18-14 24-6 16-36 16T34 58Z"/><circle fill="#e9dfae" cx="20" cy="32" r="6"/><circle fill="#e9dfae" cx="70" cy="26" r="6"/><circle fill="#e9dfae" cx="120" cy="32" r="6"/><path class="ink" d="M48 78q0 26 22 26t22-26q-22 8-44 0Z"/><circle fill="#39412a" cx="58" cy="82" r="4"/><circle fill="#39412a" cx="82" cy="82" r="4"/><path class="line" d="M58 94q12 10 24 0"/></svg>`,
