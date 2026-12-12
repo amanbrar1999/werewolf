@@ -32,7 +32,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           while (rooms.has(code));
           room = { code, players: [], phase: 'lobby', log: [], picks: {},
             settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, firstNightKill: false, powers: {
-              seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
+              seer: 1, bear: 0, masons: 0, soothsayer: 0, shyamster: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
               silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
             } } };
           rooms.set(code, room);
