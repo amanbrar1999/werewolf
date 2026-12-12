@@ -1021,6 +1021,8 @@ async function reconnectByName() {
   assert.equal(rejoined.state.me.allegiance, original.state.me.allegiance,
     'name reconnect lost private role');
   rejoined.socket.disconnect();
+  assert.ok(room.players[3].says.length > 0,
+    'narrator prompts were not broadcast to non-host players');
 }
 
 async function cursedTurns() {

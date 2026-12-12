@@ -422,6 +422,20 @@
         </div>
       </details>`;
     }
+    function narratorOn() {
+      const saved = localStorage.getItem('ww_narrator');
+      if (saved !== null) return saved === '1';
+      return !!S?.me?.host;
+    }
+    function toggleNarrator() {
+      const next = !narratorOn();
+      localStorage.setItem('ww_narrator', next ? '1' : '0');
+      if ('speechSynthesis' in window) {
+        speechSynthesis.cancel();
+        if (next) speechSynthesis.speak(new SpeechSynthesisUtterance('Narrator on.'));
+      }
+      render();
+    }
     function shell(content, code = null) {
       return `<div class="shell">
         <header class="topbar">
@@ -430,6 +444,7 @@
             <span><span class="brand-title">Werewolf</span><br><span class="brand-subtitle">A village after dark</span></span>
           </a>
           ${code && S ? roleReference() : ''}
+          ${S ? `<button class="button small" onclick="toggleNarrator()" aria-pressed="${narratorOn()}">${narratorOn() ? '🔊' : '🔇'} Narrator</button>` : ''}
           ${code ? `<div class="room-chip"><span>Lobby</span><strong>${esc(code)}</strong></div>` : '<span class="room-chip">Gather your village</span>'}
         </header>
         <div class="main">${content}</div>
@@ -695,7 +710,7 @@
 
     socket.on('state', state => { S = state; render(); });
     socket.on('say', text => {
-      if (!('speechSynthesis' in window)) return;
+      if (!('speechSynthesis' in window) || !narratorOn()) return;
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.rate = 0.9;
       speechSynthesis.speak(utterance);

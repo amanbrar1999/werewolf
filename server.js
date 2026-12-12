@@ -247,7 +247,10 @@ function update(room) {
 }
 
 async function say(room, text, pause = promptPause) {
-  io.to(room.players[0].socket).emit('say', text);
+  // Broadcast to everyone; each client decides whether to speak it
+  // (narrator toggle), so remote players can follow along by ear.
+  for (const player of room.players)
+    if (player.socket) io.to(player.socket).emit('say', text);
   await sleep(pause);
 }
 
