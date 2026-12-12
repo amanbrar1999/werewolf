@@ -46,6 +46,18 @@ const POWERS = {
       return true;
     },
   },
+  whitewolf: {
+    name: 'White Wolf', nightOrder: 8, allegiance: 'werewolf',
+    wake: 'White Wolf, open your eyes.',
+    sleep: 'White Wolf, close your eyes.',
+    act(room, actor, target) {
+      if (room.nightNumber % 2 !== 0 || !target || target === actor ||
+        target.allegiance !== 'werewolf') return false;
+      room.nightDeaths.push({ id: target.id, cause: 'White Wolf' });
+      recordSecret(room, `Night ${room.nightNumber}: White Wolf ${actor.name} chose to kill werewolf ${target.name}.`);
+      return true;
+    },
+  },
   masons: {
     name: 'Masons', nightOrder: 10, firstNightOnly: true, automatic: true,
     wake: 'Masons, open your eyes and recognize each other.',
@@ -193,7 +205,8 @@ async function say(room, text, pause = promptPause) {
 function checkWin(room) {
   const w = wolves(room).length;
   const alive = living(room);
-  if (room.lovers && alive.length === 2 && alive.every(p => room.lovers.includes(p.id)))
+  if (alive.length === 1 && alive[0].power === 'whitewolf') room.winner = 'White Wolf wins';
+  else if (room.lovers && alive.length === 2 && alive.every(p => room.lovers.includes(p.id)))
     room.winner = 'Lovers win';
   else if (w === 0) room.winner = 'Villagers win';
   else if (w === 1 && alive.length === 2 && alive.some(p =>
@@ -480,7 +493,7 @@ io.on('connection', socket => {
         while (rooms.has(code));
         room = { code, players: [], phase: 'lobby', log: [], picks: {},
           settings: { werewolves: 1, tanners: 0, minions: 0, powers: {
-            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0,
+            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0,
             silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
           } } };
         rooms.set(code, room);
@@ -612,7 +625,8 @@ io.on('connection', socket => {
           room.done?.();
         }
       } else if (type === 'done' && room.step === me.power && (me.lastPowerActionNight === room.nightNumber || me.power === 'witch' ||
-          (me.power === 'fox' && me.foxLost))) {
+          (me.power === 'fox' && me.foxLost) ||
+          me.power === 'whitewolf')) {
         if (me.power === 'witch' && !me.witchUsed)
           recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} kept the potion.`);
         room.done?.();

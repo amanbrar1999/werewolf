@@ -117,6 +117,7 @@
     .playing-card.bodyguard { background: linear-gradient(145deg, #dfe4da, #bcc7b2); }
     .playing-card.cupid { background: linear-gradient(145deg, #f3dde0, #e3b7bf); }
     .playing-card.fox { background: linear-gradient(145deg, #f2dfc8, #e0b98a); }
+    .playing-card.whitewolf { background: linear-gradient(145deg, #f0ece2, #cfc8b8); }
     .playing-card.silencer { background: linear-gradient(145deg, #e1e7e6, #c3d0cd); }
     .playing-card.hunter { background: linear-gradient(145deg, #eee0d4, #d9c4b0); }
     .playing-card.cutthroat { background: linear-gradient(145deg, #eedbd5, #d9b7ad); }
@@ -141,6 +142,7 @@
     .card-illustration.bodyguard-art .ink { fill: #43543f; }
     .card-illustration.cupid-art .ink { fill: #8c4453; }
     .card-illustration.fox-art .ink { fill: #a85a2a; }
+    .card-illustration.whitewolf-art .ink { fill: #e8e2d2; }
     .card-illustration.silencer-art .ink { fill: #46585a; }
     .card-illustration.hunter-art .ink { fill: #6a5140; }
     .card-illustration.cutthroat-art .ink { fill: #693e3b; }
@@ -300,6 +302,7 @@
       masons: { name: 'Masons', kind: 'masons', caption: 'Two villagers recognize each other on the first night.', type: 'POWER', villagerOnly: true },
       soothsayer: { name: 'Soothsayer', kind: 'soothsayer', caption: 'On the first night, learn whether two players share an allegiance. Tanner counts as Villager, Minion counts as Werewolf.', type: 'POWER' },
       witch: { name: 'Witch', kind: 'witch', caption: 'Once per game, kill one player or save everyone from night deaths.', type: 'POWER' },
+      whitewolf: { name: 'White Wolf', kind: 'whitewolf', caption: 'Werewolf only. Every second night, you may kill another werewolf. Win alone as the last player standing.', type: 'POWER', wolfOnly: true },
       fox: { name: 'Fox', kind: 'fox', caption: 'Each night, learn if a player or either living neighbor is a wolf. Guess wrong and the power is spent.', type: 'POWER' },
       cupid: { name: 'Cupid', kind: 'cupid', caption: 'On the first night, choose two lovers — yourself included. The lovers learn who each other are. If one lover dies, the other dies of a broken heart. If the lovers are the last two players standing, they win together, whatever their allegiances.', type: 'POWER' },
       bodyguard: { name: 'Bodyguard', kind: 'bodyguard', caption: 'Each night, protect one player from the werewolves — yourself included, but never the same person two nights in a row.', type: 'POWER' },
@@ -319,6 +322,7 @@
       bear: `<svg class="card-illustration bear-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="64" r="55" fill="#ddcfb0"/><circle class="ink" cx="38" cy="41" r="22"/><circle class="ink" cx="102" cy="41" r="22"/><circle fill="#b28b64" cx="38" cy="41" r="10"/><circle fill="#b28b64" cx="102" cy="41" r="10"/><path class="ink" d="M29 64q0-39 41-39t41 39q0 45-41 50-41-5-41-50Z"/><ellipse fill="#b28b64" cx="70" cy="79" rx="25" ry="20"/><circle fill="#251f19" cx="51" cy="63" r="4"/><circle fill="#251f19" cx="89" cy="63" r="4"/><path class="ink" d="M62 75q8-9 16 0l-8 8Z"/><path class="line" d="M62 91q8 7 16 0"/></svg>`,
       soothsayer: `<svg class="card-illustration soothsayer-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#d8cfe0"/><path class="ink" d="M26 77q0-33 24-33 20 0 20 24v10H26Zm44-9q0-24 20-24 24 0 24 33H70Z"/><circle class="mid" cx="50" cy="59" r="4"/><circle class="mid" cx="91" cy="59" r="4"/><path class="line" d="M61 92h18m-9-9v18"/><circle class="light" cx="70" cy="92" r="7"/><path class="line" d="M23 32h18m76 0h-18M32 20l8 8m68-8-8 8"/></svg>`,
       witch: `<svg class="card-illustration witch-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#d2cadf"/><path class="light" d="M89 21a28 28 0 1 0 29 38A33 33 0 0 1 89 21Z"/><path class="ink" d="M36 72h68l-8 35H44Z"/><path class="line" d="M31 69q39-18 78 0M52 85q18 11 36 0M60 54q-8-12 1-20m18 20q-8-12 1-20"/><circle class="light" cx="61" cy="34" r="4"/><circle class="light" cx="80" cy="35" r="4"/></svg>`,
+      whitewolf: `<svg class="card-illustration whitewolf-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#5a6470"/><path class="line" d="M28 46 22 16l28 16M112 46l6-30-28 16"/><path class="ink" d="M28 50 24 24l26 17q20-12 40 0l26-17-4 26q7 24-10 42l-32 24-32-24Q21 74 28 50Z"/><path fill="#9fb4c4" d="m46 66 17 6-18 7Zm48 0-17 6 18 7Z"/><path fill="#3c4652" d="m70 82-9 10 9 6 9-6Z"/></svg>`,
       fox: `<svg class="card-illustration fox-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#ecd9bd"/><path class="line" d="M30 44 24 14l30 18M110 44l6-30-30 18"/><path class="ink" d="M28 48 25 22l27 18q18-10 36 0l27-18-3 26q6 26-12 44L70 116 40 92Q22 74 28 48Z"/><path fill="#f4ead6" d="M44 76q26 16 52 0l-10 20-16 12-16-12Z"/><circle fill="#33241a" cx="52" cy="62" r="4"/><circle fill="#33241a" cx="88" cy="62" r="4"/><path fill="#33241a" d="m62 88 8 8 8-8Z"/></svg>`,
       cupid: `<svg class="card-illustration cupid-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#eed3d8"/><path class="ink" d="M70 104C44 86 32 70 32 53q0-17 16-17 13 0 22 13 9-13 22-13 16 0 16 17 0 17-38 51Z"/><path class="line" d="M18 108 112 22m-14 2 14-2-2 14M30 96l-8 14 14-4"/></svg>`,
       bodyguard: `<svg class="card-illustration bodyguard-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#ccd6c2"/><path class="ink" d="M70 16l38 13v34q0 36-38 51-38-15-38-51V29Z"/><path fill="#e8e2cd" d="M70 27l27 9v27q0 27-27 39-27-12-27-39V36Z"/><path class="mid" d="M70 27v75q27-12 27-39V36Z"/><path class="light" d="m70 44 5 12 13 2-9 9 2 13-11-6-11 6 2-13-9-9 13-2Z"/></svg>`,
@@ -561,6 +565,11 @@
         if (step === 'seer' && me.power === 'seer') {
           if (me.powerActed) return `<section class="panel"><p class="eyebrow">Seer’s vision</p><h2>The answer is yours.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(me.seen)}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
           return `<section class="panel"><p class="eyebrow">Seer awake</p><h2>Choose one to inspect.</h2><p class="lede">The card will tell you only whether this player is a werewolf.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;
+        }
+        if (step === 'whitewolf' && me.power === 'whitewolf') {
+          if (S.nightNumber % 2 === 1 || me.powerActed) return `<section class="panel"><p class="eyebrow">White Wolf</p><h2>${me.powerActed ? 'The pack is thinner tonight.' : 'Not tonight.'}</h2><p class="lede">${me.powerActed ? 'Your chosen werewolf will not see dawn.' : 'You may hunt your own pack every second night.'}</p><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
+          const pack = alive.filter(player => player.wolf && player.id !== me.id);
+          return `<section class="panel"><p class="eyebrow">White Wolf awake</p><h2>Hunt your own pack?</h2><p class="lede">Choose a werewolf to kill tonight, or spare them. Win alone as the last player standing.</p><div class="choice-grid">${pack.map(player => actionChoice(player, 'power')).join('')}</div><div class="actions"><button class="button full" onclick="act('done')">Spare them tonight</button></div></section>`;
         }
         if (step === 'fox' && me.power === 'fox') {
           if (me.powerActed) return `<section class="panel"><p class="eyebrow">Fox’s nose</p><h2>The scent is yours.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(me.seen)}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;

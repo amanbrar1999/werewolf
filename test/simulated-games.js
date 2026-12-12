@@ -293,6 +293,10 @@ async function finishNightWithPowers(room, wolfVictimId, options = {}) {
         await waitUntil(() => holder.state.me.readings.length > previousReadingCount && holder.state.me.powerActed, 'Seer result');
         act(holder, 'done');
       }
+    } else if (step === 'whitewolf') {
+      if (options.whiteWolfTarget) act(holder, 'power', { target: options.whiteWolfTarget });
+      await new Promise(resolve => setTimeout(resolve, 30));
+      if (host.state.step === 'whitewolf') act(holder, 'done');
     } else if (step === 'fox') {
       const target = options.foxTarget ||
         room.players.find(p => p.state.me.alive && p !== holder).state.me.id;
@@ -431,7 +435,7 @@ async function roleNeutralNightCalls() {
   const room = await makeRoom(5, 0, 'RN', 1, () => true, {});
   await finishNightWithoutSeer(room, pickVictim(room));
   const prompts = room.players[0].says.join('\n');
-  for (const roleName of ['Cupid', 'Masons', 'Soothsayer', 'Seer', 'Fox', 'Bodyguard', 'Witch', 'Silencer']) {
+  for (const roleName of ['Cupid', 'White Wolf', 'Masons', 'Soothsayer', 'Seer', 'Fox', 'Bodyguard', 'Witch', 'Silencer']) {
     assert.ok(prompts.includes(`${roleName}, open your eyes`), `${roleName} prompt was omitted when the power was absent`);
   }
 
@@ -845,6 +849,29 @@ async function foxSniff() {
   assert.equal(fox.state.me.seen, seenAfterLoss, 'spent Fox acted again');
 }
 
+async function whiteWolf() {
+  let room;
+  for (let attempt = 1; attempt <= 12 && !room; attempt++) {
+    room = await makeRoom(7, 0, `WW${attempt}`, 2, candidate =>
+      candidate.players.some(p => p.state.me.power === 'whitewolf'), { whitewolf: true });
+  }
+  assert.ok(room, 'could not deal White Wolf');
+  const white = room.players.find(p => p.state.me.power === 'whitewolf');
+  const otherWolf = room.players.find(p =>
+    p.state.me.allegiance === 'werewolf' && p !== white);
+  const villager = () => room.players.find(p =>
+    p.state.me.alive && p.state.me.allegiance === 'villager');
+  // Night 1 is odd: the White Wolf cannot hunt the pack yet.
+  await finishNightWithPowers(room, villager().state.me.id,
+    { whiteWolfTarget: otherWolf.state.me.id });
+  assert.equal(otherWolf.state.me.alive, true, 'White Wolf killed on an odd night');
+  await endDay(room);
+  // Night 2: the White Wolf kills the other werewolf.
+  await finishNightWithPowers(room, villager().state.me.id,
+    { whiteWolfTarget: otherWolf.state.me.id });
+  assert.equal(otherWolf.state.me.alive, false, 'White Wolf did not kill the other werewolf');
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -854,6 +881,7 @@ async function main() {
   await minionAllegiance();
   await cupidLovers();
   await foxSniff();
+  await whiteWolf();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();
