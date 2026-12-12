@@ -179,7 +179,7 @@ module.exports = function createEngine({ io, update }) {
       target.toughGirlWounded = false;
       killed.push(target.name);
       emitSound(room, 'shot');
-      room.log.unshift(`${target.name} was taken by the Hunter.`);
+      room.log.unshift(room.phase === 'night' ? `${target.name} was killed in the night.` : `${target.name} was taken by the Hunter.`);
       recordSecret(room, `${hunter.name} the Hunter took ${target.name} with them.`);
       recordSecret(room, `${target.name} died from the Hunter's shot.`);
       if (target.power === 'hunter') hunterQueue.push(target.id);
@@ -243,9 +243,8 @@ module.exports = function createEngine({ io, update }) {
       if (POWERS[id].firstNightOnly && room.nightNumber !== 1) continue;
       // No wolf kill tonight means nothing for the Bodyguard to guard
       // against (first-night no-kill is a public rule, so skipping leaks
-      // nothing). A spent Shyamster is not called again.
+      // nothing).
       if (id === 'bodyguard' && firstNightNoKill) continue;
-      if (id === 'shyamster' && !living(room).some(p => p.power === 'shyamster' && !p.shyamsterUsed)) continue;
       if (POWERS[id].automatic) {
         recordSecret(room, `Night ${room.nightNumber}: ${POWERS[id].name} were called; the role step was given its full pause.`);
         await runAutomaticStep(room, id, POWERS[id].wake, POWERS[id].sleep);
@@ -280,8 +279,8 @@ module.exports = function createEngine({ io, update }) {
     }
     if (room.nightSave) {
       recordSecret(room, `Night ${room.nightNumber}: The Witch used the blanket save${extraNightDeaths.length ? `; it prevented ${extraNightDeaths.map(d => room.players.find(p => p.id === d.id)?.name).filter(Boolean).join(', ')} from dying` : ''}.`);
-      if (toughGirlsDue.length) recordSecret(room, `Night ${room.nightNumber}: The Witch's blanket save prevented Tough Girl ${toughGirlsDue.map(p => p.name).join(' and ')} from dying.`);
-      toughGirlsDue.forEach(p => (p.toughGirlWounded = false));
+      // The blanket save does not stop a Tough Girl's delayed death:
+      // she was wounded last night and dies tonight regardless.
     }
     const wolvesSick = room.wolvesSickDue === room.nightNumber;
     if (wolvesSick) {
@@ -295,9 +294,11 @@ module.exports = function createEngine({ io, update }) {
       victim.allegiance = 'werewolf';
       recordSecret(room, `Night ${room.nightNumber}: The wolves attacked Cursed ${victim.name}, who turned into a werewolf instead of dying.`);
     }
-    const nightDeaths = room.nightSave ? [] : [
-      ...(newlyWounded || protectedFromWolves || cursedTurns || wolvesSick || !victim ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
-      ...extraNightDeaths,
+    const nightDeaths = [
+      ...(room.nightSave ? [] : [
+        ...(newlyWounded || protectedFromWolves || cursedTurns || wolvesSick || !victim ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
+        ...extraNightDeaths,
+      ]),
       ...toughGirlsDue.map(p => ({ id: p.id, cause: 'Delayed Tough Girl death' })),
     ];
     if (!room.nightSave && room.knightRevenge?.dueNight === room.nightNumber) {
@@ -332,6 +333,11 @@ module.exports = function createEngine({ io, update }) {
     }
     const uniqueDeaths = [...new Map(nightDeaths.map(death => [death.id, death])).values()];
     await resolveDeaths(room, uniqueDeaths, async killed => {
+      const silencer = room.players.find(p => p.power === 'silencer');
+      if (silencer && !silencer.alive && room.silencedId) {
+        recordSecret(room, `Night ${room.nightNumber}: The Silencer died in the night, so the silence did not go through.`);
+        room.silencedId = null;
+      }
       const growl = bearDetectsWolf(room);
       // The Bear is only mentioned at dawn when it was selected in setup;
       // otherwise there is no growl to report either way.

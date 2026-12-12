@@ -188,7 +188,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         me.ready = true;
         if (room.players.every(p => p.ready)) return night(room);
       } else if (room.phase === 'night' && me.alive) {
-        if (type === 'pick' && room.step === 'wolves' && !(room.nightNumber === 1 && room.settings.firstNightKill === false) && me.allegiance === 'werewolf' && t && t.allegiance !== 'werewolf') {
+        if (type === 'pick' && room.step === 'wolves' && !(room.nightNumber === 1 && room.settings.firstNightKill === false) && me.allegiance === 'werewolf' && t && t !== me) {
           room.picks[me.id] = t.id;
           recordSecret(room, `Night ${room.nightNumber}: Werewolf ${me.name} chose ${t.name}.`);
           if (wolves(room).every(p => room.picks[p.id] === t.id)) room.done?.();

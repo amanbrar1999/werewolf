@@ -314,7 +314,9 @@ async function finishNightWithPowers(room, wolfVictimId, options = {}) {
     } else if (step === 'cupid') {
       const pair = options.cupidPair || room.players.filter(p => p.state.me.alive && p !== holder).slice(0, 2).map(p => p.state.me.id);
       act(holder, 'power', { target: pair[0], target2: pair[1] });
-    } else if (step === 'soothsayer') {
+    } else if (step === 'shyamster' && holder.state.me.shyamsterUsed) {
+      act(holder, 'done');
+    } else if (step === 'soothsayer' || step === 'shyamster') {
       const pair = options.soothsayerPair || room.players.filter(p => p.state.me.alive && p !== holder).slice(0, 2).map(p => p.state.me.id);
       const previousReadingCount = holder.state.me.readings.length;
       act(holder, 'power', { target: pair[0], target2: pair[1] });
@@ -597,7 +599,8 @@ async function newPowerRules() {
   await endDay(savedToughGirlRoom);
   const secondAttackVictim = savedToughGirlRoom.players.find(p => p.state.me.alive && p !== savedToughGirl && p.state.me.allegiance !== 'werewolf');
   await finishNightWithPowers(savedToughGirlRoom, secondAttackVictim.state.me.id, { witchChoice: 'save' });
-  assert.equal(savedToughGirl.state.me.alive, true, 'Witch save did not prevent the delayed Tough Girl death');
+  assert.equal(savedToughGirl.state.me.alive, false, 'Tough Girl delayed death should ignore the Witch save');
+  assert.equal(secondAttackVictim.state.me.alive, true, 'Witch save did not prevent the wolf kill');
   assert.equal(savedToughGirl.state.me.toughGirlWounded, undefined, 'delayed-death state leaked to Tough Girl');
 
   // A lone Villager Tough Girl beats a lone Werewolf at parity.
