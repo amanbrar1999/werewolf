@@ -135,6 +135,7 @@ module.exports = function createEngine({ io, update }) {
 
   async function resolveDeaths(room, deaths, afterDeaths = async () => {}) {
     const hunterQueue = [];
+    const terroristQueue = [];
     const killed = [];
     for (const death of deaths) {
       const player = room.players.find(p => p.id === death.id && p.alive);
@@ -145,11 +146,31 @@ module.exports = function createEngine({ io, update }) {
       recordSecret(room, `${player.name} died${death.cause ? ` from ${death.cause}` : ''}.`);
       if (death.message !== false) room.log.unshift(death.message || `${player.name} was killed in the night.`);
       if (player.power === 'hunter') hunterQueue.push(player.id);
+      if (player.power === 'terrorist') terroristQueue.push(player.id);
     }
     room.pendingHunter = null;
     update(room);
 
-    while (hunterQueue.length || loverDeathPending(room)) {
+    while (hunterQueue.length || terroristQueue.length || loverDeathPending(room)) {
+      if (!hunterQueue.length && terroristQueue.length) {
+        const bomber = room.players.find(p => p.id === terroristQueue.shift());
+        const seats = [...room.players].sort((a, b) => a.seat - b.seat);
+        const index = seats.indexOf(bomber);
+        const neighbors = [seats[(index - 1 + seats.length) % seats.length],
+          seats[(index + 1) % seats.length]].filter(p => p.alive && p !== bomber);
+        for (const neighbor of neighbors) {
+          neighbor.alive = false;
+          neighbor.toughGirlWounded = false;
+          killed.push(neighbor.name);
+          room.log.unshift(`${neighbor.name} was caught in ${bomber.name}'s explosion.`);
+          recordSecret(room, `${neighbor.name} died in Terrorist ${bomber.name}'s explosion.`);
+          if (neighbor.power === 'hunter') hunterQueue.push(neighbor.id);
+          if (neighbor.power === 'terrorist') terroristQueue.push(neighbor.id);
+        }
+        if (neighbors.length) emitSound(room, 'shot');
+        update(room);
+        continue;
+      }
       if (!hunterQueue.length) {
         const partner = room.players.find(p => room.lovers.includes(p.id) && p.alive);
         partner.alive = false;

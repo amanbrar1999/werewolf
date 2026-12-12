@@ -39,6 +39,10 @@ const POWERS = {
       return true;
     },
   },
+  terrorist: {
+    name: 'Terrorist', nightOrder: 90, passive: true,
+    wake: 'Terrorist, open your eyes.', sleep: 'Terrorist, close your eyes.',
+  },
   cupid: {
     name: 'Cupid', nightOrder: 5, firstNightOnly: true,
     wake: 'Cupid, open your eyes and choose two lovers.',
