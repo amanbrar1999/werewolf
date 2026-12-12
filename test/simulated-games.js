@@ -1007,6 +1007,18 @@ async function piedPiperWin() {
   assert.match(room.players[0].state.winner, /Pied Piper wins/);
 }
 
+async function reconnectByName() {
+  const room = await makeRoom(4, 0, 'RN');
+  const original = room.players[1];
+  // No token, same name + lobby code, mid-game: restores the same seat.
+  const rejoined = await connectPlayer(original.name.toUpperCase(), room.code);
+  assert.equal(rejoined.state.me.id, original.state.me.id,
+    'name reconnect did not restore player identity');
+  assert.equal(rejoined.state.me.allegiance, original.state.me.allegiance,
+    'name reconnect lost private role');
+  rejoined.socket.disconnect();
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -1024,6 +1036,7 @@ async function main() {
   await lycanReadsWolf();
   await princeSurvivesVote();
   await piedPiperWin();
+  await reconnectByName();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();
