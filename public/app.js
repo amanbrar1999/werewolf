@@ -74,7 +74,7 @@ function shell(content, code = null) {
         <span><span class="brand-title">Werewolf</span><br><span class="brand-subtitle">A village after dark</span></span>
       </a>
       ${code && S ? roleReference() : ''}
-      ${S ? `<button class="button small" onclick="toggleNarrator()" aria-pressed="${narratorOn()}">${narratorOn() ? '🔊' : '🔇'} Narrator</button>` : ''}
+      ${S ? `<button class="button small" onclick="toggleNarrator()" aria-pressed="${narratorOn()}">${narratorOn() ? '🔊' : '🔇'} Narrator</button><button class="button small" onclick="toggleSound()" aria-pressed="${soundOn()}">${soundOn() ? '🎵' : '🔇'} Sound</button>` : ''}
       ${code ? `<div class="room-chip"><span>Lobby</span><strong>${esc(code)}</strong></div>` : '<span class="room-chip">Gather your village</span>'}
     </header>
     <div class="main">${content}</div>
@@ -107,6 +107,7 @@ function join(create) {
   if (!name) { nameInput.focus(); return; }
   if (!create && !code) { document.getElementById('lobby-code').focus(); return; }
   sessionStorage.setItem('ww_name', name);
+  ensureAudio();
   if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
   socket.emit('join', { name, code }, response => {
     if (response.error) { alert(response.error); return; }
@@ -339,6 +340,7 @@ function render() {
 }
 
 socket.on('state', state => { S = state; render(); });
+socket.on('sound', name => playSound(name));
 socket.on('say', text => {
   if (!('speechSynthesis' in window) || !narratorOn()) return;
   const utterance = new SpeechSynthesisUtterance(text);

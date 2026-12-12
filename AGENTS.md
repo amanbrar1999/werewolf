@@ -8,7 +8,8 @@
 - `server/handlers.js` — socket join/reconnect and player actions.
 - `server/view.js` — per-player private state; the only place state leaves the server.
 - `server/log.js` — end-game play-by-play recording. `server/util.js` — shared helpers and prompt pauses.
-- `public/index.html` — shell. `public/styles.css` — all styling. `public/cards.js` — card names, captions, artwork. `public/app.js` — client rendering and actions.
+- `public/index.html` — shell. `public/styles.css` — all styling. `public/cards.js` — card names, captions, artwork. `public/audio.js` — synthesized sound effects. `public/app.js` — client rendering and actions.
+- Sound effects only ever mark public events (night/dawn, bear growl, vote start/result, Prince reveal, each victory type) and are broadcast to everyone; each device toggles them independently. Never emit a sound tied to hidden information.
 
 ## Product design
 

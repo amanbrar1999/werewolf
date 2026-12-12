@@ -40,12 +40,13 @@ async function waitForServer() {
 
 async function connectPlayer(name, code = '', token = '') {
   const socket = io(url, { autoConnect: false, reconnection: false, transports: ['websocket'] });
-  const player = { name, socket, state: null, states: [], says: [] };
+  const player = { name, socket, state: null, states: [], says: [], sounds: [] };
   socket.on('state', state => {
     player.state = state;
     player.states.push(state);
   });
   socket.on('say', text => player.says.push(text));
+  socket.on('sound', name => player.sounds.push(name));
   await new Promise((resolve, reject) => {
     socket.once('connect', resolve);
     socket.once('connect_error', reject);
@@ -1038,6 +1039,8 @@ async function reconnectByName() {
   rejoined.socket.disconnect();
   assert.ok(room.players[3].says.length > 0,
     'narrator prompts were not broadcast to non-host players');
+  assert.ok(room.players[3].sounds.includes('night'),
+    'night sound effect was not broadcast');
 }
 
 async function cursedTurns() {

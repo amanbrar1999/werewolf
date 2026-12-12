@@ -5,7 +5,7 @@ const { shuffle, living, wolves, isSilenced, areAdjacent } = require('./util');
 
 // Socket handlers: joining/reconnecting and every player action.
 module.exports = function registerHandlers({ io, rooms, update, engine }) {
-  const { night, resolveVote, resolveDeaths, checkWin, revealGameSummary } = engine;
+  const { night, resolveVote, resolveDeaths, checkWin, revealGameSummary, emitSound } = engine;
   io.on('connection', socket => {
     let room, me;
 
@@ -175,6 +175,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} nominated ${t.name}.`);
       } else if (type === 'second' && room.phase === 'day' && n && me.alive && !isSilenced(room, me) && me.id !== n.by && me.id !== n.target) {
         room.phase = 'vote';
+        emitSound(room, 'vote-start');
         recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} seconded the nomination of ${room.players.find(p => p.id === n.target)?.name}.`);
       } else if (type === 'withdraw' && room.phase === 'day' && n && !isSilenced(room, me) && (me.id === n.by || host)) {
         recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} withdrew the nomination of ${room.players.find(p => p.id === n.target)?.name}.`);
