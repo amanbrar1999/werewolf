@@ -106,8 +106,9 @@ const POWERS = {
     wake: 'Silencer, open your eyes and choose someone to silence.',
     sleep: 'Silencer, close your eyes.',
     act(room, actor, target) {
-      if (!target || target === actor) return false;
+      if (!target || target.id === room.lastSilencedId) return false;
       room.silencedId = target.id;
+      room.lastSilencedId = target.id;
       recordSecret(room, `Night ${room.nightNumber}: Silencer ${actor.name} silenced ${target.name} for the day.`);
       return true;
     },

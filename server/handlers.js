@@ -208,7 +208,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} chose to kill ${t.name}.`);
             room.done?.();
           }
-        } else if (type === 'done' && room.step === me.power && (me.lastPowerActionNight === room.nightNumber || me.power === 'witch' ||
+        } else if (type === 'done' && room.step === me.power && (me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' ||
             (me.power === 'fox' && me.foxLost) ||
             me.power === 'whitewolf')) {
           if (me.power === 'witch' && !me.witchUsed)
