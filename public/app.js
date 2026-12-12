@@ -317,7 +317,9 @@ function gameActions() {
         : actionChoice(player, 'power', player.id === me.id ? 'yourself' : '')).join('')}</div></section>`;
     }
     if (step === 'silencer' && me.power === 'silencer') {
-      return `<section class="panel"><p class="eyebrow">Silencer · nightly</p><h2>Choose someone to silence.</h2><p class="lede">They cannot speak, nominate, second, or vote during the coming day.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;
+      return `<section class="panel"><p class="eyebrow">Silencer · nightly</p><h2>Choose someone to silence.</h2><p class="lede">They cannot speak, nominate, second, or vote during the coming day. You may silence yourself, but not the same person two nights in a row — or silence no one.</p><div class="choice-grid">${alive.map(player => player.id === me.lastSilenced
+        ? `<button class="choice" disabled><span class="choice-glyph">⊘</span><span class="choice-name">${esc(player.name)}<br><span class="choice-note">silenced last night</span></span></button>`
+        : actionChoice(player, 'power', player.id === me.id ? 'yourself' : '')).join('')}</div><div class="actions"><button class="button full" onclick="act('done')">Silence no one tonight</button></div></section>`;
     }
     return `<section class="panel"><p class="eyebrow">Night · listen for your cue</p><h2>The village is sleeping.</h2><div class="notice"><span class="notice-icon">☾</span><span>Leave your phone face-up and listen to the party leader’s prompts. The night will move on its own.</span></div></section>`;
   }
