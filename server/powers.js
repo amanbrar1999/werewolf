@@ -67,6 +67,10 @@ const POWERS = {
     name: 'Vytlingwolf', nightOrder: 92, passive: true, allegiance: 'werewolf',
     wake: 'Vytlingwolf, open your eyes.', sleep: 'Vytlingwolf, close your eyes.',
   },
+  binillionaire: {
+    name: 'Binillionaire', nightOrder: 93, passive: true,
+    wake: 'Binillionaire, open your eyes.', sleep: 'Binillionaire, close your eyes.',
+  },
   cupid: {
     name: 'Cupid', nightOrder: 5, firstNightOnly: true,
     wake: 'Cupid, open your eyes and choose two lovers.',
