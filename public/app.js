@@ -10,6 +10,27 @@ let armedCutthroat = null;
 let leaderTab = 'game';
 let armedMasonReport = null;
 let armedBinibro = false;
+// Friend-group pun names and their vanilla equivalents, toggled in setup.
+const VANILLA_NAMES = {
+  shyamster: 'Night Soothsayer', vyshnanator: 'Copycat', terrorist: 'Bomb',
+  binibro: 'Roulette', vishvampire: 'Vampire', vytlingwolf: "Wolf in Sheep's Clothing",
+  knight: 'Knight', villageidiot: 'Village Idiot',
+};
+const PUN_TEXT = [
+  [/Shyamster/g, 'Night Soothsayer'], [/Vyshnanator/g, 'Copycat'],
+  [/Terrorist/g, 'Bomb'], [/Binibro/g, 'Roulette'],
+  [/Vishvampire/g, 'Vampire'], [/Vytlingwolf/g, "Wolf in Sheep's Clothing"],
+  [/Shovdog/g, 'Knight'], [/King Vraj/g, 'Village Idiot'],
+];
+function vanilla() { return !!S?.settings?.vanillaNames; }
+function roleName(id) {
+  if (vanilla() && VANILLA_NAMES[id]) return VANILLA_NAMES[id];
+  return roleInfo[id]?.name || id;
+}
+function vanillaText(text) {
+  if (!vanilla() || !text) return text;
+  return PUN_TEXT.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), String(text));
+}
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -53,10 +74,10 @@ function cardFace(id, quantity = null, options = {}) {
   const card = roleInfo[id] || { name: id, kind: 'villager', caption: '', type: '' };
   const klass = `playing-card ${card.kind}${options.shake ? ' shake' : ''}`;
   const countText = quantity === null ? (card.type === 'POWER' ? 'POWER' : 'ROLE') : `× ${quantity}`;
-  return `<article class="${klass}" aria-label="${esc(card.name)} card">
+  return `<article class="${klass}" aria-label="${esc(roleName(id))} card">
     <div class="card-topline"><span>${esc(card.type)}</span><span class="card-number">${countText.startsWith('×') ? esc(countText.slice(2)) : '✦'}</span></div>
     <div class="card-art">${cardIllustration(id)}</div>
-    <p class="card-name">${esc(card.name)}</p><div class="card-rule"></div>
+    <p class="card-name">${esc(roleName(id))}</p><div class="card-rule"></div>
     <p class="card-description">${esc(card.caption)}</p>
   </article>`;
 }
@@ -83,7 +104,7 @@ function roleReference() {
       </div>
       <div class="rule-line"></div>
       <h3>Power cards · ${selected.length} total</h3>
-      ${selected.length ? `<div class="role-entry-list">${selected.map(power => `<div class="role-entry"><strong>${esc(power.name)}</strong><small>${esc(roleInfo[power.id]?.caption || '')}</small></div>`).join('')}</div>` : '<p class="footnote">No powers selected.</p>'}
+      ${selected.length ? `<div class="role-entry-list">${selected.map(power => `<div class="role-entry"><strong>${esc(roleName(power.id))}</strong><small>${esc(vanillaText(roleInfo[power.id]?.caption || ''))}</small></div>`).join('')}</div>` : '<p class="footnote">No powers selected.</p>'}
       <p class="footnote">This shows the deck composition, not who holds each card. Player cards stay private until the game ends.</p>
     </div>
   </details>`;
@@ -117,7 +138,7 @@ function shell(content, code = null) {
       ${S ? `<button class="button small" onclick="toggleNarrator()" aria-pressed="${narratorOn()}">${narratorOn() ? '🔊' : '🔇'} Narrator</button><button class="button small" onclick="toggleSound()" aria-pressed="${soundOn()}">${soundOn() ? '🎵' : '🔇'} Sound</button>` : ''}
       ${code ? `<div class="room-chip"><span>Lobby</span><strong>${esc(code)}</strong></div>` : '<span class="room-chip">Gather your village</span>'}
     </header>
-    <div class="main">${content}</div>
+    <div class="main">${vanillaText(content)}</div>
   </div>`;
 }
 function home() {
@@ -153,6 +174,9 @@ function join(create) {
     if (response.error) { alert(response.error); return; }
     sessionStorage.setItem('ww', JSON.stringify(response));
   });
+}
+function toggleVanillaNames() {
+  act('settings', { value: { ...S.settings, vanillaNames: !S.settings.vanillaNames } });
 }
 function toggleFirstNightKill() {
   act('settings', { value: { ...S.settings, firstNightKill: !S.settings.firstNightKill } });
@@ -212,11 +236,12 @@ function lobby() {
     <div class="rule-line"></div>
     <div class="panel-head"><div><p class="eyebrow">Optional cards</p><h3 class="panel-title">Powers in the deck</h3><p>Power cards are dealt separately, so Masons can hold powers too.</p></div></div>
     <div class="power-groups">${powerGroups.map(group => `<section class="power-group"><div class="power-group-head"><h4>${group.title}</h4><p>${group.note}</p></div><div class="power-grid">${group.items.map(power => `<button type="button" class="power-option ${settings.powers[power.id] ? 'selected' : ''}" aria-pressed="${Boolean(settings.powers[power.id])}" onclick="togglePower('${power.id}')">
-      <span class="power-art" aria-hidden="true">${cardIllustration(power.id)}</span><span><strong>${esc(power.name)}</strong><small>${esc(roleInfo[power.id]?.caption || 'A secret ability for the night.')}</small></span><span class="power-check" aria-hidden="true">${settings.powers[power.id] ? '✓' : '+'}</span>
+      <span class="power-art" aria-hidden="true">${cardIllustration(power.id)}</span><span><strong>${esc(roleName(power.id))}</strong><small>${esc(vanillaText(roleInfo[power.id]?.caption || 'A secret ability for the night.'))}</small></span><span class="power-check" aria-hidden="true">${settings.powers[power.id] ? '✓' : '+'}</span>
     </button>`).join('')}</div></section>`).join('')}</div>
     <div class="deck-summary"><span><strong>${deckCount}</strong> allegiance cards · <strong>${powerCardCount}</strong> power cards</span>${deckFan(deckCount + powerCardCount)}</div>
     ${!canDeal ? `<div class="notice" style="margin-top:14px"><span class="notice-icon">!</span><span>${count < 4 ? 'Invite at least four players to begin.' : wolves < 1 ? 'Choose at least one werewolf.' : wolves + tanners + minions + piedpiper > count ? 'There are more allegiance cards than players.' : masonNeedsPair ? 'Masons come in pairs — add at least two Mason cards.' : wolfOnlyNeedsWerewolves ? 'Add one Werewolf for each wolf-only power.' : powerCardCount > count ? 'There are more power cards than players.' : 'Werewolves must start outnumbered by everyone else.'}</span></div>` : ''}
     <div class="actions"><button class="button primary full" onclick="act('start')" ${canDeal ? '' : 'disabled'}>Shuffle &amp; deal the cards <span aria-hidden="true">↗</span></button></div>
+    <div class="notice" style="margin-top:14px"><span class="notice-icon">🏷️</span><span>Role names: ${settings.vanillaNames ? 'vanilla (Copycat, Bomb, Roulette…)' : 'friend-group puns (Vyshnanator, Terrorist, Binibro…)'} <button class="button small" onclick="toggleVanillaNames()">${settings.vanillaNames ? 'Use pun names' : 'Use vanilla names'}</button></span></div>
     <div class="notice" style="margin-top:14px"><span class="notice-icon">🌙</span><span>First night: werewolves ${settings.firstNightKill ? 'may kill' : 'recognize each other but do not kill'}. <button class="button small" onclick="toggleFirstNightKill()">${settings.firstNightKill ? 'Turn kill off' : 'Allow first-night kill'}</button></span></div><p class="footnote">Everyone else receives a Villager card. Masons are villagers who recognize each other and can hold powers. Wolf-only powers go to Werewolves; other powers may land on any allegiance.</p>
   </section>` : `<section class="panel"><p class="eyebrow">The party leader is building the deck</p><h2>Cards are on the table</h2><p class="lede">Once everyone has joined, the leader will choose the cards and deal the hands.</p><div class="hand" style="margin-top:18px">${cardFace('werewolf')}${cardFace('villager')}${cardFace('seer')}</div></section>`;
   return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">Lobby · ${esc(code)}</p><h1>Set the table.</h1><p class="lede">${me.host ? 'Build the card deck and deal when your village is ready.' : 'You have a seat. Wait for the party leader to finish the deck.'}</p></div><div class="hero-aside"><span class="phase-chip">${count} ${count === 1 ? 'player' : 'players'} joined</span></div></section>
@@ -319,18 +344,18 @@ function gameActions() {
       return `<section class="panel"><p class="eyebrow">Werewolves awake</p><h2>Agree on a target.</h2><p class="lede">Every living werewolf must choose the same victim. Your picks are visible to the pack only.</p>${pickers.length ? `<div class="notice" style="margin-bottom:15px"><span class="notice-icon">✦</span><span>${pickers.map(p => `${esc(p.name)} chose ${findName(p.pick)}`).join(' · ')}</span></div>` : ''}<div class="choice-grid">${targets.map(player => `<button class="choice ${player.id === selected ? 'selected' : ''}" onclick="act('pick',{target:'${player.id}'})"><span class="choice-glyph">${player.id === selected ? '✓' : '✦'}</span><span class="choice-name">${esc(player.name)}<br><span class="choice-note">${pickers.filter(p => p.pick === player.id).length} pack picks</span></span></button>`).join('')}</div></section>`;
     }
     if (step === 'vyshnanator' && (me.power === 'vyshnanator' || me.vyshnanated)) {
-      if (me.vyshnanated) return `<section class="panel"><p class="eyebrow">Vyshnanator</p><h2>Copy complete.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(me.seen || '')}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
+      if (me.vyshnanated) return `<section class="panel"><p class="eyebrow">Vyshnanator</p><h2>Copy complete.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(vanillaText(me.seen || ''))}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
       return `<section class="panel"><p class="eyebrow">Vyshnanator · first night</p><h2>Choose someone to copy.</h2><p class="lede">You gain a copy of their power card for the rest of the game. If they have none, you get nothing.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;
     }
     if (step === 'vishvampire' && me.power === 'vishvampire') {
-      if (me.powerActed) return `<section class="panel"><p class="eyebrow">Vishvampire</p><h2>Drained.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(me.seen || '')}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
+      if (me.powerActed) return `<section class="panel"><p class="eyebrow">Vishvampire</p><h2>Drained.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(vanillaText(me.seen || ''))}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
       return `<section class="panel"><p class="eyebrow">Vishvampire awake</p><h2>Choose someone to drain.</h2><p class="lede">Their power will not work tonight, and you'll learn what it is.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;
     }
     if (me.drained && step === me.power && !me.powerActed) {
       return `<section class="panel"><p class="eyebrow">Drained</p><h2>Your power fails tonight.</h2><p class="lede">Something fed on you in the dark. Rest until dawn.</p><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
     }
     if (step === 'seer' && me.power === 'seer') {
-      if (me.powerActed) return `<section class="panel"><p class="eyebrow">Seer’s vision</p><h2>The answer is yours.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(me.seen)}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
+      if (me.powerActed) return `<section class="panel"><p class="eyebrow">Seer’s vision</p><h2>The answer is yours.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(vanillaText(me.seen))}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
       return `<section class="panel"><p class="eyebrow">Seer awake</p><h2>Choose one to inspect.</h2><p class="lede">The card will tell you only whether this player is a werewolf.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;
     }
     if (step === 'whitewolf' && me.power === 'whitewolf') {
@@ -339,7 +364,7 @@ function gameActions() {
       return `<section class="panel"><p class="eyebrow">White Wolf awake</p><h2>Hunt your own pack?</h2><p class="lede">Choose a werewolf to kill tonight, or spare them. Win alone as the last player standing.</p><div class="choice-grid">${pack.map(player => actionChoice(player, 'power')).join('')}</div><div class="actions"><button class="button full" onclick="act('done')">Spare them tonight</button></div></section>`;
     }
     if (step === 'fox' && me.power === 'fox') {
-      if (me.powerActed) return `<section class="panel"><p class="eyebrow">Fox’s nose</p><h2>The scent is yours.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(me.seen)}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
+      if (me.powerActed) return `<section class="panel"><p class="eyebrow">Fox’s nose</p><h2>The scent is yours.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(vanillaText(me.seen))}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
       if (me.foxLost) return `<section class="panel"><p class="eyebrow">Fox asleep</p><h2>Your nose has gone quiet.</h2><p class="lede">The power is spent. Rest until dawn.</p><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
       return `<section class="panel"><p class="eyebrow">Fox awake</p><h2>Choose one to sniff out.</h2><p class="lede">You’ll learn whether this player or either living neighbor is a werewolf. If none of them is, your power is spent.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;
     }
@@ -360,7 +385,7 @@ function gameActions() {
       return `<section class="panel"><p class="eyebrow">Shyamster · power spent</p><h2>Your one reading is done.</h2><p class="lede">Rest until dawn.</p><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
     }
     if ((step === 'soothsayer' && me.power === 'soothsayer') || (step === 'shyamster' && me.power === 'shyamster')) {
-      if (me.powerActed) return `<section class="panel"><p class="eyebrow">${me.power === 'shyamster' ? 'Shyamster · once, any night' : 'Soothsayer · first night'}</p><h2>Your reading is clear.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(me.seen)}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
+      if (me.powerActed) return `<section class="panel"><p class="eyebrow">${me.power === 'shyamster' ? 'Shyamster · once, any night' : 'Soothsayer · first night'}</p><h2>Your reading is clear.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(vanillaText(me.seen))}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
       const first = S.players.find(player => player.id === soothsayerFirst);
       if (!first) return `<section class="panel"><p class="eyebrow">${me.power === 'shyamster' ? 'Shyamster · once, any night' : 'Soothsayer · first night'}</p><h2>Choose two people.</h2><p class="lede">You’ll learn if they share a side: werewolf or not werewolf. Tanner, Minion, and Pied Piper count as not werewolf.${me.power === 'shyamster' ? ' You can only do this once — or wait for a later night.' : ''}</p><div class="choice-grid">${others.map(player => `<button class="choice" onclick="chooseSoothsayerFirst('${player.id}')"><span class="choice-glyph">✦</span><span class="choice-name">${esc(player.name)}</span><span class="choice-mark">→</span></button>`).join('')}</div>${me.power === 'shyamster' ? '<div class="actions"><button class="button full" onclick="act(\'done\')">Wait for a later night</button></div>' : ''}</section>`;
       return `<section class="panel"><p class="eyebrow">${me.power === 'shyamster' ? 'Shyamster · once, any night' : 'Soothsayer · first night'}</p><h2>Choose the second person.</h2><p class="lede">First choice: <strong>${esc(first.name)}</strong>.</p><div class="actions"><button class="button small" onclick="resetSoothsayerFirst()">Change first choice</button></div><div class="choice-grid">${others.filter(player => player.id !== first.id).map(player => `<button class="choice" onclick="act('power',{target:'${first.id}',target2:'${player.id}'})"><span class="choice-glyph">✦</span><span class="choice-name">${esc(player.name)}</span><span class="choice-mark">→</span></button>`).join('')}</div></section>`;
@@ -405,10 +430,10 @@ function endGame() {
 }
 function playByPlay() {
   const events = S.gameSummary?.events || [];
-  return `<section class="panel"><div class="panel-head"><div><p class="eyebrow">Everything that happened</p><h3 class="panel-title">Full play-by-play</h3><p>Private actions and votes are revealed now, in the order they happened.</p></div><span class="count-pill">${events.length} events</span></div>${events.length ? `<div class="play-by-play">${events.map((event, index) => `<div class="play-event ${event.kind === 'Secret revealed' ? 'secret' : ''}"><span class="play-number">${String(index + 1).padStart(2, '0')}</span><span class="play-copy"><span class="play-kind">${esc(event.kind)}</span>${esc(event.text)}</span></div>`).join('')}</div>` : '<div class="empty-state">No play-by-play events were recorded.</div>'}</section>`;
+  return `<section class="panel"><div class="panel-head"><div><p class="eyebrow">Everything that happened</p><h3 class="panel-title">Full play-by-play</h3><p>Private actions and votes are revealed now, in the order they happened.</p></div><span class="count-pill">${events.length} events</span></div>${events.length ? `<div class="play-by-play">${events.map((event, index) => `<div class="play-event ${event.kind === 'Secret revealed' ? 'secret' : ''}"><span class="play-number">${String(index + 1).padStart(2, '0')}</span><span class="play-copy"><span class="play-kind">${esc(event.kind)}</span>${esc(vanillaText(event.text))}</span></div>`).join('')}</div>` : '<div class="empty-state">No play-by-play events were recorded.</div>'}</section>`;
 }
 function eventLog() {
-  return `<section class="panel"><div class="panel-head"><div><p class="eyebrow">From the village</p><h3 class="panel-title">Night &amp; day</h3></div></div>${S.log.length ? `<div class="log-list">${S.log.map(line => `<div class="log-item"><span class="log-mark">${line.startsWith('The Bear growled') || line.startsWith('No Bear growl') ? '🐻' : '✦'}</span><span>${esc(line)}</span></div>`).join('')}</div>` : '<div class="empty-state">No events yet.</div>'}</section>`;
+  return `<section class="panel"><div class="panel-head"><div><p class="eyebrow">From the village</p><h3 class="panel-title">Night &amp; day</h3></div></div>${S.log.length ? `<div class="log-list">${S.log.map(line => `<div class="log-item"><span class="log-mark">${line.startsWith('The Bear growled') || line.startsWith('No Bear growl') ? '🐻' : '✦'}</span><span>${esc(vanillaText(line))}</span></div>`).join('')}</div>` : '<div class="empty-state">No events yet.</div>'}</section>`;
 }
 function spectatePanel() {
   if (!S.spectate) return '';
@@ -504,7 +529,8 @@ socket.on('state', state => {
   diffToasts(prevState, state); prevState = state; S = state; render();
 });
 socket.on('sound', name => playSound(name));
-socket.on('say', text => {
+socket.on('say', rawText => {
+  const text = vanillaText(rawText);
   if (!('speechSynthesis' in window) || !narratorOn()) return;
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.rate = 0.9;

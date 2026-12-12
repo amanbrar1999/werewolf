@@ -31,7 +31,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[randomInt(23)]).join('');
           while (rooms.has(code));
           room = { code, players: [], phase: 'lobby', log: [], picks: {},
-            settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, powers: {
+            settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, powers: {
               seer: 1, bear: 0, soothsayer: 0, shyamster: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
               silencer: 0, hunter: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
             } } };
@@ -152,7 +152,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
 
       if (type === 'settings' && host && room.phase === 'lobby') {
         const num = x => Math.max(0, Math.min(20, parseInt(x, 10) || 0));
-        room.settings = { werewolves: num(value.werewolves), tanners: num(value.tanners), firstNightKill: value.firstNightKill === true,
+        room.settings = { werewolves: num(value.werewolves), tanners: num(value.tanners), firstNightKill: value.firstNightKill === true, vanillaNames: value.vanillaNames === true,
           minions: num(value.minions), piedpiper: Math.min(1, num(value.piedpiper)), masons: num(value.masons),
           powers: Object.fromEntries(Object.keys(POWERS).map(id => [id, value.powers?.[id] ? 1 : 0])) };
       } else if (type === 'moveSeat' && host && room.phase === 'lobby') {
