@@ -44,7 +44,9 @@ button:disabled { opacity: .42; cursor: not-allowed; }
 .role-reference { position: relative; flex: 0 0 auto; }
 .role-reference summary { border: 1px solid var(--panel-edge); border-radius: 999px; padding: 8px 12px; color: var(--moss); background: rgba(255,255,255,.035); cursor: pointer; font-size: 11px; font-weight: 800; letter-spacing: .07em; list-style: none; text-transform: uppercase; }
 .role-reference summary::-webkit-details-marker { display: none; }
-.role-reference summary:after { margin-left: 8px; color: var(--gold); content: '⌄'; }
+.role-reference summary { display: inline-flex; align-items: center; gap: 8px; }
+.role-reference summary:after { color: var(--gold); content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform .2s ease; }
+.role-reference[open] summary:after { transform: rotate(225deg) translateY(-1px); }
 .role-reference[open] summary { border-color: rgba(230,199,131,.55); color: var(--gold); }
 .role-drawer { position: absolute; z-index: 20; top: calc(100% + 10px); right: 0; width: min(360px, calc(100vw - 28px)); max-height: min(70vh, 560px); overflow: auto; border: 1px solid rgba(230,199,131,.28); border-radius: 18px; padding: 17px; background: #18231d; box-shadow: 0 20px 55px rgba(0,0,0,.48); }
 .role-drawer h3 { margin: 0 0 10px; color: var(--gold); font-size: 15px; }
