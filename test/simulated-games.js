@@ -872,6 +872,22 @@ async function whiteWolf() {
   assert.equal(otherWolf.state.me.alive, false, 'White Wolf did not kill the other werewolf');
 }
 
+async function knightRevenge() {
+  const room = await createPowerRoom('KN', 'knight', 7);
+  const knight = room.players.find(p => p.state.me.power === 'knight');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  await finishNightWithPowers(room, knight.state.me.id);
+  assert.equal(knight.state.me.alive, false);
+  assert.equal(wolf.state.me.alive, true, 'rusty sword struck immediately');
+  await endDay(room);
+  const victim2 = room.players.find(p =>
+    p.state.me.alive && p.state.me.allegiance === 'villager');
+  await finishNightWithPowers(room, victim2.state.me.id);
+  assert.equal(wolf.state.me.alive, false, 'rusty sword did not claim the werewolf');
+  assert.ok(room.players[0].state.log.some(line => line.includes("rusty sword")),
+    'village was not told about the rusty sword');
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -882,6 +898,7 @@ async function main() {
   await cupidLovers();
   await foxSniff();
   await whiteWolf();
+  await knightRevenge();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();

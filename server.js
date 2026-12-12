@@ -139,6 +139,9 @@ const POWERS = {
   bear: {
     name: 'Bear', nightOrder: 100, passive: true,
   },
+  knight: {
+    name: 'Knight with the Rusty Sword', passive: true,
+  },
 };
 
 const shuffle = a => {
@@ -416,6 +419,31 @@ async function night(room) {
     ...extraNightDeaths,
     ...toughGirlsDue.map(p => ({ id: p.id, cause: 'Delayed Tough Girl death' })),
   ];
+  if (!room.nightSave && room.knightRevenge?.dueNight === room.nightNumber) {
+    const target = room.players.find(p => p.id === room.knightRevenge.targetId && p.alive);
+    if (target) {
+      nightDeaths.push({ id: target.id, cause: 'Knight with the Rusty Sword',
+        message: `${target.name} died from the Knight's rusty sword.` });
+      recordSecret(room, `Night ${room.nightNumber}: The Knight's rusty sword claimed ${target.name}.`);
+    }
+    room.knightRevenge = null;
+  }
+  if (!room.nightSave && !protectedFromWolves && victim.power === 'knight' &&
+      nightDeaths.some(death => death.id === victim.id && death.cause === 'Werewolf attack')) {
+    const circle = living(room).sort((a, b) => a.seat - b.seat);
+    const index = circle.indexOf(victim);
+    let revengeTarget = null;
+    for (let distance = 1; distance < circle.length && !revengeTarget; distance++) {
+      const left = circle[(index - distance + circle.length) % circle.length];
+      const right = circle[(index + distance) % circle.length];
+      if (left.allegiance === 'werewolf') revengeTarget = left;
+      else if (right.allegiance === 'werewolf') revengeTarget = right;
+    }
+    if (revengeTarget) {
+      room.knightRevenge = { targetId: revengeTarget.id, dueNight: room.nightNumber + 1 };
+      recordSecret(room, `Night ${room.nightNumber}: Knight ${victim.name} was killed by the werewolves; the rusty sword will claim ${revengeTarget.name} after the following night.`);
+    }
+  }
   const uniqueDeaths = [...new Map(nightDeaths.map(death => [death.id, death])).values()];
   await resolveDeaths(room, uniqueDeaths, async killed => {
     const growl = bearDetectsWolf(room);
@@ -493,7 +521,7 @@ io.on('connection', socket => {
         while (rooms.has(code));
         room = { code, players: [], phase: 'lobby', log: [], picks: {},
           settings: { werewolves: 1, tanners: 0, minions: 0, powers: {
-            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0,
+            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0,
             silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
           } } };
         rooms.set(code, room);
@@ -597,7 +625,7 @@ io.on('connection', socket => {
       room.masons = masonHolders.map(p => p.id);
       Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0,
         dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null,
-        protectedId: null, lastProtectedId: null, lovers: null });
+        protectedId: null, lastProtectedId: null, lovers: null, knightRevenge: null, knightRevenge: null });
     } else if (type === 'ready' && room.phase === 'reveal') {
       me.ready = true;
       if (room.players.every(p => p.ready)) return night(room);
