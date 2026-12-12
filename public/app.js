@@ -9,6 +9,7 @@ let armedLeaderAction = null;
 let armedCutthroat = null;
 let leaderTab = 'game';
 let armedMasonReport = null;
+let armedBinibro = false;
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -267,6 +268,16 @@ function cutthroatPanel() {
   const targets = S.players.filter(player => player.alive && adjacentIds.includes(player.id));
   return `<section class="panel"><p class="eyebrow">Cutthroat · once per game</p><h3>Strike at an adjacent seat</h3><p class="lede">You may use this during discussion or voting — daytime only. This kill interrupts an active vote.</p>${targets.length ? `<div class="choice-grid">${targets.map(player => `<button class="choice ${armedCutthroat === player.id ? 'selected' : ''}" onclick="cutthroatTap('${player.id}')"><span class="choice-glyph">🗡</span><span class="choice-name">${esc(player.name)}${armedCutthroat === player.id ? '<br><span class="choice-note">tap again to strike</span>' : ''}</span><span class="choice-mark">${armedCutthroat === player.id ? '⚠' : '→'}</span></button>`).join('')}</div>` : '<div class="notice">No adjacent living player can be targeted right now.</div>'}</section>`;
 }
+function binibroPanel() {
+  const { me, phase, step } = S;
+  if (!me.alive || me.power !== 'binibro' || me.binibroUsed ||
+      !['day', 'vote'].includes(phase) || step === 'hunter') return '';
+  return `<section class="panel"><p class="eyebrow">Binibro · once per game</p><h3>Spin the wheel</h3><p class="lede">A random living player dies. It could be anyone — including you. This interrupts an active vote.</p><div class="actions"><button class="button danger full" onclick="binibroTap()">${armedBinibro ? '🎰 Tap again to spin — no take-backs' : '🎰 Spin the wheel'}</button></div></section>`;
+}
+function binibroTap() {
+  if (armedBinibro) { armedBinibro = false; act('binibro'); }
+  else { armedBinibro = true; render(); }
+}
 function masonWordPanel() {
   if (!S.settings.masons || !S.me.alive ||
       !['day', 'vote'].includes(S.phase) || S.step === 'hunter') return '';
@@ -426,7 +437,7 @@ function game() {
   const [title, detail] = phaseCopy[S.phase] || ['The village waits', ''];
   const icon = S.phase === 'night' ? '☾' : S.phase === 'day' ? '☀' : S.phase === 'vote' ? '⚖' : '✦';
   return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">${S.phase === 'reveal' ? 'Deal complete' : `The village · ${S.phase}`}</p><h1>${title}</h1><p class="lede">${detail}</p></div><div class="hero-aside"><span class="phase-chip">${icon} ${S.phase}</span></div></section>
-    <div class="layout"><div class="stack">${leaderTabs()}${deadTabs()}${!S.me.alive && deadTab === 'all' && S.spectate ? spectatePanel() : `${leaderTab === 'leader' && S.me.host ? leaderActions() : `${ownHand()}${cutthroatPanel()}${gameActions()}`}`}${eventLog()}</div><aside class="stack">${alivePanel()}</aside></div>`, S.code);
+    <div class="layout"><div class="stack">${leaderTabs()}${deadTabs()}${!S.me.alive && deadTab === 'all' && S.spectate ? spectatePanel() : `${leaderTab === 'leader' && S.me.host ? leaderActions() : `${ownHand()}${cutthroatPanel()}${binibroPanel()}${gameActions()}`}`}${eventLog()}</div><aside class="stack">${alivePanel()}</aside></div>`, S.code);
 }
 function render() {
   if (!S) return home();
