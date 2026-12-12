@@ -121,6 +121,9 @@ function join(create) {
     sessionStorage.setItem('ww', JSON.stringify(response));
   });
 }
+function toggleFirstNightKill() {
+  act('settings', { value: { ...S.settings, firstNightKill: !S.settings.firstNightKill } });
+}
 function changeRole(id, delta) {
   const settings = { ...S.settings, powers: { ...S.settings.powers } };
   const key = id === 'werewolf' ? 'werewolves' : id === 'minion' ? 'minions' : id === 'piedpiper' ? 'piedpiper' : 'tanners';
@@ -180,7 +183,7 @@ function lobby() {
     <div class="deck-summary"><span><strong>${deckCount}</strong> allegiance cards · <strong>${powerCardCount}</strong> power cards</span>${deckFan(deckCount + powerCardCount)}</div>
     ${!canDeal ? `<div class="notice" style="margin-top:14px"><span class="notice-icon">!</span><span>${count < 4 ? 'Invite at least four players to begin.' : wolves < 1 ? 'Choose at least one werewolf.' : wolves + tanners + minions + piedpiper > count ? 'There are more allegiance cards than players.' : masonNeedsVillagers ? 'Masons needs at least two Villager allegiance cards.' : wolfOnlyNeedsWerewolves ? 'Add one Werewolf for each wolf-only power.' : powerCardCount > count ? 'There are more power cards than players.' : 'Werewolves must start outnumbered by everyone else.'}</span></div>` : ''}
     <div class="actions"><button class="button primary full" onclick="act('start')" ${canDeal ? '' : 'disabled'}>Shuffle &amp; deal the cards <span aria-hidden="true">↗</span></button></div>
-    <p class="footnote">Everyone else receives a Villager card. Masons always go to Villagers, wolf-only powers go to Werewolves, and other powers may land on any allegiance, including Tanner, Minion, and Pied Piper.</p>
+    <div class="notice" style="margin-top:14px"><span class="notice-icon">🌙</span><span>First night: werewolves ${settings.firstNightKill ? 'may kill' : 'recognize each other but do not kill'}. <button class="button small" onclick="toggleFirstNightKill()">${settings.firstNightKill ? 'Turn kill off' : 'Allow first-night kill'}</button></span></div><p class="footnote">Everyone else receives a Villager card. Masons always go to Villagers, wolf-only powers go to Werewolves, and other powers may land on any allegiance, including Tanner, Minion, and Pied Piper.</p>
   </section>` : `<section class="panel"><p class="eyebrow">The party leader is building the deck</p><h2>Cards are on the table</h2><p class="lede">Once everyone has joined, the leader will choose the cards and deal the hands.</p><div class="hand" style="margin-top:18px">${cardFace('werewolf')}${cardFace('villager')}${cardFace('seer')}</div></section>`;
   return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">Lobby · ${esc(code)}</p><h1>Set the table.</h1><p class="lede">${me.host ? 'Build the card deck and deal when your village is ready.' : 'You have a seat. Wait for the party leader to finish the deck.'}</p></div><div class="hero-aside"><span class="phase-chip">${count} ${count === 1 ? 'player' : 'players'} joined</span></div></section>
     <div class="layout"><div class="stack">${setup}<section class="panel"><div class="panel-head"><div><p class="eyebrow">Share the invitation</p><h3 class="panel-title">Lobby code</h3><p>Everyone at the table joins with this code.</p></div></div><div class="code-box"><strong>${esc(code)}</strong><button class="button small" onclick="copyCode()">Copy code</button></div></section></div>
@@ -261,6 +264,9 @@ function gameActions() {
     if (step === 'masons' && me.power === 'masons') {
       const partnerNames = (me.masons || []).map(id => findName(id));
       return `<section class="panel"><p class="eyebrow">Masons awake · first night</p><h2>You know each other now.</h2><div class="end-banner"><p style="margin:0;color:var(--cream)">Your fellow Mason is <strong>${partnerNames[0] || 'the other Mason'}</strong>. Remember this for the rest of the game.</p></div><p class="footnote">The leader will close this night step shortly.</p></section>`;
+    }
+    if (step === 'wolves' && me.allegiance === 'werewolf' && S.nightNumber === 1 && S.settings.firstNightKill === false) {
+      return `<section class="panel"><p class="eyebrow">Werewolves awake · first night</p><h2>Recognize your pack.</h2><p class="lede">There is no kill on the first night. Look around, learn who runs with you, and plan.</p></section>`;
     }
     if (step === 'wolves' && me.allegiance === 'werewolf') {
       const targets = alive.filter(player => !player.wolf);

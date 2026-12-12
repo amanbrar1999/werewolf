@@ -210,10 +210,19 @@ module.exports = function createEngine({ io, update }) {
     update(room);
     emitSound(room, 'night');
     await say(room, 'Night falls. Everyone, close your eyes.');
-    await runStep(room, 'wolves', 'Werewolves, open your eyes and choose a victim.',
-      'Werewolves, close your eyes.', true);
-    const victim = room.players.find(p => p.id === room.picks[wolves(room)[0].id]);
-    recordSecret(room, `Night ${room.nightNumber}: Werewolves agreed to kill ${victim.name}.`);
+    const firstNightNoKill = room.nightNumber === 1 && room.settings.firstNightKill === false;
+    if (firstNightNoKill) {
+      await runStep(room, 'wolves',
+        'Werewolves, open your eyes and recognize your pack. There is no kill on the first night.',
+        'Werewolves, close your eyes.', false);
+    } else {
+      await runStep(room, 'wolves', 'Werewolves, open your eyes and choose a victim.',
+        'Werewolves, close your eyes.', true);
+    }
+    const victim = firstNightNoKill ? null
+      : room.players.find(p => p.id === room.picks[wolves(room)[0].id]);
+    if (victim) recordSecret(room, `Night ${room.nightNumber}: Werewolves agreed to kill ${victim.name}.`);
+    else recordSecret(room, `Night ${room.nightNumber}: No werewolf kill on the first night.`);
 
     // Only powers selected during setup are narrated. A selected power is
     // still called every night after its holder dies, so the prompt
@@ -243,11 +252,11 @@ module.exports = function createEngine({ io, update }) {
     }
 
     const extraNightDeaths = room.nightDeaths || [];
-    const protectedFromWolves = room.protectedId === victim.id;
+    const protectedFromWolves = !!victim && room.protectedId === victim.id;
     if (protectedFromWolves)
       recordSecret(room, `Night ${room.nightNumber}: The Bodyguard's protection saved ${victim.name} from the werewolf attack.`);
     const toughGirlsDue = living(room).filter(p => p.power === 'toughgirl' && p.toughGirlWounded);
-    const newlyWounded = !room.nightSave && !protectedFromWolves && victim.power === 'toughgirl' && !victim.toughGirlWounded &&
+    const newlyWounded = !room.nightSave && !protectedFromWolves && victim?.power === 'toughgirl' && !victim.toughGirlWounded &&
       !extraNightDeaths.some(death => death.id === victim.id);
     if (newlyWounded) {
       victim.toughGirlWounded = true;
@@ -260,10 +269,10 @@ module.exports = function createEngine({ io, update }) {
     }
     const wolvesSick = room.wolvesSickDue === room.nightNumber;
     if (wolvesSick) {
-      recordSecret(room, `Night ${room.nightNumber}: The werewolves were too sick to kill ${victim.name}.`);
+      recordSecret(room, `Night ${room.nightNumber}: The werewolves were too sick to kill ${victim?.name}.`);
       room.wolvesSickDue = null;
     }
-    const cursedTurns = !room.nightSave && !protectedFromWolves && !wolvesSick && victim.power === 'cursed' &&
+    const cursedTurns = !room.nightSave && !protectedFromWolves && !wolvesSick && victim?.power === 'cursed' &&
       victim.allegiance === 'villager' &&
       !extraNightDeaths.some(death => death.id === victim.id);
     if (cursedTurns) {
@@ -271,7 +280,7 @@ module.exports = function createEngine({ io, update }) {
       recordSecret(room, `Night ${room.nightNumber}: The wolves attacked Cursed ${victim.name}, who turned into a werewolf instead of dying.`);
     }
     const nightDeaths = room.nightSave ? [] : [
-      ...(newlyWounded || protectedFromWolves || cursedTurns || wolvesSick ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
+      ...(newlyWounded || protectedFromWolves || cursedTurns || wolvesSick || !victim ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
       ...extraNightDeaths,
       ...toughGirlsDue.map(p => ({ id: p.id, cause: 'Delayed Tough Girl death' })),
     ];
@@ -284,7 +293,7 @@ module.exports = function createEngine({ io, update }) {
       }
       room.knightRevenge = null;
     }
-    if (!room.nightSave && !protectedFromWolves && victim.power === 'knight' &&
+    if (!room.nightSave && !protectedFromWolves && victim?.power === 'knight' &&
         nightDeaths.some(death => death.id === victim.id && death.cause === 'Werewolf attack')) {
       const circle = living(room).sort((a, b) => a.seat - b.seat);
       const index = circle.indexOf(victim);
@@ -300,7 +309,7 @@ module.exports = function createEngine({ io, update }) {
         recordSecret(room, `Night ${room.nightNumber}: Knight ${victim.name} was killed by the werewolves; the rusty sword will claim ${revengeTarget.name} after the following night.`);
       }
     }
-    if (!room.nightSave && victim.power === 'diseased' &&
+    if (!room.nightSave && victim?.power === 'diseased' &&
         nightDeaths.some(death => death.id === victim.id && death.cause === 'Werewolf attack')) {
       room.wolvesSickDue = room.nightNumber + 1;
       recordSecret(room, `Night ${room.nightNumber}: The wolves ate Diseased ${victim.name} and will be too sick to kill the following night.`);
