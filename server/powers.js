@@ -69,7 +69,9 @@ const POWERS = {
     wake: 'Shyamster, open your eyes and choose two players.',
     sleep: 'Shyamster, close your eyes.',
     act(room, actor, first, second) {
+      if (actor.shyamsterUsed) return false;
       if (!first || !second || first === actor || second === actor || first === second) return false;
+      actor.shyamsterUsed = true;
       const group = player => player.allegiance === 'werewolf' || player.power === 'lycan' ? 'werewolf' : 'villager';
       actor.seen = `${first.name} and ${second.name} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });

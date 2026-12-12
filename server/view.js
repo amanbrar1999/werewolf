@@ -33,6 +33,7 @@ module.exports = function createView(io) {
       cutthroatUsed: me.power === 'cutthroat' ? !!me.cutthroatUsed : undefined,
       masons: me.power === 'masons' && room.masonsRevealed ? room.masons.filter(id => id !== me.id) : undefined,
       foxLost: me.power === 'fox' ? !!me.foxLost : undefined,
+      shyamsterUsed: me.power === 'shyamster' ? !!me.shyamsterUsed : undefined,
       charmed: room.charmed?.includes(me.id) || undefined,
       lover: room.lovers?.includes(me.id) ? room.lovers.find(id => id !== me.id) : undefined,
       wolves: me.allegiance === 'minion'
