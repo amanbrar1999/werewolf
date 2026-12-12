@@ -6,6 +6,7 @@ let masonConfirm = false;
 let armedNomination = null;
 let deadTab = 'hand';
 let armedLeaderAction = null;
+let armedCutthroat = null;
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -16,6 +17,10 @@ const phaseCopy = {
   vote: ['Make your choice', 'A majority means more than half of the living players who are not silenced.'],
 };
 
+function cutthroatTap(id) {
+  if (armedCutthroat === id) { armedCutthroat = null; act('cutthroat', { target: id }); }
+  else { armedCutthroat = id; render(); }
+}
 function leaderTap(action) {
   if (armedLeaderAction === action) {
     armedLeaderAction = null;
@@ -258,7 +263,7 @@ function cutthroatPanel() {
     seats[(index + 1) % seats.length].id,
   ];
   const targets = S.players.filter(player => player.alive && adjacentIds.includes(player.id));
-  return `<section class="panel"><p class="eyebrow">Cutthroat · once per game</p><h3>Strike at an adjacent seat</h3><p class="lede">You may use this during discussion or voting — daytime only. This kill interrupts an active vote.</p>${targets.length ? `<div class="choice-grid">${targets.map(player => `<button class="choice" onclick="act('cutthroat',{target:'${player.id}'})"><span class="choice-glyph">✦</span><span class="choice-name">${esc(player.name)}</span><span class="choice-mark">→</span></button>`).join('')}</div>` : '<div class="notice">No adjacent living player can be targeted right now.</div>'}</section>`;
+  return `<section class="panel"><p class="eyebrow">Cutthroat · once per game</p><h3>Strike at an adjacent seat</h3><p class="lede">You may use this during discussion or voting — daytime only. This kill interrupts an active vote.</p>${targets.length ? `<div class="choice-grid">${targets.map(player => `<button class="choice ${armedCutthroat === player.id ? 'selected' : ''}" onclick="cutthroatTap('${player.id}')"><span class="choice-glyph">🗡</span><span class="choice-name">${esc(player.name)}${armedCutthroat === player.id ? '<br><span class="choice-note">tap again to strike</span>' : ''}</span><span class="choice-mark">${armedCutthroat === player.id ? '⚠' : '→'}</span></button>`).join('')}</div>` : '<div class="notice">No adjacent living player can be targeted right now.</div>'}</section>`;
 }
 function masonWordPanel() {
   if (!S.settings.masons || !S.me.alive ||
@@ -295,7 +300,7 @@ function gameActions() {
       return `<section class="panel"><p class="eyebrow">Werewolves awake · first night</p><h2>Recognize your pack.</h2><p class="lede">There is no kill on the first night. Your pack: ${S.players.filter(p => p.wolf && p.id !== me.id).map(p => esc(p.name)).join(', ') || 'just you'}. Tap ready when you know them — the night continues once every werewolf is ready.</p><div class="actions">${me.wolfReady ? '<div class="notice"><span class="notice-icon">✓</span><span>Ready. Waiting for the rest of the pack.</span></div>' : `<button class="button primary full" onclick="act('wolfReady')">I know my pack — ready</button>`}</div></section>`;
     }
     if (step === 'wolves' && me.allegiance === 'werewolf') {
-      const targets = alive.filter(player => !player.wolf);
+      const targets = alive.filter(player => player.id !== me.id);
       const pickers = S.players.filter(player => player.wolf && player.pick);
       const selected = pickers.length ? S.players.find(player => player.id === pickers[0].pick)?.id : null;
       return `<section class="panel"><p class="eyebrow">Werewolves awake</p><h2>Agree on a target.</h2><p class="lede">Every living werewolf must choose the same victim. Your picks are visible to the pack only.</p>${pickers.length ? `<div class="notice" style="margin-bottom:15px"><span class="notice-icon">✦</span><span>${pickers.map(p => `${esc(p.name)} chose ${findName(p.pick)}`).join(' · ')}</span></div>` : ''}<div class="choice-grid">${targets.map(player => `<button class="choice ${player.id === selected ? 'selected' : ''}" onclick="act('pick',{target:'${player.id}'})"><span class="choice-glyph">${player.id === selected ? '✓' : '✦'}</span><span class="choice-name">${esc(player.name)}<br><span class="choice-note">${pickers.filter(p => p.pick === player.id).length} pack picks</span></span></button>`).join('')}</div></section>`;
