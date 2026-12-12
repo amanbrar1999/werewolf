@@ -5,6 +5,7 @@ let soothsayerFirst = null;
 let masonConfirm = false;
 let armedNomination = null;
 let deadTab = 'hand';
+let armedLeaderAction = null;
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -15,6 +16,16 @@ const phaseCopy = {
   vote: ['Make your choice', 'A majority means more than half of the living players who are not silenced.'],
 };
 
+function leaderTap(action) {
+  if (armedLeaderAction === action) {
+    armedLeaderAction = null;
+    act(action);
+  } else {
+    armedLeaderAction = action;
+    render();
+    setTimeout(() => { if (armedLeaderAction === action) { armedLeaderAction = null; render(); } }, 4000);
+  }
+}
 function nominateTap(id) {
   // Two taps to nominate, so a fat finger can't accuse someone by accident.
   if (armedNomination === id) {
@@ -94,6 +105,7 @@ function shell(content, code = null) {
       </a>
       ${code && S ? roleReference() : ''}
       ${S ? `<button class="button small" onclick="toggleNarrator()" aria-pressed="${narratorOn()}">${narratorOn() ? '🔊' : '🔇'} Narrator</button><button class="button small" onclick="toggleSound()" aria-pressed="${soundOn()}">${soundOn() ? '🎵' : '🔇'} Sound</button>` : ''}
+      ${S?.me?.host && !['lobby', 'over'].includes(S.phase) ? `<button class="button small" onclick="leaderTap('restart')">${armedLeaderAction === 'restart' ? 'Tap again to restart' : '↺ Restart'}</button><button class="button small" onclick="leaderTap('endGame')">${armedLeaderAction === 'endGame' ? 'Tap again to end game' : '■ End game'}</button>` : ''}
       ${code ? `<div class="room-chip"><span>Lobby</span><strong>${esc(code)}</strong></div>` : '<span class="room-chip">Gather your village</span>'}
     </header>
     <div class="main">${content}</div>
