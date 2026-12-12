@@ -56,7 +56,8 @@ const POWERS = {
     sleep: 'Soothsayer, close your eyes.',
     act(room, actor, first, second) {
       if (!first || !second || first === actor || second === actor || first === second) return false;
-      const group = player => ['werewolf', 'minion'].includes(player.allegiance) ? 'werewolf' : 'villager';
+      // Binary, like every other detector: werewolf (or Lycan) vs not.
+      const group = player => player.allegiance === 'werewolf' || player.power === 'lycan' ? 'werewolf' : 'villager';
       actor.seen = `${first.name} and ${second.name} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Soothsayer ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
