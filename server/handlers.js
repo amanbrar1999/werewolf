@@ -31,8 +31,8 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[randomInt(23)]).join('');
           while (rooms.has(code));
           room = { code, players: [], phase: 'lobby', log: [], picks: {},
-            settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, firstNightKill: false, powers: {
-              seer: 1, bear: 0, masons: 0, soothsayer: 0, shyamster: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
+            settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, powers: {
+              seer: 1, bear: 0, soothsayer: 0, shyamster: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
               silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
             } } };
           rooms.set(code, room);
@@ -95,10 +95,10 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       if (type === 'saidMason') {
         // The forbidden word: a Mason who says "Mason" dooms both Masons;
         // anyone else who says it dies alone. Self-reported, day or vote.
-        if (me.alive && room.settings.powers.masons &&
+        if (me.alive && room.settings.masons &&
             ['day', 'vote'].includes(room.phase) && room.step !== 'hunter') {
-          const masons = room.players.filter(p => p.power === 'masons' && p.alive);
-          const isMason = me.power === 'masons';
+          const masons = room.players.filter(p => p.allegiance === 'mason' && p.alive);
+          const isMason = me.allegiance === 'mason';
           const doomed = isMason ? masons : [me];
           recordPublicEvent(room, isMason
             ? `Day ${room.nightNumber}: ${me.name} said "Mason" — both Masons die.`
@@ -128,7 +128,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       if (type === 'settings' && host && room.phase === 'lobby') {
         const num = x => Math.max(0, Math.min(20, parseInt(x, 10) || 0));
         room.settings = { werewolves: num(value.werewolves), tanners: num(value.tanners), firstNightKill: value.firstNightKill === true,
-          minions: num(value.minions), piedpiper: Math.min(1, num(value.piedpiper)),
+          minions: num(value.minions), piedpiper: Math.min(1, num(value.piedpiper)), masons: num(value.masons),
           powers: Object.fromEntries(Object.keys(POWERS).map(id => [id, value.powers?.[id] ? 1 : 0])) };
       } else if (type === 'moveSeat' && host && room.phase === 'lobby') {
         const player = room.players.find(p => p.id === target);
@@ -140,40 +140,37 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           [player.seat, neighbor.seat] = [neighbor.seat, player.seat];
         }
       } else if (type === 'start' && host && room.phase === 'lobby') {
-        const { werewolves: w, tanners, minions = 0, piedpiper = 0, powers } = room.settings;
+        const { werewolves: w, tanners, minions = 0, piedpiper = 0, masons = 0, powers } = room.settings;
         const count = room.players.length;
         if (count < 4) return reply('You need at least 4 players.');
-        if (w < 1 || w + tanners + minions + piedpiper > count || w >= count - w)
+        if (w < 1 || w + tanners + minions + piedpiper + masons > count || w >= count - w)
           return reply('Use at least 1 werewolf, fewer than half the players.');
-        const villagerCount = count - w - tanners - minions - piedpiper;
-        if (powers.masons && villagerCount < 2)
-          return reply('Masons needs at least two Villager allegiance cards.');
+        if (masons === 1)
+          return reply('Masons come in pairs — add at least two Mason cards.');
         const wolfPowerCount = Object.entries(powers).reduce((total, [id, enabled]) =>
           total + (enabled && POWERS[id].allegiance === 'werewolf' ? 1 : 0), 0);
         if (wolfPowerCount > w)
           return reply('There must be at least one Werewolf for every wolf-only power.');
         const powerCardCount = Object.entries(powers).reduce((total, [id, enabled]) =>
-          total + (enabled ? (id === 'masons' ? 2 : 1) : 0), 0);
+          total + (enabled ? 1 : 0), 0);
         if (powerCardCount > count)
           return reply('There are more power cards than players.');
         const sides = shuffle(room.players.map((_, i) =>
           i < w ? 'werewolf' : i < w + tanners ? 'tanner' :
           i < w + tanners + minions ? 'minion' :
-          i < w + tanners + minions + piedpiper ? 'piedpiper' : 'villager'));
+          i < w + tanners + minions + piedpiper ? 'piedpiper' :
+          i < w + tanners + minions + piedpiper + masons ? 'mason' : 'villager'));
         room.players.forEach((p, i) => Object.assign(p,
           { allegiance: sides[i], power: null, alive: true, ready: false, seen: null,
             readings: [], lastPowerActionNight: null,
             witchUsed: false, cutthroatUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, shyamsterUsed: false }));
-        const masonHolders = powers.masons
-          ? shuffle(room.players.filter(p => p.allegiance === 'villager')).slice(0, 2)
-          : [];
-        masonHolders.forEach(p => (p.power = 'masons'));
-        const powerRecipients = shuffle(room.players.filter(p => !p.power));
-        const selectedPowerIds = Object.keys(powers).filter(id => powers[id] && id !== 'masons')
+        const powerRecipients = shuffle([...room.players]);
+        const selectedPowerIds = Object.keys(powers).filter(id => powers[id])
           .sort((a, b) => Number(!!(POWERS[b].allegiance || POWERS[b].notWerewolf)) - Number(!!(POWERS[a].allegiance || POWERS[a].notWerewolf)));
         for (const id of selectedPowerIds) {
           const eligible = POWERS[id].allegiance
-            ? powerRecipients.filter(p => p.allegiance === POWERS[id].allegiance)
+            ? powerRecipients.filter(p => p.allegiance === POWERS[id].allegiance ||
+                (POWERS[id].allegiance === 'villager' && p.allegiance === 'mason'))
             : POWERS[id].notWerewolf
               ? powerRecipients.filter(p => p.allegiance !== 'werewolf')
               : [...powerRecipients];
@@ -182,7 +179,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           recipient.power = id;
           powerRecipients.splice(powerRecipients.indexOf(recipient), 1);
         }
-        room.masons = masonHolders.map(p => p.id);
+        room.masons = room.players.filter(p => p.allegiance === 'mason').map(p => p.id);
         emitSound(room, 'deal');
         Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0,
           dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null,

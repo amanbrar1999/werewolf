@@ -45,11 +45,6 @@ const POWERS = {
       return true;
     },
   },
-  masons: {
-    name: 'Masons', nightOrder: 10, firstNightOnly: true, automatic: true,
-    wake: 'Masons, open your eyes and recognize each other.',
-    sleep: 'Masons, close your eyes.',
-  },
   soothsayer: {
     name: 'Soothsayer', nightOrder: 15, firstNightOnly: true,
     wake: 'Soothsayer, open your eyes and choose two players.',

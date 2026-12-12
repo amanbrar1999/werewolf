@@ -94,7 +94,7 @@ function assertNoLeaks(room) {
     for (const p of state.players) {
       if (p.id !== player.id) assert.equal(p.seen, undefined, 'Seer result leaked');
     }
-    if (player.state.me.power !== 'masons') assert.equal(player.state.me.masons, undefined, 'Mason identities leaked');
+    if (player.state.me.allegiance !== 'mason') assert.equal(player.state.me.masons, undefined, 'Mason identities leaked');
     if (player.state.me.power !== 'witch') assert.equal(player.state.me.witchUsed, undefined, 'Witch usage leaked');
     if (player.state.me.power !== 'fox') assert.equal(player.state.me.foxLost, undefined, 'Fox state leaked');
     if (player.state.me.power !== 'bodyguard') assert.equal(player.state.me.lastProtected, undefined, 'Bodyguard history leaked');
@@ -105,14 +105,14 @@ function assertNoLeaks(room) {
 }
 
 async function makeRoom(count, tanners, prefix, werewolves = 1, acceptRoles = () => true,
-  powerSelection = { seer: true }, configureLobby = async () => {}, minions = 0, piedpiper = 0) {
+  powerSelection = { seer: true }, configureLobby = async () => {}, minions = 0, piedpiper = 0, masons = 0) {
   const host = await connectPlayer(`${prefix}1`);
   const players = [host];
   for (let i = 2; i <= count; i++) players.push(await connectPlayer(`${prefix}${i}`, host.code));
   const room = { players, staleSockets: [], code: host.code, roles: new Map() };
   rooms.push(room);
 
-  act(host, 'settings', { value: { werewolves, tanners, minions, piedpiper, firstNightKill: true, powers: powerSelection } });
+  act(host, 'settings', { value: { werewolves, tanners, minions, piedpiper, masons, firstNightKill: true, powers: powerSelection } });
   await waitUntil(() => host.state.settings.tanners === tanners, 'host settings update');
   act(players[1], 'settings', { value: { werewolves: count - 1, tanners: 0, powers: {} } });
   await new Promise(resolve => setTimeout(resolve, 15));
@@ -239,18 +239,18 @@ async function finishNightWithoutSeer(room, victimId) {
   const start = new Map(room.players.map(p => [p, p.states.length]));
   const wolves = room.players.filter(p => p.state.me.allegiance === 'werewolf');
   for (const wolf of wolves) act(wolf, 'pick', { target: victimId });
-  if (room.players.some(p => p.state.me.power === 'masons')) {
+  if (room.players.some(p => p.state.me.allegiance === 'mason')) {
     await waitUntil(() => room.players.every(p => p.states.slice(start.get(p))
       .some(s => s.phase === 'night' && s.step === 'masons')), 'Masons wake');
-    const masonIds = room.players.filter(p => p.state.me.power === 'masons').map(p => p.state.me.id);
+    const masonIds = room.players.filter(p => p.state.me.allegiance === 'mason').map(p => p.state.me.id);
     assert.equal(masonIds.length, 2, 'the Masons power must deal exactly two cards');
-    for (const mason of room.players.filter(p => p.state.me.power === 'masons')) {
-      assert.equal(mason.state.me.allegiance, 'villager', 'Masons must have Villager allegiance');
+    for (const mason of room.players.filter(p => p.state.me.allegiance === 'mason')) {
+      assert.equal(mason.state.me.allegiance, 'mason', 'Masons must have Mason allegiance');
       const partnerId = masonIds.find(id => id !== mason.state.me.id);
       const wake = mason.states.findLast((s, i) => i >= start.get(mason) && s.step === 'masons');
       assert.deepEqual(wake.me.masons, [partnerId], 'Mason did not learn the other Mason');
     }
-    for (const player of room.players.filter(p => p.state.me.power !== 'masons')) {
+    for (const player of room.players.filter(p => p.state.me.allegiance !== 'mason')) {
       const wake = player.states.findLast((s, i) => i >= start.get(player) && s.step === 'masons');
       assert.equal(wake.me.masons, undefined, 'Mason identities leaked to another player');
     }
@@ -475,11 +475,10 @@ async function roleNeutralNightCalls() {
 }
 
 async function masonPairing() {
-  const room = await makeRoom(6, 1, 'M', 1, () => true, { masons: true });
-  const masons = room.players.filter(p => p.state.me.power === 'masons');
-  assert.equal(masons.length, 2, 'Masons should contribute exactly two power cards');
-  assert.ok(masons.every(p => p.state.me.allegiance === 'villager'), 'Masons must both be Villagers');
-  const target = room.players.find(p => p.state.me.allegiance === 'villager' && p.state.me.power !== 'masons');
+  const room = await makeRoom(6, 1, 'M', 1, () => true, {}, async () => {}, 0, 0, 2);
+  const masons = room.players.filter(p => p.state.me.allegiance === 'mason');
+  assert.equal(masons.length, 2, 'Masons should contribute exactly two allegiance cards');
+  const target = room.players.find(p => p.state.me.allegiance === 'villager');
   await finishNightWithoutSeer(room, target.state.me.id);
   await endDay(room);
   const nextNightStart = new Map(room.players.map(p => [p, p.states.length]));
@@ -1125,30 +1124,30 @@ async function diseasedSickWolves() {
 
 async function masonWordRule() {
   // A Mason says it: both Masons die, and two daytime deaths bring night.
-  let room = await makeRoom(7, 0, 'MW', 1, () => true, { masons: true });
-  let masons = room.players.filter(p => p.state.me.power === 'masons');
+  let room = await makeRoom(7, 0, 'MW', 1, () => true, {}, async () => {}, 0, 0, 2);
+  let masons = room.players.filter(p => p.state.me.allegiance === 'mason');
   const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
   let victim = room.players.find(p =>
-    p.state.me.allegiance === 'villager' && p.state.me.power !== 'masons');
+    p.state.me.allegiance === 'villager');
   await finishNightWithPowers(room, victim.state.me.id);
   act(masons[0], 'saidMason');
   await waitUntil(() => masons.every(p => !p.state.me.alive), 'both Masons die');
   await waitUntil(() => room.players[0].state.phase === 'night', 'night after two Mason deaths');
 
   // Anyone else says it: they die alone; a second daytime death ends the day.
-  room = await makeRoom(7, 0, 'MX', 1, () => true, { masons: true });
-  masons = room.players.filter(p => p.state.me.power === 'masons');
+  room = await makeRoom(7, 0, 'MX', 1, () => true, {}, async () => {}, 0, 0, 2);
+  masons = room.players.filter(p => p.state.me.allegiance === 'mason');
   const loudmouth = room.players.find(p =>
-    p.state.me.allegiance === 'villager' && p.state.me.power !== 'masons');
+    p.state.me.allegiance === 'villager');
   victim = room.players.find(p => p !== loudmouth &&
-    p.state.me.allegiance === 'villager' && p.state.me.power !== 'masons');
+    p.state.me.allegiance === 'villager');
   await finishNightWithPowers(room, victim.state.me.id);
   act(loudmouth, 'saidMason');
   await waitUntil(() => !loudmouth.state.me.alive, 'loudmouth dies');
   assert.ok(masons.every(p => p.state.me.alive), 'Masons died for someone else\'s word');
   assert.equal(room.players[0].state.phase, 'day');
   const second = room.players.find(p => p.state.me.alive &&
-    p.state.me.allegiance === 'villager' && p.state.me.power !== 'masons');
+    p.state.me.allegiance === 'villager');
   act(second, 'saidMason');
   await waitUntil(() => room.players[0].state.phase === 'night',
     'night after second daytime death');
