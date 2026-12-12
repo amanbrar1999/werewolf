@@ -68,6 +68,7 @@ too. The exceptions are noted.
 | **Cutthroat** | Once per game, kill a player in an adjacent seat — during the night, discussion, or a vote. |
 | **Tough Girl** | Survives the first werewolf attack, then dies at dawn after the following night. |
 | **Bear** | Passive. At dawn the Bear growls if a living werewolf sits beside them. "Beside" is judged at daybreak, after the night's deaths — the circle of living players closes up over empty seats. |
+| **Raven** | Each night, mark a player. Votes against them count double the next day, and the mark is public. |
 | **Cursed** | Villager only. If the werewolves attack you, you turn into a werewolf instead of dying. |
 | **Pied Piper** | Each night, charm two players. If every living player besides you is charmed, you win alone. |
 | **Prince** | The first time the village votes you out, you survive and are publicly revealed. The second time, you die. |
