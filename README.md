@@ -68,6 +68,7 @@ too. The exceptions are noted.
 | **Cutthroat** | Once per game, kill a player in an adjacent seat — during the night, discussion, or a vote. |
 | **Tough Girl** | Survives the first werewolf attack, then dies at dawn after the following night. |
 | **Bear** | Passive. At dawn the Bear growls if a living werewolf sits beside them. "Beside" is judged at daybreak, after the night's deaths — the circle of living players closes up over empty seats. |
+| **Village Idiot** | Always votes yes to eliminate the nominated player. Can land on any allegiance. |
 | **Knight with the Rusty Sword** | If the werewolves kill you, the nearest werewolf beside you dies at dawn after the following night. |
 | **White Wolf** | Werewolf only. Every second night, may kill another werewolf. Wins alone as the last player standing. |
 | **Kamikaze Wolf** | Werewolf-only. If the Seer checks them, both die that night. |

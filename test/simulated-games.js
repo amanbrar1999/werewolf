@@ -888,6 +888,23 @@ async function knightRevenge() {
     'village was not told about the rusty sword');
 }
 
+async function villageIdiotVote() {
+  const room = await createPowerRoom('VI', 'villageidiot', 6);
+  const idiot = room.players.find(p => p.state.me.power === 'villageidiot');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  const victim = room.players.find(p => p !== idiot && p !== wolf);
+  await finishNightWithPowers(room, victim.state.me.id);
+  // Five alive, threshold is three. Only two players vote yes; the Idiot
+  // tries to vote no but is forced to yes, which carries the elimination.
+  const yesVoters = room.players.filter(p =>
+    p.state.me.alive && p !== idiot && p !== wolf).slice(0, 2);
+  const status = await callVote(room, wolf.state.me.id,
+    new Set(yesVoters.map(p => p.state.me.id)));
+  assert.equal(wolf.state.me.alive, false, 'Village Idiot was not forced to vote yes');
+  assert.equal(status, 'over');
+  assert.match(room.players[0].state.winner, /Villagers win/);
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -899,6 +916,7 @@ async function main() {
   await foxSniff();
   await whiteWolf();
   await knightRevenge();
+  await villageIdiotVote();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();
