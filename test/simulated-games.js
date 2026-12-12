@@ -951,6 +951,25 @@ async function pacifistVote() {
   assert.equal(status, 'day');
 }
 
+async function lycanReadsWolf() {
+  let room;
+  for (let attempt = 1; attempt <= 20 && !room; attempt++) {
+    room = await makeRoom(6, 0, `LY${attempt}`, 1, candidate => {
+      const seer = candidate.players.find(p => p.state.me.power === 'seer');
+      return seer && seer.state.me.allegiance !== 'werewolf';
+    }, { seer: true, lycan: true, bear: true });
+  }
+  assert.ok(room, 'could not deal Seer/Lycan/Bear');
+  const lycan = room.players.find(p => p.state.me.power === 'lycan');
+  const seer = room.players.find(p => p.state.me.power === 'seer');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  assert.equal(lycan.state.me.allegiance, 'villager', 'Lycan not dealt to a Villager');
+  const victim = room.players.find(p =>
+    p !== lycan && p !== seer && p !== wolf && p.state.me.power !== 'bear');
+  await finishNightWithPowers(room, victim.state.me.id, { seerTarget: lycan.state.me.id });
+  assert.match(seer.state.me.seen, /is a werewolf/, 'Seer did not read the Lycan as a werewolf');
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -965,6 +984,7 @@ async function main() {
   await villageIdiotVote();
   await parityPlaysOn();
   await pacifistVote();
+  await lycanReadsWolf();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();

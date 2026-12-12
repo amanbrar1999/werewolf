@@ -22,7 +22,7 @@ const POWERS = {
     sleep: 'Seer, close your eyes.',
     act(room, actor, target) {
       if (target === actor) return false;
-      actor.seen = `${target.name} is ${target.allegiance === 'werewolf' ? '' : 'not '}a werewolf.`;
+      actor.seen = `${target.name} is ${target.allegiance === 'werewolf' || target.power === 'lycan' ? '' : 'not '}a werewolf.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Seer ${actor.name} checked ${target.name}: ${actor.seen}`);
       if (target.allegiance === 'werewolf' && target.power === 'kamikazewolf') {
@@ -86,7 +86,7 @@ const POWERS = {
       const index = circle.indexOf(target);
       const trio = [circle[(index - 1 + circle.length) % circle.length], target,
         circle[(index + 1) % circle.length]];
-      const found = trio.some(p => p.allegiance === 'werewolf');
+      const found = trio.some(p => p.allegiance === 'werewolf' || p.power === 'lycan');
       actor.seen = found
         ? `A werewolf is ${target.name} or sitting beside them.`
         : `No werewolf is ${target.name} or sitting beside them. Your nose goes quiet — the power is spent.`;
@@ -147,6 +147,9 @@ const POWERS = {
   },
   pacifist: {
     name: 'Pacifist', passive: true,
+  },
+  lycan: {
+    name: 'Lycan', passive: true, allegiance: 'villager',
   },
 };
 
@@ -266,7 +269,7 @@ function bearDetectsWolf(room) {
     if (player.power !== 'bear') return false;
     const left = seats[(index - 1 + seats.length) % seats.length];
     const right = seats[(index + 1) % seats.length];
-    return [left, right].some(neighbor => neighbor.allegiance === 'werewolf');
+    return [left, right].some(neighbor => neighbor.allegiance === 'werewolf' || neighbor.power === 'lycan');
   });
 }
 
@@ -530,7 +533,7 @@ io.on('connection', socket => {
         while (rooms.has(code));
         room = { code, players: [], phase: 'lobby', log: [], picks: {},
           settings: { werewolves: 1, tanners: 0, minions: 0, powers: {
-            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0,
+            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0,
             silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
           } } };
         rooms.set(code, room);
