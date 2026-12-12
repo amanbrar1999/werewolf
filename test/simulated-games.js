@@ -439,12 +439,27 @@ async function bearAdjacency() {
 }
 
 async function roleNeutralNightCalls() {
-  const room = await makeRoom(5, 0, 'RN', 1, () => true, {});
-  await finishNightWithoutSeer(room, pickVictim(room));
+  // Only selected powers are narrated; unselected roles stay silent.
+  const room = await makeRoom(5, 0, 'RN', 1, () => true, { seer: true });
+  await finishNightWithPowers(room, pickVictim(room));
   const prompts = room.players[0].says.join('\n');
-  for (const roleName of ['Cupid', 'White Wolf', 'Masons', 'Soothsayer', 'Seer', 'Fox', 'Bodyguard', 'Witch', 'Silencer', 'Raven', 'Pied Piper']) {
-    assert.ok(prompts.includes(`${roleName}, open your eyes`), `${roleName} prompt was omitted when the power was absent`);
+  assert.ok(prompts.includes('Seer, open your eyes'), 'selected Seer prompt missing');
+  for (const roleName of ['Cupid', 'White Wolf', 'Masons', 'Soothsayer', 'Fox', 'Bodyguard', 'Witch', 'Silencer', 'Raven', 'Pied Piper']) {
+    assert.ok(!prompts.includes(`${roleName}, open your eyes`), `${roleName} prompt played though not selected`);
   }
+  // A selected power keeps being called after its holder dies.
+  const seerRoom = await makeRoom(6, 0, 'SD', 1, candidate => {
+    const seer = candidate.players.find(p => p.state.me.power === 'seer');
+    return seer && seer.state.me.allegiance !== 'werewolf';
+  }, { seer: true });
+  const seer = seerRoom.players.find(p => p.state.me.power === 'seer');
+  await finishNightWithPowers(seerRoom, seer.state.me.id);
+  assert.equal(seer.state.me.alive, false);
+  await endDay(seerRoom);
+  const before = seerRoom.players[0].says.length;
+  await finishNightWithPowers(seerRoom, pickVictim(seerRoom));
+  assert.ok(seerRoom.players[0].says.slice(before).some(line => line.includes('Seer, open your eyes')),
+    'dead selected Seer stopped being called');
 
   const bearRoom = await createPowerRoom('BD', 'bear', 6);
   const bear = bearRoom.players.find(p => p.state.me.power === 'bear');
