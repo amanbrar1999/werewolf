@@ -13,7 +13,7 @@ const roleInfo = {
   angel: { name: 'Angel', kind: 'angel', caption: 'Win alone if you die during the first night or the first day. After that, win with your allegiance.', type: 'POWER' },
   raven: { name: 'Raven', kind: 'raven', caption: 'Each night, mark a player. Votes against them count double the next day, and the mark is public.', type: 'POWER' },
   cursed: { name: 'Cursed', kind: 'cursed', caption: 'Villager only. If the werewolves attack you, you turn into a werewolf instead of dying.', type: 'POWER', villagerOnly: true },
-  piedpiper: { name: 'Pied Piper', kind: 'piedpiper', caption: 'Each night, charm two players. If every living player besides you is charmed, you win alone.', type: 'POWER' },
+  piedpiper: { name: 'Pied Piper', kind: 'piedpiper', caption: 'Each night, charm two players. If every living player besides you is charmed, you win alone.', type: 'ALLEGIANCE' },
   prince: { name: 'Prince', kind: 'prince', caption: 'The first time the village votes you out, you survive and are publicly revealed as the Prince.', type: 'POWER' },
   lycan: { name: 'Lycan', kind: 'lycan', caption: 'Villager only. You are a villager, but the Seer reads you as a werewolf, the Bear growls at you, and the Fox smells wolf on you.', type: 'POWER', villagerOnly: true },
   pacifist: { name: 'Pacifist', kind: 'pacifist', caption: 'You always vote no to eliminate the nominated player. No exceptions.', type: 'POWER' },

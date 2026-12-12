@@ -161,17 +161,6 @@ const POWERS = {
   cursed: {
     name: 'Cursed', passive: true, allegiance: 'villager',
   },
-  piedpiper: {
-    name: 'Pied Piper', nightOrder: 45,
-    wake: 'Pied Piper, open your eyes and choose two players to charm.',
-    sleep: 'Pied Piper, close your eyes.',
-    act(room, actor, first, second) {
-      if (!first || !second || first === second || first === actor || second === actor) return false;
-      room.charmed = [...new Set([...(room.charmed || []), first.id, second.id])];
-      recordSecret(room, `Night ${room.nightNumber}: Pied Piper ${actor.name} charmed ${first.name} and ${second.name}.`);
-      return true;
-    },
-  },
 };
 
 module.exports = { POWERS };
