@@ -89,7 +89,7 @@ module.exports = function createEngine({ io, update }) {
     const seats = [...room.players].filter(p => p.alive).sort((a, b) => a.seat - b.seat);
     if (seats.length < 2) return false;
     return seats.some((player, index) => {
-      if (player.power !== 'bear' || room.silencedId === player.id) return false;
+      if (player.power !== 'bear' || room.silencedId === player.id || room.drainedId === player.id) return false;
       const left = seats[(index - 1 + seats.length) % seats.length];
       const right = seats[(index + 1) % seats.length];
       return [left, right].some(neighbor => neighbor.allegiance === 'werewolf' || neighbor.power === 'lycan');
@@ -227,7 +227,7 @@ module.exports = function createEngine({ io, update }) {
     const gen = room.gen || 0;
     const stale = () => (room.gen || 0) !== gen;
     Object.assign(room, { phase: 'night', step: null, nomination: null, picks: {},
-      nightDeaths: [], nightSave: false, silencedId: null, protectedId: null, ravenMark: null,
+      nightDeaths: [], nightSave: false, silencedId: null, drainedId: null, protectedId: null, ravenMark: null,
       nightNumber: (room.nightNumber || 0) + 1 });
     recordPublicEvent(room, `Night ${room.nightNumber} begins.`);
     update(room);

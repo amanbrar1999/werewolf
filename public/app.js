@@ -322,6 +322,13 @@ function gameActions() {
       if (me.vyshnanated) return `<section class="panel"><p class="eyebrow">Vyshnanator</p><h2>Copy complete.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(me.seen || '')}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
       return `<section class="panel"><p class="eyebrow">Vyshnanator · first night</p><h2>Choose someone to copy.</h2><p class="lede">You gain a copy of their power card for the rest of the game. If they have none, you get nothing.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;
     }
+    if (step === 'vishvampire' && me.power === 'vishvampire') {
+      if (me.powerActed) return `<section class="panel"><p class="eyebrow">Vishvampire</p><h2>Drained.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(me.seen || '')}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
+      return `<section class="panel"><p class="eyebrow">Vishvampire awake</p><h2>Choose someone to drain.</h2><p class="lede">Their power will not work tonight, and you'll learn what it is.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;
+    }
+    if (me.drained && step === me.power && !me.powerActed) {
+      return `<section class="panel"><p class="eyebrow">Drained</p><h2>Your power fails tonight.</h2><p class="lede">Something fed on you in the dark. Rest until dawn.</p><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
+    }
     if (step === 'seer' && me.power === 'seer') {
       if (me.powerActed) return `<section class="panel"><p class="eyebrow">Seer’s vision</p><h2>The answer is yours.</h2><div class="end-banner"><p style="margin:0;color:var(--cream);font-size:16px">${esc(me.seen)}</p></div><div class="actions"><button class="button primary full" onclick="act('done')">Close your eyes</button></div></section>`;
       return `<section class="panel"><p class="eyebrow">Seer awake</p><h2>Choose one to inspect.</h2><p class="lede">The card will tell you only whether this player is a werewolf.</p><div class="choice-grid">${others.map(player => actionChoice(player, 'power')).join('')}</div></section>`;

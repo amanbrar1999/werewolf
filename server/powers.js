@@ -47,6 +47,22 @@ const POWERS = {
     name: 'Binibro', nightOrder: 91, passive: true,
     wake: 'Binibro, open your eyes.', sleep: 'Binibro, close your eyes.',
   },
+  vishvampire: {
+    name: 'Vishvampire', nightOrder: 7,
+    wake: 'Vishvampire, open your eyes and choose someone to drain.',
+    sleep: 'Vishvampire, close your eyes.',
+    act(room, actor, target) {
+      if (!target || target === actor) return false;
+      room.drainedId = target.id;
+      const powerName = target.power ? POWERS[target.power]?.name || target.power : null;
+      actor.seen = powerName
+        ? `You drained ${target.name}. Their power is ${powerName} — it will not work tonight.`
+        : `You drained ${target.name}. They have no power card.`;
+      actor.readings.push({ power: 'vishvampire', night: room.nightNumber, text: actor.seen });
+      recordSecret(room, `Night ${room.nightNumber}: Vishvampire ${actor.name} drained ${target.name}${powerName ? ` (${powerName}, blocked tonight)` : ' (no power)'}.`);
+      return true;
+    },
+  },
   cupid: {
     name: 'Cupid', nightOrder: 5, firstNightOnly: true,
     wake: 'Cupid, open your eyes and choose two lovers.',
