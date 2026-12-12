@@ -630,7 +630,7 @@ async function newPowerRules() {
   room = await createPowerRoom('SL', 'silencer', 5);
   const silencer = room.players.find(p => p.state.me.power === 'silencer');
   const silentTarget = room.players.find(p => p !== silencer && p.state.me.allegiance !== 'werewolf');
-  const nightTarget = room.players.find(p => p.state.me.alive && p !== silentTarget && p.state.me.allegiance !== 'werewolf').state.me.id;
+  const nightTarget = room.players.find(p => p.state.me.alive && p !== silentTarget && p !== silencer && p.state.me.allegiance !== 'werewolf').state.me.id;
   await finishNightWithPowers(room, nightTarget, { silencerTarget: silentTarget.state.me.id });
   assert.equal(silentTarget.state.me.silenced, true, 'Silencer target was not marked for the day');
   const wolfId = room.players.find(p => p.state.me.allegiance === 'werewolf').state.me.id;
@@ -1133,7 +1133,7 @@ async function masonWordRule() {
   let victim = room.players.find(p =>
     p.state.me.allegiance === 'villager');
   await finishNightWithPowers(room, victim.state.me.id);
-  act(masons[0], 'saidMason');
+  act(room.players[0], 'saidMason', { target: masons[0].state.me.id });
   await waitUntil(() => masons.every(p => !p.state.me.alive), 'both Masons die');
   await waitUntil(() => room.players[0].state.phase === 'night', 'night after two Mason deaths');
 
@@ -1145,13 +1145,13 @@ async function masonWordRule() {
   victim = room.players.find(p => p !== loudmouth &&
     p.state.me.allegiance === 'villager');
   await finishNightWithPowers(room, victim.state.me.id);
-  act(loudmouth, 'saidMason');
+  act(room.players[0], 'saidMason', { target: loudmouth.state.me.id });
   await waitUntil(() => !loudmouth.state.me.alive, 'loudmouth dies');
   assert.ok(masons.every(p => p.state.me.alive), 'Masons died for someone else\'s word');
   assert.equal(room.players[0].state.phase, 'day');
   const second = room.players.find(p => p.state.me.alive &&
     p.state.me.allegiance === 'villager');
-  act(second, 'saidMason');
+  act(room.players[0], 'saidMason', { target: second.state.me.id });
   await waitUntil(() => room.players[0].state.phase === 'night',
     'night after second daytime death');
 }
