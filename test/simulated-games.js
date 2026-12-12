@@ -749,6 +749,11 @@ async function wolfWinAndStrictMajority() {
   await endDay(room);
   const nightTwo = await finishNight(room, pickVictim(room));
   assert.equal(nightTwo.seerWake.me.alive, false, 'dead Seer was not called on the later night');
+  // Two werewolves against two others is only parity, so the game plays on;
+  // one more night kill puts the werewolves strictly ahead and ends it.
+  assert.equal(room.players[0].state.phase, 'day', 'game ended at parity');
+  await endDay(room);
+  await finishNight(room, pickVictim(room));
   assert.equal(room.players[0].state.phase, 'over');
   assert.match(room.players[0].state.winner, /Werewolves win/);
   assertEndCards(room);
@@ -905,6 +910,31 @@ async function villageIdiotVote() {
   assert.match(room.players[0].state.winner, /Villagers win/);
 }
 
+async function parityPlaysOn() {
+  // Matching the village does not end the game: at 2v2 a werewolf Village
+  // Idiot can be voted out by the two villagers plus their own forced yes.
+  let room;
+  for (let attempt = 1; attempt <= 20 && !room; attempt++) {
+    room = await makeRoom(5, 0, `PI${attempt}`, 2, candidate => {
+      const idiot = candidate.players.find(p => p.state.me.power === 'villageidiot');
+      return idiot?.state.me.allegiance === 'werewolf';
+    }, { villageidiot: true });
+  }
+  assert.ok(room, 'could not deal Village Idiot to a werewolf');
+  const idiotWolf = room.players.find(p => p.state.me.power === 'villageidiot');
+  const victim = room.players.find(p => p.state.me.allegiance === 'villager');
+  await finishNightWithPowers(room, victim.state.me.id);
+  assert.equal(room.players[0].state.phase, 'day',
+    'game ended at parity instead of playing on');
+  const villagers = room.players.filter(p =>
+    p.state.me.alive && p.state.me.allegiance === 'villager');
+  const status = await callVote(room, idiotWolf.state.me.id,
+    new Set(villagers.map(p => p.state.me.id)));
+  assert.equal(idiotWolf.state.me.alive, false,
+    'village could not vote out the idiot werewolf at parity');
+  assert.notEqual(status, 'over', 'game should continue with one werewolf left');
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -917,6 +947,7 @@ async function main() {
   await whiteWolf();
   await knightRevenge();
   await villageIdiotVote();
+  await parityPlaysOn();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();

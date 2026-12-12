@@ -217,7 +217,10 @@ function checkWin(room) {
   else if (w === 0) room.winner = 'Villagers win';
   else if (w === 1 && alive.length === 2 && alive.some(p =>
     p.allegiance === 'villager' && p.power === 'toughgirl')) room.winner = 'Villagers win';
-  else if (w + alive.filter(p => p.allegiance === 'minion').length >=
+  // Strictly outnumber, not merely match: at parity the village may still
+  // carry a vote (e.g. a werewolf Village Idiot forced to vote yes, or a
+  // Tanner who would rather hang a wolf), so the game plays on.
+  else if (w + alive.filter(p => p.allegiance === 'minion').length >
     alive.filter(p => !['werewolf', 'minion'].includes(p.allegiance)).length)
     room.winner = 'Werewolves win';
   if (room.winner) {
