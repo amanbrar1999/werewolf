@@ -935,6 +935,22 @@ async function parityPlaysOn() {
   assert.notEqual(status, 'over', 'game should continue with one werewolf left');
 }
 
+async function pacifistVote() {
+  const room = await createPowerRoom('PA', 'pacifist', 6);
+  const pacifist = room.players.find(p => p.state.me.power === 'pacifist');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  const victim = room.players.find(p => p !== pacifist && p !== wolf);
+  await finishNightWithPowers(room, victim.state.me.id);
+  // Five alive, threshold three. Two genuine yes votes plus the Pacifist
+  // trying to vote yes must still fail: their ballot is forced to no.
+  const yesVoters = room.players.filter(p =>
+    p.state.me.alive && p !== pacifist && p !== wolf).slice(0, 2);
+  const status = await callVote(room, wolf.state.me.id,
+    new Set([...yesVoters.map(p => p.state.me.id), pacifist.state.me.id]));
+  assert.equal(wolf.state.me.alive, true, 'Pacifist was not forced to vote no');
+  assert.equal(status, 'day');
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -948,6 +964,7 @@ async function main() {
   await knightRevenge();
   await villageIdiotVote();
   await parityPlaysOn();
+  await pacifistVote();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();
