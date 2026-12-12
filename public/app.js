@@ -7,6 +7,8 @@ let armedNomination = null;
 let deadTab = 'hand';
 let armedLeaderAction = null;
 let armedCutthroat = null;
+let leaderTab = 'game';
+let armedMasonReport = null;
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -392,9 +394,25 @@ function spectatePanel() {
   const events = [...S.spectate.events].reverse().map(e => `<div class="reading-row"><strong>${esc(e.kind || '')}</strong>${esc(e.text || '')}</div>`).join('');
   return `<section class="panel"><p class="eyebrow">Spectator · full information</p><h3 class="panel-title">Every card, revealed to the dead.</h3><div class="player-list">${cards}</div><h3 style="margin-top:16px">Play-by-play</h3><div class="reading-list">${events || '<p class="footnote">Nothing yet.</p>'}</div></section>`;
 }
-function leaderControls() {
+function leaderTabs() {
   if (!S.me.host || ['lobby', 'over'].includes(S.phase)) return '';
-  return `<section class="panel"><p class="eyebrow">Party leader</p><div class="actions"><button class="button" onclick="leaderTap('restart')">${armedLeaderAction === 'restart' ? 'Tap again to restart' : '↺ Restart game'}</button><button class="button danger" onclick="leaderTap('endGame')">${armedLeaderAction === 'endGame' ? 'Tap again to end game' : '■ End game'}</button></div></section>`;
+  return `<div class="tab-bar" role="tablist"><button class="tab ${leaderTab === 'game' ? 'active' : ''}" onclick="leaderTab = 'game'; render()">Game</button><button class="tab ${leaderTab === 'leader' ? 'active' : ''}" onclick="leaderTab = 'leader'; render()">Leader actions</button></div>`;
+}
+function leaderActions() {
+  if (!S.me.host || leaderTab !== 'leader') return '';
+  const masonReport = S.settings.masons && ['day', 'vote'].includes(S.phase) && S.step !== 'hunter'
+    ? `<div class="rule-line"></div><p class="eyebrow">The forbidden word</p><p class="lede">Report whoever said "Mason" out loud. If they're a Mason, all Masons die; anyone else dies alone. Two taps to confirm.</p><div class="choice-grid">${S.players.filter(p => p.alive).map(player => `<button class="choice ${armedMasonReport === player.id ? 'selected' : ''}" onclick="masonReportTap('${player.id}')"><span class="choice-glyph">🤐</span><span class="choice-name">${esc(player.name)}${armedMasonReport === player.id ? '<br><span class="choice-note">tap again to report</span>' : ''}</span><span class="choice-mark">${armedMasonReport === player.id ? '⚠' : '→'}</span></button>`).join('')}</div>`
+    : '';
+  return `<section class="panel"><p class="eyebrow">Leader actions</p>
+    <div class="actions">
+      ${S.phase === 'day' ? `<button class="button primary full" onclick="act('endDay')">Call the next night</button>` : ''}
+      <button class="button" onclick="leaderTap('restart')">${armedLeaderAction === 'restart' ? 'Tap again to restart' : '↺ Restart game'}</button>
+      <button class="button danger" onclick="leaderTap('endGame')">${armedLeaderAction === 'endGame' ? 'Tap again to end game' : '■ End game'}</button>
+    </div>${masonReport}</section>`;
+}
+function masonReportTap(id) {
+  if (armedMasonReport === id) { armedMasonReport = null; act('saidMason', { target: id }); }
+  else { armedMasonReport = id; render(); }
 }
 function deadTabs() {
   if (S.me.alive || !S.spectate) return '';
@@ -404,7 +422,7 @@ function game() {
   const [title, detail] = phaseCopy[S.phase] || ['The village waits', ''];
   const icon = S.phase === 'night' ? '☾' : S.phase === 'day' ? '☀' : S.phase === 'vote' ? '⚖' : '✦';
   return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">${S.phase === 'reveal' ? 'Deal complete' : `The village · ${S.phase}`}</p><h1>${title}</h1><p class="lede">${detail}</p></div><div class="hero-aside"><span class="phase-chip">${icon} ${S.phase}</span></div></section>
-    <div class="layout"><div class="stack">${leaderControls()}${deadTabs()}${!S.me.alive && deadTab === 'all' && S.spectate ? spectatePanel() : `${ownHand()}${cutthroatPanel()}${masonWordPanel()}${gameActions()}`}${eventLog()}</div><aside class="stack">${alivePanel()}</aside></div>`, S.code);
+    <div class="layout"><div class="stack">${leaderTabs()}${deadTabs()}${!S.me.alive && deadTab === 'all' && S.spectate ? spectatePanel() : `${leaderTab === 'leader' && S.me.host ? leaderActions() : `${ownHand()}${cutthroatPanel()}${gameActions()}`}`}${eventLog()}</div><aside class="stack">${alivePanel()}</aside></div>`, S.code);
 }
 function render() {
   if (!S) return home();

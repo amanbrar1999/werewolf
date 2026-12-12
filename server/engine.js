@@ -334,7 +334,7 @@ module.exports = function createEngine({ io, update }) {
     const uniqueDeaths = [...new Map(nightDeaths.map(death => [death.id, death])).values()];
     await resolveDeaths(room, uniqueDeaths, async killed => {
       const silencer = room.players.find(p => p.power === 'silencer');
-      if (silencer && !silencer.alive && room.silencedId) {
+      if (silencer && killed.includes(silencer.name) && room.silencedId) {
         recordSecret(room, `Night ${room.nightNumber}: The Silencer died in the night, so the silence did not go through.`);
         room.silencedId = null;
       }

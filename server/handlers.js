@@ -93,19 +93,21 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       }
 
       if (type === 'saidMason') {
-        // The forbidden word: a Mason who says "Mason" dooms both Masons;
-        // anyone else who says it dies alone. Self-reported, day or vote.
-        if (me.alive && room.settings.masons &&
+        // The forbidden word, reported by the party leader: a Mason who
+        // says "Mason" dooms all Masons; anyone else dies alone.
+        const sayer = t;
+        if (host && sayer?.alive && room.settings.masons &&
             ['day', 'vote'].includes(room.phase) && room.step !== 'hunter') {
           const masons = room.players.filter(p => p.allegiance === 'mason' && p.alive);
-          const isMason = me.allegiance === 'mason';
-          const doomed = isMason ? masons : [me];
+          const isMason = sayer.allegiance === 'mason';
+          const doomed = isMason ? masons : [sayer];
+          const me2 = sayer;
           recordPublicEvent(room, isMason
-            ? `Day ${room.nightNumber}: ${me.name} said "Mason" — both Masons die.`
-            : `Day ${room.nightNumber}: ${me.name} said "Mason" and died.`);
+            ? `Day ${room.nightNumber}: ${me2.name} said "Mason" — both Masons die.`
+            : `Day ${room.nightNumber}: ${me2.name} said "Mason" and died.`);
           room.log.unshift(isMason
-            ? `${me.name} said "Mason" — both Masons die.`
-            : `${me.name} said "Mason" and died.`);
+            ? `${me2.name} said "Mason" — both Masons die.`
+            : `${me2.name} said "Mason" and died.`);
           emitSound(room, 'vote-out');
           room.nomination = null;
           room.phase = 'day';
