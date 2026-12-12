@@ -1108,6 +1108,37 @@ async function diseasedSickWolves() {
     'werewolves stayed sick for more than one night');
 }
 
+async function masonWordRule() {
+  // A Mason says it: both Masons die, and two daytime deaths bring night.
+  let room = await makeRoom(7, 0, 'MW', 1, () => true, { masons: true });
+  let masons = room.players.filter(p => p.state.me.power === 'masons');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  let victim = room.players.find(p =>
+    p.state.me.allegiance === 'villager' && p.state.me.power !== 'masons');
+  await finishNightWithPowers(room, victim.state.me.id);
+  act(masons[0], 'saidMason');
+  await waitUntil(() => masons.every(p => !p.state.me.alive), 'both Masons die');
+  await waitUntil(() => room.players[0].state.phase === 'night', 'night after two Mason deaths');
+
+  // Anyone else says it: they die alone; a second daytime death ends the day.
+  room = await makeRoom(7, 0, 'MX', 1, () => true, { masons: true });
+  masons = room.players.filter(p => p.state.me.power === 'masons');
+  const loudmouth = room.players.find(p =>
+    p.state.me.allegiance === 'villager' && p.state.me.power !== 'masons');
+  victim = room.players.find(p => p !== loudmouth &&
+    p.state.me.allegiance === 'villager' && p.state.me.power !== 'masons');
+  await finishNightWithPowers(room, victim.state.me.id);
+  act(loudmouth, 'saidMason');
+  await waitUntil(() => !loudmouth.state.me.alive, 'loudmouth dies');
+  assert.ok(masons.every(p => p.state.me.alive), 'Masons died for someone else\'s word');
+  assert.equal(room.players[0].state.phase, 'day');
+  const second = room.players.find(p => p.state.me.alive &&
+    p.state.me.allegiance === 'villager' && p.state.me.power !== 'masons');
+  act(second, 'saidMason');
+  await waitUntil(() => room.players[0].state.phase === 'night',
+    'night after second daytime death');
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -1125,6 +1156,7 @@ async function main() {
   await lycanReadsWolf();
   await princeSurvivesVote();
   await piedPiperWin();
+  await masonWordRule();
   await reconnectByName();
   await cursedTurns();
   await ravenMark();
