@@ -154,6 +154,9 @@ const POWERS = {
   prince: {
     name: 'Prince', passive: true,
   },
+  cursed: {
+    name: 'Cursed', passive: true, allegiance: 'villager',
+  },
   piedpiper: {
     name: 'Pied Piper', nightOrder: 45,
     wake: 'Pied Piper, open your eyes and choose two players to charm.',
@@ -445,8 +448,15 @@ async function night(room) {
     if (toughGirlsDue.length) recordSecret(room, `Night ${room.nightNumber}: The Witch's blanket save prevented Tough Girl ${toughGirlsDue.map(p => p.name).join(' and ')} from dying.`);
     toughGirlsDue.forEach(p => (p.toughGirlWounded = false));
   }
+  const cursedTurns = !room.nightSave && !protectedFromWolves && victim.power === 'cursed' &&
+    victim.allegiance === 'villager' &&
+    !extraNightDeaths.some(death => death.id === victim.id);
+  if (cursedTurns) {
+    victim.allegiance = 'werewolf';
+    recordSecret(room, `Night ${room.nightNumber}: The wolves attacked Cursed ${victim.name}, who turned into a werewolf instead of dying.`);
+  }
   const nightDeaths = room.nightSave ? [] : [
-    ...(newlyWounded || protectedFromWolves ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
+    ...(newlyWounded || protectedFromWolves || cursedTurns ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
     ...extraNightDeaths,
     ...toughGirlsDue.map(p => ({ id: p.id, cause: 'Delayed Tough Girl death' })),
   ];
@@ -565,7 +575,7 @@ io.on('connection', socket => {
         while (rooms.has(code));
         room = { code, players: [], phase: 'lobby', log: [], picks: {},
           settings: { werewolves: 1, tanners: 0, minions: 0, powers: {
-            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, piedpiper: 0,
+            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, piedpiper: 0, cursed: 0,
             silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
           } } };
         rooms.set(code, room);

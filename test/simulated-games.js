@@ -1019,6 +1019,19 @@ async function reconnectByName() {
   rejoined.socket.disconnect();
 }
 
+async function cursedTurns() {
+  const room = await createPowerRoom('CU2', 'cursed', 6);
+  const cursed = room.players.find(p => p.state.me.power === 'cursed');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  assert.equal(cursed.state.me.allegiance, 'villager');
+  await finishNightWithPowers(room, cursed.state.me.id);
+  assert.equal(cursed.state.me.alive, true, 'Cursed died instead of turning');
+  assert.equal(cursed.state.me.allegiance, 'werewolf', 'Cursed did not turn');
+  assert.equal(wolf.state.players.find(p => p.id === cursed.state.me.id).wolf, true,
+    'pack cannot see the turned Cursed');
+  assert.ok(room.players[0].says.some(line => line.includes('No one died in the night.')));
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -1037,6 +1050,7 @@ async function main() {
   await princeSurvivesVote();
   await piedPiperWin();
   await reconnectByName();
+  await cursedTurns();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();
