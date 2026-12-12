@@ -290,7 +290,7 @@ function gameActions() {
       return `<section class="panel"><p class="eyebrow">Masons awake · first night</p><h2>You know each other now.</h2><div class="end-banner"><p style="margin:0;color:var(--cream)">Your fellow Mason is <strong>${partnerNames[0] || 'the other Mason'}</strong>. Remember this for the rest of the game.</p></div><p class="footnote">The leader will close this night step shortly.</p></section>`;
     }
     if (step === 'wolves' && me.allegiance === 'werewolf' && S.nightNumber === 1 && S.settings.firstNightKill === false) {
-      return `<section class="panel"><p class="eyebrow">Werewolves awake · first night</p><h2>Recognize your pack.</h2><p class="lede">There is no kill on the first night. Look around, learn who runs with you, and plan.</p></section>`;
+      return `<section class="panel"><p class="eyebrow">Werewolves awake · first night</p><h2>Recognize your pack.</h2><p class="lede">There is no kill on the first night. Your pack: ${S.players.filter(p => p.wolf && p.id !== me.id).map(p => esc(p.name)).join(', ') || 'just you'}. Tap ready when you know them — the night continues once every werewolf is ready.</p><div class="actions">${me.wolfReady ? '<div class="notice"><span class="notice-icon">✓</span><span>Ready. Waiting for the rest of the pack.</span></div>' : `<button class="button primary full" onclick="act('wolfReady')">I know my pack — ready</button>`}</div></section>`;
     }
     if (step === 'wolves' && me.allegiance === 'werewolf') {
       const targets = alive.filter(player => !player.wolf);
@@ -447,7 +447,11 @@ function diffToasts(prev, next) {
       toast('✦', line);
   }
 }
-socket.on('state', state => { diffToasts(prevState, state); prevState = state; S = state; render(); });
+socket.on('state', state => {
+  if (prevState && (prevState.step !== state.step || prevState.phase !== state.phase || prevState.nightNumber !== state.nightNumber))
+    soothsayerFirst = null;
+  diffToasts(prevState, state); prevState = state; S = state; render();
+});
 socket.on('sound', name => playSound(name));
 socket.on('say', text => {
   if (!('speechSynthesis' in window) || !narratorOn()) return;

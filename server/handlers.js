@@ -52,6 +52,16 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       const t = room.players.find(p => p.id === target && p.alive);
       const n = room.nomination;
 
+      if (type === 'wolfReady' && room.phase === 'night' && room.step === 'wolves' &&
+          room.nightNumber === 1 && room.settings.firstNightKill === false &&
+          me.allegiance === 'werewolf' && me.alive) {
+        room.wolfReady = room.wolfReady || {};
+        room.wolfReady[me.id] = true;
+        if (room.players.filter(p => p.allegiance === 'werewolf' && p.alive)
+            .every(p => room.wolfReady[p.id])) room.done?.();
+        update(room);
+        return;
+      }
       if (room.pendingHunter) {
         if (type === 'hunter' && room.pendingHunter === me.id && t && typeof room.done === 'function')
           room.done(t.id);

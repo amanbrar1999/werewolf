@@ -214,9 +214,10 @@ module.exports = function createEngine({ io, update }) {
     await say(room, 'Night falls. Everyone, close your eyes.');
     const firstNightNoKill = room.nightNumber === 1 && room.settings.firstNightKill === false;
     if (firstNightNoKill) {
+      room.wolfReady = {};
       await runStep(room, 'wolves',
-        'Werewolves, open your eyes and recognize your pack. There is no kill on the first night.',
-        'Werewolves, close your eyes.', false);
+        'Werewolves, open your eyes and recognize your pack. There is no kill on the first night. Tap ready when you know your pack.',
+        'Werewolves, close your eyes.', true);
     } else {
       await runStep(room, 'wolves', 'Werewolves, open your eyes and choose a victim.',
         'Werewolves, close your eyes.', true);
@@ -235,6 +236,11 @@ module.exports = function createEngine({ io, update }) {
       .sort((a, b) => POWERS[a].nightOrder - POWERS[b].nightOrder);
     for (const id of order) {
       if (POWERS[id].firstNightOnly && room.nightNumber !== 1) continue;
+      // No wolf kill tonight means nothing for the Bodyguard to guard
+      // against (first-night no-kill is a public rule, so skipping leaks
+      // nothing). A spent Shyamster is not called again.
+      if (id === 'bodyguard' && firstNightNoKill) continue;
+      if (id === 'shyamster' && !living(room).some(p => p.power === 'shyamster' && !p.shyamsterUsed)) continue;
       if (POWERS[id].automatic) {
         recordSecret(room, `Night ${room.nightNumber}: ${POWERS[id].name} were called; the role step was given its full pause.`);
         await runAutomaticStep(room, id, POWERS[id].wake, POWERS[id].sleep);
