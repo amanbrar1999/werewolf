@@ -24,7 +24,7 @@ const roleInfo = {
   lycan: { name: 'Lycan', kind: 'lycan', caption: 'Villager only. You are a villager, but the Seer reads you as a werewolf, the Bear growls at you, and the Fox smells wolf on you.', type: 'POWER', villagerOnly: true },
   pacifist: { name: 'Pacifist', kind: 'pacifist', caption: 'You always vote no to eliminate the nominated player. No exceptions.', type: 'POWER' },
   villageidiot: { name: 'Village Idiot', kind: 'villageidiot', caption: 'You always vote yes to eliminate the nominated player. No exceptions.', type: 'POWER' },
-  knight: { name: 'Knight', kind: 'knight', caption: 'You carry the rusty sword. If the werewolves kill you, the nearest werewolf beside you dies at dawn after the following night.', type: 'POWER' },
+  knight: { name: 'Shovdog', kind: 'knight', caption: 'You carry the rusty sword. If the werewolves kill you, the nearest werewolf beside you dies at dawn after the following night.', type: 'POWER' },
   whitewolf: { name: 'White Wolf', kind: 'whitewolf', caption: 'Werewolf only. Every second night, you may kill another werewolf. Win alone as the last player standing.', type: 'POWER', wolfOnly: true },
   fox: { name: 'Fox', kind: 'fox', caption: 'Each night, learn if a player or either living neighbor is a wolf. Guess wrong and the power is spent.', type: 'POWER' },
   cupid: { name: 'Cupid', kind: 'cupid', caption: 'On the first night, choose two lovers — yourself included. The lovers learn who each other are. If one lover dies, the other dies of a broken heart. If the lovers are the last two players standing, they win together, whatever their allegiances.', type: 'POWER' },
