@@ -10,4 +10,12 @@ function recordPublicEvent(room, entry) {
   room.playByPlay.push({ kind: 'Game event', text: entry });
 }
 
-module.exports = { recordSecret, recordPublicEvent };
+// The end-game log keeps only important updates: deaths, votes, wins, and
+// the secret actions that changed the game. Routine calls, picks, checks,
+// and protections are noise.
+const NOISE = /were called|agreed to kill|chose |checked |sniffed |protected |silenced .* for the day|marked .*double|charmed |recognized each other|kept the potion|voted (Yes|No)|begins\.|No Bear growl|first night/i;
+function compactEvents(events) {
+  return (events || []).filter(event => !NOISE.test(event.text || ''));
+}
+
+module.exports = { recordSecret, recordPublicEvent, compactEvents };

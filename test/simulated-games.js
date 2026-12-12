@@ -803,7 +803,7 @@ function assertEndCards(room) {
     assert.ok(player.state.gameSummary.events.length, 'play-by-play is empty');
   }
   const events = room.players[0].state.gameSummary.events;
-  assert.ok(events.some(event => event.kind === 'Secret revealed' && /Seer/.test(event.text)),
+  assert.ok(events.some(event => event.kind === 'Secret revealed' && /died from/.test(event.text)),
     'play-by-play did not reveal hidden night actions');
   assert.ok(events.some(event => /was voted out|survived the vote/.test(event.text)),
     'play-by-play did not include vote resolution');

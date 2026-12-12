@@ -1,6 +1,6 @@
 const { randomInt } = require('crypto');
 const { POWERS } = require('./powers');
-const { recordSecret, recordPublicEvent } = require('./log');
+const { recordSecret, recordPublicEvent, compactEvents } = require('./log');
 const {
   sleep, promptPause, closePromptPause, deadRolePause, deadRoleJitter,
   living, wolves, areAdjacent, isSilenced,
@@ -78,7 +78,7 @@ module.exports = function createEngine({ io, update }) {
         allegiance: player.allegiance,
         power: player.power ? POWERS[player.power]?.name || player.power : null,
       })),
-      events: [...(room.playByPlay || [])],
+      events: compactEvents(room.playByPlay),
     };
   }
 
