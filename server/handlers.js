@@ -170,6 +170,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           powerRecipients.splice(powerRecipients.indexOf(recipient), 1);
         }
         room.masons = masonHolders.map(p => p.id);
+        emitSound(room, 'deal');
         Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0,
           dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null,
           protectedId: null, lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], ravenMark: null, wolvesSickDue: null, knightRevenge: null });
@@ -216,6 +217,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         }
       } else if (type === 'nominate' && room.phase === 'day' && !n && me.alive && !isSilenced(room, me) && t && t !== me) {
         room.nomination = { target: t.id, by: me.id, votes: {} };
+        emitSound(room, 'nominate');
         recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} nominated ${t.name}.`);
       } else if (type === 'second' && room.phase === 'day' && n && me.alive && !isSilenced(room, me) && me.id !== n.by && me.id !== n.target) {
         room.phase = 'vote';

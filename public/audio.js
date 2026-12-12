@@ -34,7 +34,7 @@ function tone(ctx, { freq, slideTo, type = 'sine', start = 0, dur = 0.3, gain = 
   osc.frequency.setValueAtTime(freq, t0);
   if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
   amp.gain.setValueAtTime(0, t0);
-  amp.gain.linearRampToValueAtTime(gain, t0 + 0.03);
+  amp.gain.linearRampToValueAtTime(Math.min(gain * 1.9, 0.5), t0 + 0.03);
   amp.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   osc.connect(amp).connect(ctx.destination);
   osc.start(t0);
@@ -55,7 +55,7 @@ function noise(ctx, { start = 0, dur = 0.3, gain = 0.2, freq = 400, q = 1, slide
   if (slideTo) filter.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
   filter.Q.value = q;
   const amp = ctx.createGain();
-  amp.gain.setValueAtTime(gain, t0);
+  amp.gain.setValueAtTime(Math.min(gain * 1.6, 0.6), t0);
   amp.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   source.connect(filter).connect(amp).connect(ctx.destination);
   source.start(t0);
@@ -68,6 +68,23 @@ function howl(ctx, base = 392, start = 0, gain = 0.12) {
 }
 
 const SOUNDS = {
+  // Cards dealt: a quick shuffle riffle.
+  deal(ctx) {
+    for (let i = 0; i < 6; i++)
+      noise(ctx, { start: i * 0.07, dur: 0.05, gain: 0.12, freq: 1800 + i * 200, q: 1 });
+    tone(ctx, { freq: 392, start: 0.45, dur: 0.3, gain: 0.08 });
+    tone(ctx, { freq: 523, start: 0.6, dur: 0.4, gain: 0.08 });
+  },
+  // A nomination lands: a single accusing bell.
+  nominate(ctx) {
+    tone(ctx, { freq: 1047, type: 'triangle', dur: 0.5, gain: 0.1 });
+    tone(ctx, { freq: 1568, start: 0.02, dur: 0.35, gain: 0.04 });
+  },
+  // The Hunter fires.
+  shot(ctx) {
+    noise(ctx, { dur: 0.25, gain: 0.45, freq: 900, q: 0.6, slideTo: 150 });
+    tone(ctx, { freq: 160, slideTo: 60, type: 'triangle', dur: 0.4, gain: 0.16 });
+  },
   // Night falls: a low drone and a distant owl.
   night(ctx) {
     tone(ctx, { freq: 98, slideTo: 82, type: 'triangle', dur: 1.6, gain: 0.12 });
@@ -130,6 +147,8 @@ const SOUNDS = {
       tone(ctx, { freq, start: i * 0.18, dur: 0.8, gain: 0.06 }));
   },
 };
+
+document.addEventListener('pointerdown', () => { if (soundOn()) ensureAudio(); });
 
 function playSound(name) {
   if (!soundOn() || !SOUNDS[name]) return;
