@@ -105,14 +105,14 @@ function assertNoLeaks(room) {
 }
 
 async function makeRoom(count, tanners, prefix, werewolves = 1, acceptRoles = () => true,
-  powerSelection = { seer: true }, configureLobby = async () => {}, minions = 0) {
+  powerSelection = { seer: true }, configureLobby = async () => {}, minions = 0, piedpiper = 0) {
   const host = await connectPlayer(`${prefix}1`);
   const players = [host];
   for (let i = 2; i <= count; i++) players.push(await connectPlayer(`${prefix}${i}`, host.code));
   const room = { players, staleSockets: [], code: host.code, roles: new Map() };
   rooms.push(room);
 
-  act(host, 'settings', { value: { werewolves, tanners, minions, powers: powerSelection } });
+  act(host, 'settings', { value: { werewolves, tanners, minions, piedpiper, powers: powerSelection } });
   await waitUntil(() => host.state.settings.tanners === tanners, 'host settings update');
   act(players[1], 'settings', { value: { werewolves: count - 1, tanners: 0, powers: {} } });
   await new Promise(resolve => setTimeout(resolve, 15));
@@ -270,7 +270,7 @@ async function finishNightWithPowers(room, wolfVictimId, options = {}) {
       'next night role');
     if (host.state.phase !== 'night') break;
     const step = host.state.step;
-    const holder = room.players.find(p => p.state.me.power === step);
+    const holder = room.players.find(p => p.state.me.power === step || p.state.me.allegiance === step);
     if (step === 'masons' || !holder || !holder.state.me.alive) {
       if (step === 'hunter') {
         const hunter = room.players.find(p => p.state.me.hunterPending);
@@ -1012,8 +1012,9 @@ async function princeSurvivesVote() {
 }
 
 async function piedPiperWin() {
-  const room = await createPowerRoom('PP', 'piedpiper', 5);
-  const piper = room.players.find(p => p.state.me.power === 'piedpiper');
+  const room = await makeRoom(5, 0, 'PP', 1, () => true, {}, async () => {}, 0, 1);
+  const piper = room.players.find(p => p.state.me.allegiance === 'piedpiper');
+  assert.ok(piper, 'Pied Piper allegiance was not dealt');
   const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
   const villagers = room.players.filter(p => p !== piper && p !== wolf);
   await finishNightWithPowers(room, villagers[2].state.me.id,

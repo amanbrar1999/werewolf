@@ -25,7 +25,7 @@ lobbies.
 
 1. One player creates a lobby and shares the four-letter code. Everyone else
    joins with that code. You need at least four players.
-2. The party leader builds the deck: how many Werewolf, Tanner, and Minion allegiance
+2. The party leader builds the deck: how many Werewolf, Tanner, Minion, and Pied Piper allegiance
    cards (the rest are Villagers), and which power cards are in play. The
    leader can also arrange the seat order to match the circle around the
    table — some powers care about who sits beside whom.
@@ -48,6 +48,7 @@ lobbies.
 - **Werewolves** win when they (plus any Minion) strictly outnumber everyone else alive. Merely matching the village doesn't end it — at parity the village can still carry a vote, especially if a werewolf is the Village Idiot.
 - **Tanner** is a lone role who wins only by being voted out.
 - **Minion** knows who the werewolves are (they don't know the Minion) and wins with them. The Seer reads the Minion as not a werewolf, and the Bear doesn't growl at them.
+- **Pied Piper** (at most one) charms two players each night and wins alone once every other living player is charmed.
 
 ## Power cards
 
@@ -72,7 +73,6 @@ too. The exceptions are noted.
 | **Angel** | Win alone if you die during the first night or first day. After that, win with your allegiance. |
 | **Raven** | Each night, mark a player. Votes against them count double the next day, and the mark is public. |
 | **Cursed** | Villager only. If the werewolves attack you, you turn into a werewolf instead of dying. |
-| **Pied Piper** | Each night, charm two players. If every living player besides you is charmed, you win alone. |
 | **Prince** | The first time the village votes you out, you survive and are publicly revealed. The second time, you die. |
 | **Lycan** | Villager only. The Seer reads you as a werewolf, the Bear growls at you, and the Fox smells wolf on you — but you're a villager. |
 | **Pacifist** | Always votes no to eliminate the nominated player. Can land on any allegiance. |

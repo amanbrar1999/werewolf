@@ -31,8 +31,8 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[randomInt(23)]).join('');
           while (rooms.has(code));
           room = { code, players: [], phase: 'lobby', log: [], picks: {},
-            settings: { werewolves: 1, tanners: 0, minions: 0, powers: {
-              seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, piedpiper: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
+            settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, powers: {
+              seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
               silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
             } } };
           rooms.set(code, room);
@@ -82,7 +82,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       if (type === 'settings' && host && room.phase === 'lobby') {
         const num = x => Math.max(0, Math.min(20, parseInt(x, 10) || 0));
         room.settings = { werewolves: num(value.werewolves), tanners: num(value.tanners),
-          minions: num(value.minions),
+          minions: num(value.minions), piedpiper: Math.min(1, num(value.piedpiper)),
           powers: Object.fromEntries(Object.keys(POWERS).map(id => [id, value.powers?.[id] ? 1 : 0])) };
       } else if (type === 'moveSeat' && host && room.phase === 'lobby') {
         const player = room.players.find(p => p.id === target);
@@ -94,12 +94,12 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           [player.seat, neighbor.seat] = [neighbor.seat, player.seat];
         }
       } else if (type === 'start' && host && room.phase === 'lobby') {
-        const { werewolves: w, tanners, minions = 0, powers } = room.settings;
+        const { werewolves: w, tanners, minions = 0, piedpiper = 0, powers } = room.settings;
         const count = room.players.length;
         if (count < 4) return reply('You need at least 4 players.');
-        if (w < 1 || w + tanners + minions > count || w >= count - w)
+        if (w < 1 || w + tanners + minions + piedpiper > count || w >= count - w)
           return reply('Use at least 1 werewolf, fewer than half the players.');
-        const villagerCount = count - w - tanners - minions;
+        const villagerCount = count - w - tanners - minions - piedpiper;
         if (powers.masons && villagerCount < 2)
           return reply('Masons needs at least two Villager allegiance cards.');
         const wolfPowerCount = Object.entries(powers).reduce((total, [id, enabled]) =>
@@ -112,7 +112,8 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           return reply('There are more power cards than players.');
         const sides = shuffle(room.players.map((_, i) =>
           i < w ? 'werewolf' : i < w + tanners ? 'tanner' :
-          i < w + tanners + minions ? 'minion' : 'villager'));
+          i < w + tanners + minions ? 'minion' :
+          i < w + tanners + minions + piedpiper ? 'piedpiper' : 'villager'));
         room.players.forEach((p, i) => Object.assign(p,
           { allegiance: sides[i], power: null, alive: true, ready: false, seen: null,
             readings: [], lastPowerActionNight: null,
@@ -149,7 +150,15 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           const second = room.players.find(p => p.id === target2 && p.alive);
           if (POWERS[me.power].act(room, me, t, second)) {
             me.lastPowerActionNight = room.nightNumber;
-            if (['silencer', 'bodyguard', 'cupid', 'piedpiper', 'raven'].includes(me.power)) room.done?.();
+            if (['silencer', 'bodyguard', 'cupid', 'raven'].includes(me.power)) room.done?.();
+          }
+        } else if (type === 'power' && room.step === 'piedpiper' && me.allegiance === 'piedpiper' && t && me.lastPowerActionNight !== room.nightNumber) {
+          const second = room.players.find(p => p.id === target2 && p.alive);
+          if (second && second !== t && second !== me && t !== me) {
+            room.charmed = [...new Set([...(room.charmed || []), t.id, second.id])];
+            recordSecret(room, `Night ${room.nightNumber}: Pied Piper ${me.name} charmed ${t.name} and ${second.name}.`);
+            me.lastPowerActionNight = room.nightNumber;
+            room.done?.();
           }
         } else if (type === 'witch' && room.step === 'witch' && me.power === 'witch' && !me.witchUsed) {
           if (value === 'save') {

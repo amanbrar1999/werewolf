@@ -29,8 +29,8 @@ module.exports = function createEngine({ io, update }) {
     const w = wolves(room).length;
     const alive = living(room);
     if (alive.length === 1 && alive[0].power === 'whitewolf') room.winner = 'White Wolf wins';
-    else if (alive.some(p => p.power === 'piedpiper') &&
-      alive.every(p => p.power === 'piedpiper' || room.charmed?.includes(p.id)))
+    else if (alive.some(p => p.allegiance === 'piedpiper') &&
+      alive.every(p => p.allegiance === 'piedpiper' || room.charmed?.includes(p.id)))
       room.winner = 'Pied Piper wins';
     else if (room.lovers && alive.length === 2 && alive.every(p => room.lovers.includes(p.id)))
       room.winner = 'Lovers win';
@@ -221,6 +221,13 @@ module.exports = function createEngine({ io, update }) {
       const awake = inPlay && living(room).some(p => p.power === id);
       recordSecret(room, `Night ${room.nightNumber}: ${POWERS[id].name} were called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
       await runStep(room, id, POWERS[id].wake, POWERS[id].sleep, awake);
+    }
+    if (room.settings.piedpiper) {
+      const awake = living(room).some(p => p.allegiance === 'piedpiper');
+      recordSecret(room, `Night ${room.nightNumber}: Pied Piper was called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
+      await runStep(room, 'piedpiper',
+        'Pied Piper, open your eyes and choose two players to charm.',
+        'Pied Piper, close your eyes.', awake);
     }
 
     const extraNightDeaths = room.nightDeaths || [];
