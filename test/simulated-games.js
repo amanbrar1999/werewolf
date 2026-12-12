@@ -303,6 +303,9 @@ async function finishNightWithPowers(room, wolfVictimId, options = {}) {
       act(holder, 'power', { target });
       await waitUntil(() => holder.state.me.powerActed || holder.state.me.foxLost, 'Fox result');
       act(holder, 'done');
+    } else if (step === 'piedpiper') {
+      const pair = options.piperPair || room.players.filter(p => p.state.me.alive && p !== holder).slice(0, 2).map(p => p.state.me.id);
+      act(holder, 'power', { target: pair[0], target2: pair[1] });
     } else if (step === 'cupid') {
       const pair = options.cupidPair || room.players.filter(p => p.state.me.alive && p !== holder).slice(0, 2).map(p => p.state.me.id);
       act(holder, 'power', { target: pair[0], target2: pair[1] });
@@ -435,7 +438,7 @@ async function roleNeutralNightCalls() {
   const room = await makeRoom(5, 0, 'RN', 1, () => true, {});
   await finishNightWithoutSeer(room, pickVictim(room));
   const prompts = room.players[0].says.join('\n');
-  for (const roleName of ['Cupid', 'White Wolf', 'Masons', 'Soothsayer', 'Seer', 'Fox', 'Bodyguard', 'Witch', 'Silencer']) {
+  for (const roleName of ['Cupid', 'White Wolf', 'Masons', 'Soothsayer', 'Seer', 'Fox', 'Bodyguard', 'Witch', 'Silencer', 'Pied Piper']) {
     assert.ok(prompts.includes(`${roleName}, open your eyes`), `${roleName} prompt was omitted when the power was absent`);
   }
 
@@ -988,6 +991,22 @@ async function princeSurvivesVote() {
   assert.equal(prince.state.me.alive, false, 'Prince survived the second vote');
 }
 
+async function piedPiperWin() {
+  const room = await createPowerRoom('PP', 'piedpiper', 5);
+  const piper = room.players.find(p => p.state.me.power === 'piedpiper');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  const villagers = room.players.filter(p => p !== piper && p !== wolf);
+  await finishNightWithPowers(room, villagers[2].state.me.id,
+    { piperPair: [villagers[0].state.me.id, villagers[1].state.me.id] });
+  assert.equal(villagers[0].state.me.charmed, true, 'charmed player was not told');
+  assert.equal(wolf.state.me.charmed, undefined);
+  await endDay(room);
+  await finishNightWithPowers(room, villagers[1].state.me.id,
+    { piperPair: [wolf.state.me.id, villagers[0].state.me.id] });
+  assert.equal(room.players[0].state.phase, 'over');
+  assert.match(room.players[0].state.winner, /Pied Piper wins/);
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -1004,6 +1023,7 @@ async function main() {
   await pacifistVote();
   await lycanReadsWolf();
   await princeSurvivesVote();
+  await piedPiperWin();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();
