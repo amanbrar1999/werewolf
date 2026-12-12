@@ -1052,6 +1052,23 @@ async function ravenMark() {
   assert.equal(status, 'over');
 }
 
+async function angelWin() {
+  let room = await createPowerRoom('AN', 'angel', 6);
+  let angel = room.players.find(p => p.state.me.power === 'angel');
+  await finishNightWithPowers(room, angel.state.me.id);
+  assert.equal(room.players[0].state.phase, 'over');
+  assert.match(room.players[0].state.winner, /Angel wins/);
+
+  room = await createPowerRoom('AV', 'angel', 6);
+  angel = room.players.find(p => p.state.me.power === 'angel');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  const victim = room.players.find(p => p !== angel && p !== wolf);
+  await finishNightWithPowers(room, victim.state.me.id);
+  const status = await callVote(room, angel.state.me.id, new Set(living(room)));
+  assert.equal(status, 'over');
+  assert.match(room.players[0].state.winner, /Angel wins/);
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
@@ -1072,6 +1089,7 @@ async function main() {
   await reconnectByName();
   await cursedTurns();
   await ravenMark();
+  await angelWin();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();

@@ -154,6 +154,9 @@ const POWERS = {
   prince: {
     name: 'Prince', passive: true,
   },
+  angel: {
+    name: 'Angel', passive: true,
+  },
   raven: {
     name: 'Raven', nightOrder: 35,
     wake: 'Raven, open your eyes and choose someone to mark.',
@@ -246,6 +249,7 @@ async function say(room, text, pause = promptPause) {
 }
 
 function checkWin(room) {
+  if (room.winner) { room.phase = 'over'; return true; }
   const w = wolves(room).length;
   const alive = living(room);
   if (alive.length === 1 && alive[0].power === 'whitewolf') room.winner = 'White Wolf wins';
@@ -410,7 +414,17 @@ async function resolveDeaths(room, deaths, afterDeaths = async () => {}) {
 
   room.pendingHunter = null;
   room.step = null;
+  const angel = room.players.find(p => p.power === 'angel' && !p.alive);
+  if (angel && room.nightNumber === 1 && killed.includes(angel.name) && !room.winner) {
+    room.winner = `${angel.name} the Angel wins`;
+    recordPublicEvent(room, `${angel.name} was the Angel and wins by dying in the first round.`);
+  }
   await afterDeaths(killed);
+  if (room.winner && room.phase !== 'over') {
+    room.phase = 'over';
+    revealGameSummary(room);
+    update(room);
+  }
   return killed;
 }
 
@@ -590,7 +604,7 @@ io.on('connection', socket => {
         while (rooms.has(code));
         room = { code, players: [], phase: 'lobby', log: [], picks: {},
           settings: { werewolves: 1, tanners: 0, minions: 0, powers: {
-            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, piedpiper: 0, cursed: 0, raven: 0,
+            seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, piedpiper: 0, cursed: 0, raven: 0, angel: 0,
             silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
           } } };
         rooms.set(code, room);

@@ -126,6 +126,7 @@
     .playing-card.piedpiper { background: linear-gradient(145deg, #e8d8ee, #c3a3d4); }
     .playing-card.cursed { background: linear-gradient(145deg, #e4d5d8, #b98f9a); }
     .playing-card.raven { background: linear-gradient(145deg, #cfd4dc, #8e99a8); }
+    .playing-card.angel { background: linear-gradient(145deg, #f4ecd8, #e6d3a3); }
     .playing-card.silencer { background: linear-gradient(145deg, #e1e7e6, #c3d0cd); }
     .playing-card.hunter { background: linear-gradient(145deg, #eee0d4, #d9c4b0); }
     .playing-card.cutthroat { background: linear-gradient(145deg, #eedbd5, #d9b7ad); }
@@ -159,6 +160,7 @@
     .card-illustration.piedpiper-art .ink { fill: #5e4470; }
     .card-illustration.cursed-art .ink { fill: #63343f; }
     .card-illustration.raven-art .ink { fill: #2e3542; }
+    .card-illustration.angel-art .ink { fill: #8a7434; }
     .card-illustration.silencer-art .ink { fill: #46585a; }
     .card-illustration.hunter-art .ink { fill: #6a5140; }
     .card-illustration.cutthroat-art .ink { fill: #693e3b; }
@@ -318,6 +320,7 @@
       masons: { name: 'Masons', kind: 'masons', caption: 'Two villagers recognize each other on the first night.', type: 'POWER', villagerOnly: true },
       soothsayer: { name: 'Soothsayer', kind: 'soothsayer', caption: 'On the first night, learn whether two players share an allegiance. Tanner counts as Villager, Minion counts as Werewolf.', type: 'POWER' },
       witch: { name: 'Witch', kind: 'witch', caption: 'Once per game, kill one player or save everyone from night deaths.', type: 'POWER' },
+      angel: { name: 'Angel', kind: 'angel', caption: 'Win alone if you die during the first night or the first day. After that, win with your allegiance.', type: 'POWER' },
       raven: { name: 'Raven', kind: 'raven', caption: 'Each night, mark a player. Votes against them count double the next day, and the mark is public.', type: 'POWER' },
       cursed: { name: 'Cursed', kind: 'cursed', caption: 'Villager only. If the werewolves attack you, you turn into a werewolf instead of dying.', type: 'POWER', villagerOnly: true },
       piedpiper: { name: 'Pied Piper', kind: 'piedpiper', caption: 'Each night, charm two players. If every living player besides you is charmed, you win alone.', type: 'POWER' },
@@ -346,6 +349,7 @@
       bear: `<svg class="card-illustration bear-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="64" r="55" fill="#ddcfb0"/><circle class="ink" cx="38" cy="41" r="22"/><circle class="ink" cx="102" cy="41" r="22"/><circle fill="#b28b64" cx="38" cy="41" r="10"/><circle fill="#b28b64" cx="102" cy="41" r="10"/><path class="ink" d="M29 64q0-39 41-39t41 39q0 45-41 50-41-5-41-50Z"/><ellipse fill="#b28b64" cx="70" cy="79" rx="25" ry="20"/><circle fill="#251f19" cx="51" cy="63" r="4"/><circle fill="#251f19" cx="89" cy="63" r="4"/><path class="ink" d="M62 75q8-9 16 0l-8 8Z"/><path class="line" d="M62 91q8 7 16 0"/></svg>`,
       soothsayer: `<svg class="card-illustration soothsayer-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#d8cfe0"/><path class="ink" d="M26 77q0-33 24-33 20 0 20 24v10H26Zm44-9q0-24 20-24 24 0 24 33H70Z"/><circle class="mid" cx="50" cy="59" r="4"/><circle class="mid" cx="91" cy="59" r="4"/><path class="line" d="M61 92h18m-9-9v18"/><circle class="light" cx="70" cy="92" r="7"/><path class="line" d="M23 32h18m76 0h-18M32 20l8 8m68-8-8 8"/></svg>`,
       witch: `<svg class="card-illustration witch-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#d2cadf"/><path class="light" d="M89 21a28 28 0 1 0 29 38A33 33 0 0 1 89 21Z"/><path class="ink" d="M36 72h68l-8 35H44Z"/><path class="line" d="M31 69q39-18 78 0M52 85q18 11 36 0M60 54q-8-12 1-20m18 20q-8-12 1-20"/><circle class="light" cx="61" cy="34" r="4"/><circle class="light" cx="80" cy="35" r="4"/></svg>`,
+      angel: `<svg class="card-illustration angel-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#efe3c2"/><ellipse class="line" cx="70" cy="30" rx="20" ry="7"/><path class="ink" d="M52 112q2-34 18-40 16 6 18 40Z"/><path class="ink" d="M54 66q-24-4-30-30 20 2 30 18Zm32 0q24-4 30-30-20 2-30 18Z"/><circle fill="#f7f0da" cx="70" cy="52" r="12"/></svg>`,
       raven: `<svg class="card-illustration raven-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#bcc5d1"/><path class="ink" d="M38 104q-4-44 34-56l30-16-6 20q14 22 2 52Z"/><path class="ink" d="m96 34 26 6-24 12Z"/><circle fill="#d8b25a" cx="86" cy="48" r="5"/><path class="line" d="M52 96q18 6 34-4M60 108h24"/></svg>`,
       cursed: `<svg class="card-illustration cursed-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#dcc3ca"/><path class="ink" d="M46 112q0-34 24-38 24 4 24 38Z"/><path class="ink" d="M48 62q0-26 22-26t22 26v8q0 20-22 20T48 70Z"/><path class="line" d="m56 58 10 4m18-4-10 4M62 82q8 6 16 0"/><path fill="#e9e2da" d="m62 84 4 10 4-8Zm8 2 4 8 4-10Z"/></svg>`,
       piedpiper: `<svg class="card-illustration piedpiper-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#ddcbe8"/><path class="ink" d="M40 112q2-30 26-36l-4-24 12-4 8 24q22 8 24 40Z"/><path class="line" d="M78 52 116 30m-8 12 10-4M44 30q6-8 14-4M30 48q8-6 14 0"/><circle fill="#e9e2f2" cx="62" cy="44" r="4"/></svg>`,
