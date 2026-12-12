@@ -7,7 +7,7 @@
 - The server is authoritative. It owns the lobby, roles, game phases, votes, and win checks; clients receive only the state each player is allowed to know.
 - The party leader configures allegiance counts and which powers are in the deck. Remaining allegiance cards are villagers. Players may receive no power card.
 - Players have numbered seats in a circular order. The leader can arrange that order in the lobby to match the people around the table; the order locks when the game starts.
-- The product title is “Werewolf.” Allegiance cards use red for Werewolf, blue for Villager, and beige for Tanner.
+- The product title is “Werewolf.” Allegiance cards use red for Werewolf, blue for Villager, beige for Tanner, and purple for Minion.
 - At night, living werewolves must agree on one victim, including on the first night. The leader's device speaks the close/open-your-eyes prompts.
 - A Seer checks one player each night and learns only whether that player is a werewolf. The Seer acts on a night they are killed, and the Seer prompt still happens after the Seer has died so the table cannot infer their status.
 - Private Seer and Soothsayer readings are retained in the owner's reading history and remain visible on that player's screen throughout the game, including after elimination. No other player receives this history.
@@ -26,6 +26,7 @@
 - During the day, one living player nominates another living player and a different living player seconds the nomination. A vote follows. Up to two passed votes can eliminate players per day; after the second elimination, night begins. Failed votes do not count toward that limit.
 - A majority is strictly more than half of the living players who are not silenced. The nominee counts if they are eligible to vote. A passed vote eliminates its target.
 - The Tanner is a lone role and wins only when eliminated by a vote.
+- The Minion is an allegiance card, not a power. The leader sets how many Minion cards are in the deck; a Minion may also hold a power card. The Minion knows who the werewolves are from the deal; the werewolves do not know the Minion, and may kill them at night by mistake. The Minion wins with the werewolves and counts on their side for parity. The Seer reads the Minion as not a werewolf, the Bear does not growl at them, and the Soothsayer counts the Minion with the werewolves. Villagers still win by eliminating every werewolf, Minion alive or not.
 - Werewolves win when living werewolves equal or outnumber all other living players. Villagers win when no living werewolves remain.
 - Each player sees their own allegiance and power cards face-up on their phone as soon as the deck is dealt. Other players' cards remain private until the game ends.
 - At game end, everyone receives the full final card roster and a chronological play-by-play. It includes night calls and actions, Bear signals, nominations, seconders, individual ballots, eliminations, power-triggered kills, and the winner. Keep the log server-side during play; reveal it only with the end-game summary. Spoken table discussion is not recorded.
@@ -34,6 +35,6 @@
 ## Development
 
 - Run `npm install` to install dependencies and `npm start` to serve the game at `http://localhost:3000`.
-- Run `npm test` for simulated multiplayer games covering win conditions, reconnect behavior, turn validation, vote privacy, hidden information, the end-game play-by-play reveal, Bear seat detection, Mason pairing, Tough Girl timing and parity, Kamikaze Wolf dealing and Seer interaction, Bodyguard protection, the other powers, and two vote eliminations.
+- Run `npm test` for simulated multiplayer games covering win conditions, reconnect behavior, turn validation, vote privacy, hidden information, the end-game play-by-play reveal, Bear seat detection, Minion allegiance and parity, Mason pairing, Tough Girl timing and parity, Kamikaze Wolf dealing and Seer interaction, Bodyguard protection, the other powers, and two vote eliminations.
 - Game state is currently held in memory. A process restart ends all active lobbies.
 - Known follow-up gaps: closing a tab can lose a seat if its session token is unavailable; a disconnected player can stall play; there is no lobby leave or kick action; and future powers that modify kills or votes need hooks.
