@@ -694,22 +694,25 @@ async function newPowerRules() {
     .find(p => p.state.me.allegiance !== 'werewolf');
   const distant = seats[(ci + 3) % seats.length];
   assert.ok(adjacent, 'Cutthroat has no adjacent non-werewolf target');
+  // Daytime only: a night attempt does nothing.
+  act(cutthroat, 'cutthroat', { target: adjacent.state.me.id });
+  await new Promise(resolve => setTimeout(resolve, 15));
+  assert.equal(cutthroat.state.me.cutthroatUsed, false, 'Cutthroat acted at night');
+  const wolfVictim = room.players.find(p => p !== cutthroat && p !== adjacent && p !== distant && p.state.me.allegiance !== 'werewolf');
+  await finishNightWithPowers(room, wolfVictim.state.me.id);
   act(cutthroat, 'cutthroat', { target: distant.state.me.id });
   await new Promise(resolve => setTimeout(resolve, 15));
   assert.equal(distant.state.me.alive, true, 'Cutthroat killed a non-adjacent target');
   act(cutthroat, 'cutthroat', { target: adjacent.state.me.id });
-  await waitUntil(() => cutthroat.state.me.cutthroatUsed, 'Cutthroat usage recorded');
-  assert.equal(adjacent.state.me.alive, true, 'night Cutthroat kill should resolve at dawn');
-  assert.equal(cutthroat.state.me.cutthroatUsed, true);
+  await waitUntil(() => cutthroat.state.me.cutthroatUsed && !adjacent.state.me.alive, 'Cutthroat usage recorded');
   const otherAdjacent = seats[(ci + 1) % seats.length] === adjacent
     ? seats[(ci + seats.length - 1) % seats.length]
     : seats[(ci + 1) % seats.length];
-  act(cutthroat, 'cutthroat', { target: otherAdjacent.state.me.id });
-  await new Promise(resolve => setTimeout(resolve, 15));
-  assert.equal(otherAdjacent.state.me.alive, true, 'Cutthroat used more than once');
-  const wolfVictim = room.players.find(p => p !== cutthroat && p !== adjacent && p !== distant && p.state.me.allegiance !== 'werewolf');
-  await finishNightWithPowers(room, wolfVictim.state.me.id);
-  assert.equal(adjacent.state.me.alive, false, 'Cutthroat night kill did not resolve');
+  if (otherAdjacent.state.me.alive) {
+    act(cutthroat, 'cutthroat', { target: otherAdjacent.state.me.id });
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(otherAdjacent.state.me.alive, true, 'Cutthroat used more than once');
+  }
   assertNoLeaks(room);
 
   // Two passed votes in one day automatically advance the night.
