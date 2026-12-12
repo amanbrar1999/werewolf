@@ -294,3 +294,8 @@ h3 { margin-bottom: 7px; font-size: 20px; }
   .hand .playing-card { flex-basis: 172px; width: 172px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *:before, *:after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+#toasts { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; gap: 8px; width: min(92vw, 430px); pointer-events: none; }
+.toast { pointer-events: auto; display: flex; gap: 10px; align-items: flex-start; background: #2c2620; color: #f4edda; border: 1px solid #c9a86a; border-radius: 14px; padding: 13px 15px; font-size: 15px; line-height: 1.35; box-shadow: 0 14px 34px rgba(20,16,10,.4); opacity: 0; transform: translateY(-12px); transition: opacity .3s, transform .3s; cursor: pointer; }
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast-icon { font-size: 18px; line-height: 1.2; }
