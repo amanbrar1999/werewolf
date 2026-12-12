@@ -25,7 +25,7 @@ lobbies.
 
 1. One player creates a lobby and shares the four-letter code. Everyone else
    joins with that code. You need at least four players.
-2. The party leader builds the deck: how many Werewolf and Tanner allegiance
+2. The party leader builds the deck: how many Werewolf, Tanner, and Minion allegiance
    cards (the rest are Villagers), and which power cards are in play. The
    leader can also arrange the seat order to match the circle around the
    table — some powers care about who sits beside whom.
@@ -47,6 +47,7 @@ lobbies.
 - **Villagers** win when no living werewolves remain.
 - **Werewolves** win when they equal or outnumber everyone else alive.
 - **Tanner** is a lone role who wins only by being voted out.
+- **Minion** knows who the werewolves are (they don't know the Minion) and wins with them. The Seer reads the Minion as not a werewolf, and the Bear doesn't growl at them.
 
 ## Power cards
 

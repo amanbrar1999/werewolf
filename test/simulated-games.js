@@ -97,18 +97,19 @@ function assertNoLeaks(room) {
     if (player.state.me.power !== 'witch') assert.equal(player.state.me.witchUsed, undefined, 'Witch usage leaked');
     if (player.state.me.power !== 'bodyguard') assert.equal(player.state.me.lastProtected, undefined, 'Bodyguard history leaked');
     if (player.state.me.power !== 'cutthroat') assert.equal(player.state.me.cutthroatUsed, undefined, 'Cutthroat usage leaked');
+    if (player.state.me.allegiance !== 'minion') assert.equal(player.state.me.wolves, undefined, 'Minion wolf list leaked');
   }
 }
 
 async function makeRoom(count, tanners, prefix, werewolves = 1, acceptRoles = () => true,
-  powerSelection = { seer: true }, configureLobby = async () => {}) {
+  powerSelection = { seer: true }, configureLobby = async () => {}, minions = 0) {
   const host = await connectPlayer(`${prefix}1`);
   const players = [host];
   for (let i = 2; i <= count; i++) players.push(await connectPlayer(`${prefix}${i}`, host.code));
   const room = { players, staleSockets: [], code: host.code, roles: new Map() };
   rooms.push(room);
 
-  act(host, 'settings', { value: { werewolves, tanners, powers: powerSelection } });
+  act(host, 'settings', { value: { werewolves, tanners, minions, powers: powerSelection } });
   await waitUntil(() => host.state.settings.tanners === tanners, 'host settings update');
   act(players[1], 'settings', { value: { werewolves: count - 1, tanners: 0, powers: {} } });
   await new Promise(resolve => setTimeout(resolve, 15));
@@ -752,12 +753,38 @@ function assertEndCards(room) {
     'play-by-play did not include vote resolution');
 }
 
+async function minionAllegiance() {
+  // The Minion knows the werewolves, the werewolves don't know the Minion,
+  // and the Minion counts on the wolves' side for parity.
+  const room = await makeRoom(4, 0, 'MN', 1, () => true, {}, async () => {}, 1);
+  const minion = room.players.find(p => p.state.me.allegiance === 'minion');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  assert.ok(minion && wolf, 'Minion and Werewolf cards were not dealt');
+  assert.deepEqual(minion.state.me.wolves, [wolf.state.me.id], 'Minion does not know the werewolf');
+  assert.notEqual(wolf.state.players.find(p => p.id === minion.state.me.id).wolf, true,
+    'werewolf can identify the Minion');
+  const villager = room.players.find(p => p.state.me.allegiance === 'villager');
+  await finishNightWithoutSeer(room, villager.state.me.id);
+  assert.equal(room.players[0].state.phase, 'over', 'wolf+minion parity did not end the game');
+  assert.match(room.players[0].state.winner, /Werewolves win/);
+
+  // Villagers still win by eliminating the werewolves, Minion alive or not.
+  const room2 = await makeRoom(6, 0, 'MV', 1, () => true, {}, async () => {}, 1);
+  const wolf2 = room2.players.find(p => p.state.me.allegiance === 'werewolf');
+  const victim2 = room2.players.find(p => p.state.me.allegiance === 'villager');
+  await finishNightWithoutSeer(room2, victim2.state.me.id);
+  const status = await callVote(room2, wolf2.state.me.id, new Set(living(room2)));
+  assert.equal(status, 'over');
+  assert.match(room2.players[0].state.winner, /Villagers win/);
+}
+
 async function main() {
   await waitForServer();
   await tannerWin();
   await villagerWinAndSeerDyingNight();
   await wolfWinAndStrictMajority();
   await bearAdjacency();
+  await minionAllegiance();
   await roleNeutralNightCalls();
   await masonPairing();
   await newPowerRules();

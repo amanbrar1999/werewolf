@@ -107,6 +107,7 @@
     .playing-card:after { position: absolute; z-index: -1; right: -36%; bottom: -20%; width: 105%; aspect-ratio: 1; border: 1px solid rgba(25,36,29,.08); border-radius: 50%; box-shadow: 0 0 0 12px rgba(25,36,29,.025), 0 0 0 24px rgba(25,36,29,.02); content: ""; }
     .playing-card.werewolf { background: linear-gradient(145deg, #e6a19a, #bd615d); }
     .playing-card.tanner { background: linear-gradient(145deg, #f1e2d2, #dfc6b4); }
+    .playing-card.minion { background: linear-gradient(145deg, #ddd3ea, #b3a1cc); }
     .playing-card.villager { background: linear-gradient(145deg, #dce8f0, #b9ccdc); }
     .playing-card.seer { background: linear-gradient(145deg, #e9e2ee, #d8cfe2); }
     .playing-card.bear { background: linear-gradient(145deg, #eee5d2, #d9cba9); }
@@ -129,6 +130,7 @@
     .card-illustration .line { fill: none; stroke: #344639; stroke-linecap: round; stroke-linejoin: round; stroke-width: 3; }
     .card-illustration.werewolf-art .ink { fill: #35443c; }
     .card-illustration.tanner-art .ink { fill: #715446; }
+    .card-illustration.minion-art .ink { fill: #4a3d63; }
     .card-illustration.seer-art .ink { fill: #51465f; }
     .card-illustration.masons-art .ink { fill: #44594b; }
     .card-illustration.bear-art .ink { fill: #614c36; }
@@ -288,10 +290,11 @@
       werewolf: { name: 'Werewolf', kind: 'werewolf', caption: 'Hunt together. Outnumber the village.', type: 'ALLEGIANCE' },
       villager: { name: 'Villager', kind: 'villager', caption: 'Find the wolves before night falls.', type: 'ALLEGIANCE' },
       tanner: { name: 'Tanner', kind: 'tanner', caption: 'Win only if the village votes you out.', type: 'ALLEGIANCE' },
+      minion: { name: 'Minion', kind: 'minion', caption: 'You know who the werewolves are. They don’t know you. Win with the werewolves.', type: 'ALLEGIANCE' },
       seer: { name: 'Seer', kind: 'seer', caption: 'Each night, learn if one player is a wolf.', type: 'POWER' },
       bear: { name: 'Bear', kind: 'bear', caption: 'Growl at dawn if a living wolf sits beside you.', type: 'POWER' },
       masons: { name: 'Masons', kind: 'masons', caption: 'Two villagers recognize each other on the first night.', type: 'POWER', villagerOnly: true },
-      soothsayer: { name: 'Soothsayer', kind: 'soothsayer', caption: 'On the first night, learn whether two players share an allegiance. Tanner counts as Villager.', type: 'POWER' },
+      soothsayer: { name: 'Soothsayer', kind: 'soothsayer', caption: 'On the first night, learn whether two players share an allegiance. Tanner counts as Villager, Minion counts as Werewolf.', type: 'POWER' },
       witch: { name: 'Witch', kind: 'witch', caption: 'Once per game, kill one player or save everyone from night deaths.', type: 'POWER' },
       bodyguard: { name: 'Bodyguard', kind: 'bodyguard', caption: 'Each night, protect one player from the werewolves — yourself included, but never the same person two nights in a row.', type: 'POWER' },
       hunter: { name: 'Hunter', kind: 'hunter', caption: 'When you die, choose a living player to take with you.', type: 'POWER' },
@@ -304,6 +307,7 @@
       werewolf: `<svg class="card-illustration werewolf-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="64" r="55" fill="#c1c9b7"/><path class="line" d="M23 42 18 18l26 13M117 42l5-24-26 13"/><path class="ink" d="M27 53 21 25l25 17Q70 29 94 42l25-17-6 30q8 13 3 31l-10 18-17-1-19 16-19-16-17 1-10-19q-5-20 3-32Z"/><path class="light" d="m45 67 16 6-17 7Zm50 0-16 6 17 7Z"/><path fill="#e6c783" d="m70 78-9 10 9 6 9-6Z"/><path class="mid" d="M55 100h30l-15 15Z"/></svg>`,
       villager: `<svg class="card-illustration villager-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="61" r="54" fill="#d6ddc7"/><path class="line" d="M27 37h18M95 37h18M36 26v20M104 26v20"/><path class="mid" d="M28 114q4-35 42-37 38 2 42 37Z"/><path class="ink" d="M48 57q0-24 22-24t22 24v12q0 20-22 20T48 69Z"/><path fill="#d5b76f" d="m48 51 22-24 22 24q-22-9-44 0Z"/><path class="line" d="M58 60h1m22 0h1M63 74q7 6 14 0"/></svg>`,
       tanner: `<svg class="card-illustration tanner-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="58" r="53" fill="#e4ccba"/><path class="line" d="m39 28 8 8m54-8-8 8M70 17v12M22 60h13m70 0h13"/><path class="ink" d="M35 116q4-43 35-45 31 2 35 45Z"/><path fill="#92715b" d="m45 56 5-22 20-11 20 11 5 22-25-9Z"/><path fill="#d5b76f" d="M70 53 82 65 70 77 58 65Z"/><path class="line" d="m70 57 7 8-7 7-7-7Z"/></svg>`,
+      minion: `<svg class="card-illustration minion-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#cfc2e0"/><path class="ink" d="M70 14q34 6 36 44l4 56H30l4-56q2-38 36-44Z"/><path fill="#e9e2f2" d="M70 34q20 4 21 26 1 20-21 24-22-4-21-24 1-22 21-26Z"/><circle class="ink" cx="58" cy="60" r="4"/><circle class="ink" cx="82" cy="60" r="4"/><path class="line" d="M58 76q12 7 24 0M44 104h52"/></svg>`,
       seer: `<svg class="card-illustration seer-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="65" r="54" fill="#d6cde0"/><path class="line" d="M18 65q21-34 52-34t52 34q-21 34-52 34T18 65Z"/><circle class="ink" cx="70" cy="65" r="22"/><circle class="light" cx="70" cy="65" r="10"/><circle fill="#f4edda" cx="77" cy="57" r="4"/><path class="line" d="m34 37-4-7m76 7 4-7M70 16v9M37 93l-6 7m72-7 6 7"/></svg>`,
       masons: `<svg class="card-illustration masons-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="63" r="54" fill="#cbd9cb"/><path class="mid" d="M18 112q2-31 31-33 29 2 31 33Z"/><path class="ink" d="M27 56q0-20 21-20t21 20v9q0 18-21 18T27 65Zm44 0q0-20 21-20t21 20v9q0 18-21 18T71 65Z"/><path class="mid" d="M60 112q2-31 31-33 29 2 31 33Z"/><path class="line" d="M58 27q12-12 24 0m-18-7 18 14m0-14L64 34"/><circle class="light" cx="70" cy="27" r="5"/></svg>`,
       bear: `<svg class="card-illustration bear-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="64" r="55" fill="#ddcfb0"/><circle class="ink" cx="38" cy="41" r="22"/><circle class="ink" cx="102" cy="41" r="22"/><circle fill="#b28b64" cx="38" cy="41" r="10"/><circle fill="#b28b64" cx="102" cy="41" r="10"/><path class="ink" d="M29 64q0-39 41-39t41 39q0 45-41 50-41-5-41-50Z"/><ellipse fill="#b28b64" cx="70" cy="79" rx="25" ry="20"/><circle fill="#251f19" cx="51" cy="63" r="4"/><circle fill="#251f19" cx="89" cy="63" r="4"/><path class="ink" d="M62 75q8-9 16 0l-8 8Z"/><path class="line" d="M62 91q8 7 16 0"/></svg>`,
@@ -346,7 +350,8 @@
       const count = S.players.length;
       const wolves = Number(S.settings.werewolves || 0);
       const tanners = Number(S.settings.tanners || 0);
-      const villagers = Math.max(0, count - wolves - tanners);
+      const minions = Number(S.settings.minions || 0);
+      const villagers = Math.max(0, count - wolves - tanners - minions);
       const selected = S.powers.filter(power => S.settings.powers[power.id]);
       return `<details class="role-reference">
         <summary>Roles in play</summary>
@@ -356,6 +361,7 @@
             <div class="role-count-row"><span>Werewolf</span><strong>${wolves}</strong></div>
             <div class="role-count-row"><span>Villager</span><strong>${villagers}</strong></div>
             <div class="role-count-row"><span>Tanner</span><strong>${tanners}</strong></div>
+            <div class="role-count-row"><span>Minion</span><strong>${minions}</strong></div>
           </div>
           <div class="rule-line"></div>
           <h3>Power cards · ${selected.reduce((n, p) => n + (p.id === 'masons' ? 2 : 1), 0)} total</h3>
@@ -411,7 +417,7 @@
     }
     function changeRole(id, delta) {
       const settings = { ...S.settings, powers: { ...S.settings.powers } };
-      const key = id === 'werewolf' ? 'werewolves' : 'tanners';
+      const key = id === 'werewolf' ? 'werewolves' : id === 'minion' ? 'minions' : 'tanners';
       settings[key] = Math.max(0, Math.min(20, Number(settings[key]) + delta));
       act('settings', { value: settings });
     }
@@ -436,8 +442,8 @@
     function lobby() {
       const { me, players, settings, code } = S;
       const count = players.length;
-      const wolves = Number(settings.werewolves), tanners = Number(settings.tanners);
-      const villagers = Math.max(0, count - wolves - tanners);
+      const wolves = Number(settings.werewolves), tanners = Number(settings.tanners), minions = Number(settings.minions || 0);
+      const villagers = Math.max(0, count - wolves - tanners - minions);
       const selectedPowers = S.powers.filter(power => settings.powers[power.id]);
       const powerGroups = [
         { title: 'Villager-only powers', note: 'Always dealt with Villager allegiance.', items: S.powers.filter(power => roleInfo[power.id]?.villagerOnly) },
@@ -445,18 +451,19 @@
         { title: 'Powers for both sides', note: 'Can go to Villagers or Werewolves; they may also be dealt to a Tanner.', items: S.powers.filter(power => !roleInfo[power.id]?.villagerOnly && !roleInfo[power.id]?.wolfOnly) },
       ];
       const powerCardCount = selectedPowers.reduce((total, power) => total + (power.id === 'masons' ? 2 : 1), 0);
-      const masonNeedsVillagers = Boolean(settings.powers.masons) && count - wolves - tanners < 2;
+      const masonNeedsVillagers = Boolean(settings.powers.masons) && count - wolves - tanners - minions < 2;
       const wolfOnlyPowerCount = selectedPowers.filter(power => roleInfo[power.id]?.wolfOnly).length;
       const wolfOnlyNeedsWerewolves = wolfOnlyPowerCount > wolves;
-      const canDeal = count >= 4 && wolves >= 1 && wolves + tanners <= count && wolves < count - wolves && !masonNeedsVillagers && !wolfOnlyNeedsWerewolves && powerCardCount <= count;
-      const deckCount = wolves + tanners + villagers;
+      const canDeal = count >= 4 && wolves >= 1 && wolves + tanners + minions <= count && wolves < count - wolves && !masonNeedsVillagers && !wolfOnlyNeedsWerewolves && powerCardCount <= count;
+      const deckCount = wolves + tanners + minions + villagers;
       const readyCount = players.filter(player => player.ready).length;
       const setup = me.host ? `<section class="panel">
         <div class="panel-head"><div><p class="eyebrow">Build the deck</p><h2 class="panel-title">Choose your cards</h2><p>Pick the allegiance cards, then add any powers you want in play. The deck is shuffled and dealt to every phone.</p></div><span class="count-pill">${count} ${count === 1 ? 'seat' : 'seats'}</span></div>
         <div class="deck-grid">
           ${roleDeckCard('werewolf', wolves, qtyControls('werewolf', wolves))}
           ${roleDeckCard('tanner', tanners, qtyControls('tanner', tanners))}
-          ${roleDeckCard('villager', villagers, `<div class="auto-count">${count >= wolves + tanners ? 'Fills the remaining seats' : 'Need more seats for this deck'}</div>`)}
+          ${roleDeckCard('minion', minions, qtyControls('minion', minions))}
+          ${roleDeckCard('villager', villagers, `<div class="auto-count">${count >= wolves + tanners + minions ? 'Fills the remaining seats' : 'Need more seats for this deck'}</div>`)}
         </div>
         <div class="rule-line"></div>
         <div class="panel-head"><div><p class="eyebrow">Optional cards</p><h3 class="panel-title">Powers in the deck</h3><p>Power cards are dealt separately. Masons adds two matching cards.</p></div></div>
@@ -464,9 +471,9 @@
           <span class="power-art" aria-hidden="true">${cardIllustration(power.id)}</span><span><strong>${esc(power.name)}</strong><small>${esc(roleInfo[power.id]?.caption || 'A secret ability for the night.')}</small></span><span class="power-check" aria-hidden="true">${settings.powers[power.id] ? '✓' : '+'}</span>
         </button>`).join('')}</div></section>`).join('')}</div>
         <div class="deck-summary"><span><strong>${deckCount}</strong> allegiance cards · <strong>${powerCardCount}</strong> power cards</span>${deckFan(deckCount + powerCardCount)}</div>
-        ${!canDeal ? `<div class="notice" style="margin-top:14px"><span class="notice-icon">!</span><span>${count < 4 ? 'Invite at least four players to begin.' : wolves < 1 ? 'Choose at least one werewolf.' : wolves + tanners > count ? 'There are more allegiance cards than players.' : masonNeedsVillagers ? 'Masons needs at least two Villager allegiance cards.' : wolfOnlyNeedsWerewolves ? 'Add one Werewolf for each wolf-only power.' : powerCardCount > count ? 'There are more power cards than players.' : 'Werewolves must start outnumbered by everyone else.'}</span></div>` : ''}
+        ${!canDeal ? `<div class="notice" style="margin-top:14px"><span class="notice-icon">!</span><span>${count < 4 ? 'Invite at least four players to begin.' : wolves < 1 ? 'Choose at least one werewolf.' : wolves + tanners + minions > count ? 'There are more allegiance cards than players.' : masonNeedsVillagers ? 'Masons needs at least two Villager allegiance cards.' : wolfOnlyNeedsWerewolves ? 'Add one Werewolf for each wolf-only power.' : powerCardCount > count ? 'There are more power cards than players.' : 'Werewolves must start outnumbered by everyone else.'}</span></div>` : ''}
         <div class="actions"><button class="button primary full" onclick="act('start')" ${canDeal ? '' : 'disabled'}>Shuffle &amp; deal the cards <span aria-hidden="true">↗</span></button></div>
-        <p class="footnote">Everyone else receives a Villager card. Masons always go to Villagers, wolf-only powers go to Werewolves, and other powers may land on any allegiance.</p>
+        <p class="footnote">Everyone else receives a Villager card. Masons always go to Villagers, wolf-only powers go to Werewolves, and other powers may land on any allegiance, including Tanner and Minion.</p>
       </section>` : `<section class="panel"><p class="eyebrow">The party leader is building the deck</p><h2>Cards are on the table</h2><p class="lede">Once everyone has joined, the leader will choose the cards and deal the hands.</p><div class="hand" style="margin-top:18px">${cardFace('werewolf')}${cardFace('villager')}${cardFace('seer')}</div></section>`;
       return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">Lobby · ${esc(code)}</p><h1>Set the table.</h1><p class="lede">${me.host ? 'Build the card deck and deal when your village is ready.' : 'You have a seat. Wait for the party leader to finish the deck.'}</p></div><div class="hero-aside"><span class="phase-chip">${count} ${count === 1 ? 'player' : 'players'} joined</span></div></section>
         <div class="layout"><div class="stack">${setup}<section class="panel"><div class="panel-head"><div><p class="eyebrow">Share the invitation</p><h3 class="panel-title">Lobby code</h3><p>Everyone at the table joins with this code.</p></div></div><div class="code-box"><strong>${esc(code)}</strong><button class="button small" onclick="copyCode()">Copy code</button></div></section></div>
@@ -489,9 +496,10 @@
       const role = S.me.allegiance;
       const power = S.me.power;
       const masonNames = (S.me.masons || []).map(id => esc(S.players.find(player => player.id === id)?.name || 'Mason'));
+      const wolfNames = (S.me.wolves || []).map(id => esc(S.players.find(player => player.id === id)?.name || 'Werewolf'));
       const readings = S.me.readings || [];
       const readingHistory = readings.length ? `<div class="reading-list" aria-label="Your private role readings"><p class="hand-label" style="margin:0">Your private readings</p>${readings.map(reading => `<div class="reading-row"><strong>${esc(reading.power)} · Night ${Number(reading.night)}</strong>${esc(reading.text)}</div>`).join('')}</div>` : '';
-      return `<section class="panel"><div class="panel-head"><div><p class="eyebrow">Your hand</p><h2 class="panel-title">Keep these close.</h2><p>Your cards are face-up on your phone. Other players can only see their own.</p></div><span class="count-pill">${S.me.alive ? 'In play' : 'Eliminated'}</span></div><p class="hand-label">Allegiance card</p><div class="hand">${cardFace(role, null, { shake: S.phase === 'reveal' })}${power ? `<div><p class="hand-label">Power card</p>${cardFace(power, null, { shake: S.phase === 'reveal' })}</div>` : ''}</div>${masonNames.length ? `<div class="notice" style="margin-top:12px"><span class="notice-icon">◈</span><span>Your fellow Mason${masonNames.length === 1 ? ' is' : 's are'} ${masonNames.join(', ')}.</span></div>` : ''}${readingHistory}</section>`;
+      return `<section class="panel"><div class="panel-head"><div><p class="eyebrow">Your hand</p><h2 class="panel-title">Keep these close.</h2><p>Your cards are face-up on your phone. Other players can only see their own.</p></div><span class="count-pill">${S.me.alive ? 'In play' : 'Eliminated'}</span></div><p class="hand-label">Allegiance card</p><div class="hand">${cardFace(role, null, { shake: S.phase === 'reveal' })}${power ? `<div><p class="hand-label">Power card</p>${cardFace(power, null, { shake: S.phase === 'reveal' })}</div>` : ''}</div>${masonNames.length ? `<div class="notice" style="margin-top:12px"><span class="notice-icon">◈</span><span>Your fellow Mason${masonNames.length === 1 ? ' is' : 's are'} ${masonNames.join(', ')}.</span></div>` : ''}${wolfNames.length ? `<div class="notice" style="margin-top:12px"><span class="notice-icon">🐺</span><span>The werewolf${wolfNames.length === 1 ? ' is' : 'ves are'} ${wolfNames.join(', ')}. They don’t know you’re the Minion — help them win.</span></div>` : ''}${readingHistory}</section>`;
     }
     function actionChoice(player, type, note = '') {
       return `<button class="choice" onclick="act('${type}',{target:'${player.id}'})"><span class="choice-glyph">${player.wolf ? '🐺' : '✦'}</span><span class="choice-name">${esc(player.name)}${note ? `<br><span class="choice-note">${note}</span>` : ''}</span><span class="choice-mark">→</span></button>`;

@@ -46,7 +46,7 @@ const POWERS = {
     sleep: 'Soothsayer, close your eyes.',
     act(room, actor, first, second) {
       if (!first || !second || first === actor || second === actor || first === second) return false;
-      const group = player => player.allegiance === 'werewolf' ? 'werewolf' : 'villager';
+      const group = player => ['werewolf', 'minion'].includes(player.allegiance) ? 'werewolf' : 'villager';
       actor.seen = `${first.name} and ${second.name} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Soothsayer ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
@@ -129,6 +129,8 @@ function view(room, me) {
       lastProtected: me.power === 'bodyguard' ? room.lastProtectedId : undefined,
       cutthroatUsed: me.power === 'cutthroat' ? !!me.cutthroatUsed : undefined,
       masons: me.power === 'masons' && room.masonsRevealed ? room.masons.filter(id => id !== me.id) : undefined,
+      wolves: me.allegiance === 'minion'
+        ? room.players.filter(p => p.allegiance === 'werewolf').map(p => p.id) : undefined,
       vote: room.nomination?.votes?.[me.id] },
     players: room.players.map(p => ({
       id: p.id, name: p.name, seat: p.seat, alive: p.alive, ready: p.ready,
@@ -161,7 +163,9 @@ function checkWin(room) {
   if (w === 0) room.winner = 'Villagers win';
   else if (w === 1 && alive.length === 2 && alive.some(p =>
     p.allegiance === 'villager' && p.power === 'toughgirl')) room.winner = 'Villagers win';
-  else if (w >= alive.length - w) room.winner = 'Werewolves win';
+  else if (w + alive.filter(p => p.allegiance === 'minion').length >=
+    alive.filter(p => !['werewolf', 'minion'].includes(p.allegiance)).length)
+    room.winner = 'Werewolves win';
   if (room.winner) {
     room.phase = 'over';
     recordPublicEvent(room, `${room.winner}.`);
@@ -423,7 +427,7 @@ io.on('connection', socket => {
         do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[randomInt(23)]).join('');
         while (rooms.has(code));
         room = { code, players: [], phase: 'lobby', log: [], picks: {},
-          settings: { werewolves: 1, tanners: 1, powers: {
+          settings: { werewolves: 1, tanners: 1, minions: 0, powers: {
             seer: 1, bear: 0, masons: 0, soothsayer: 0, witch: 0, bodyguard: 0,
             silencer: 0, hunter: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
           } } };
@@ -474,6 +478,7 @@ io.on('connection', socket => {
     if (type === 'settings' && host && room.phase === 'lobby') {
       const num = x => Math.max(0, Math.min(20, parseInt(x, 10) || 0));
       room.settings = { werewolves: num(value.werewolves), tanners: num(value.tanners),
+        minions: num(value.minions),
         powers: Object.fromEntries(Object.keys(POWERS).map(id => [id, value.powers?.[id] ? 1 : 0])) };
     } else if (type === 'moveSeat' && host && room.phase === 'lobby') {
       const player = room.players.find(p => p.id === target);
@@ -485,12 +490,12 @@ io.on('connection', socket => {
         [player.seat, neighbor.seat] = [neighbor.seat, player.seat];
       }
     } else if (type === 'start' && host && room.phase === 'lobby') {
-      const { werewolves: w, tanners, powers } = room.settings;
+      const { werewolves: w, tanners, minions = 0, powers } = room.settings;
       const count = room.players.length;
       if (count < 4) return reply('You need at least 4 players.');
-      if (w < 1 || w + tanners > count || w >= count - w)
+      if (w < 1 || w + tanners + minions > count || w >= count - w)
         return reply('Use at least 1 werewolf, fewer than half the players.');
-      const villagerCount = count - w - tanners;
+      const villagerCount = count - w - tanners - minions;
       if (powers.masons && villagerCount < 2)
         return reply('Masons needs at least two Villager allegiance cards.');
       const wolfPowerCount = Object.entries(powers).reduce((total, [id, enabled]) =>
@@ -502,7 +507,8 @@ io.on('connection', socket => {
       if (powerCardCount > count)
         return reply('There are more power cards than players.');
       const sides = shuffle(room.players.map((_, i) =>
-        i < w ? 'werewolf' : i < w + tanners ? 'tanner' : 'villager'));
+        i < w ? 'werewolf' : i < w + tanners ? 'tanner' :
+        i < w + tanners + minions ? 'minion' : 'villager'));
       room.players.forEach((p, i) => Object.assign(p,
         { allegiance: sides[i], power: null, alive: true, ready: false, seen: null,
           readings: [], lastPowerActionNight: null,
