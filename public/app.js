@@ -4,6 +4,7 @@ let S = null;
 let soothsayerFirst = null;
 let masonConfirm = false;
 let armedNomination = null;
+let deadTab = 'hand';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -363,11 +364,21 @@ function playByPlay() {
 function eventLog() {
   return `<section class="panel"><div class="panel-head"><div><p class="eyebrow">From the village</p><h3 class="panel-title">Night &amp; day</h3></div></div>${S.log.length ? `<div class="log-list">${S.log.map(line => `<div class="log-item"><span class="log-mark">${line.startsWith('The Bear growled') || line.startsWith('No Bear growl') ? '🐻' : '✦'}</span><span>${esc(line)}</span></div>`).join('')}</div>` : '<div class="empty-state">No events yet.</div>'}</section>`;
 }
+function spectatePanel() {
+  if (!S.spectate) return '';
+  const cards = S.spectate.cards.map(c => `<div class="player-row"><span class="player-copy"><span class="player-name">${esc(c.name)}${c.alive ? '' : ' 💀'}</span><span class="player-meta">${esc(roleInfo[c.allegiance]?.name || c.allegiance || '—')}${c.power ? ` · ${esc(c.power)}` : ''}</span></span></div>`).join('');
+  const events = [...S.spectate.events].reverse().map(e => `<div class="reading-row"><strong>${esc(e.kind || '')}</strong>${esc(e.text || '')}</div>`).join('');
+  return `<section class="panel"><p class="eyebrow">Spectator · full information</p><h3 class="panel-title">Every card, revealed to the dead.</h3><div class="player-list">${cards}</div><h3 style="margin-top:16px">Play-by-play</h3><div class="reading-list">${events || '<p class="footnote">Nothing yet.</p>'}</div></section>`;
+}
+function deadTabs() {
+  if (S.me.alive || !S.spectate) return '';
+  return `<div class="actions" style="margin-bottom:12px"><button class="button ${deadTab === 'hand' ? 'primary' : ''}" onclick="deadTab = 'hand'; render()">Your hand</button><button class="button ${deadTab === 'all' ? 'primary' : ''}" onclick="deadTab = 'all'; render()">All information</button></div>`;
+}
 function game() {
   const [title, detail] = phaseCopy[S.phase] || ['The village waits', ''];
   const icon = S.phase === 'night' ? '☾' : S.phase === 'day' ? '☀' : S.phase === 'vote' ? '⚖' : '✦';
   return shell(`<section class="hero"><div class="hero-copy"><p class="eyebrow">${S.phase === 'reveal' ? 'Deal complete' : `The village · ${S.phase}`}</p><h1>${title}</h1><p class="lede">${detail}</p></div><div class="hero-aside"><span class="phase-chip">${icon} ${S.phase}</span></div></section>
-    <div class="layout"><div class="stack">${ownHand()}${cutthroatPanel()}${masonWordPanel()}${gameActions()}${eventLog()}</div><aside class="stack">${alivePanel()}</aside></div>`, S.code);
+    <div class="layout"><div class="stack">${deadTabs()}${!S.me.alive && deadTab === 'all' && S.spectate ? spectatePanel() : `${ownHand()}${cutthroatPanel()}${masonWordPanel()}${gameActions()}`}${eventLog()}</div><aside class="stack">${alivePanel()}</aside></div>`, S.code);
 }
 function render() {
   if (!S) return home();

@@ -5,11 +5,18 @@ module.exports = function createView(io) {
   // Each player only ever receives what they are allowed to know.
   function view(room, me) {
     const over = room.phase === 'over';
+    // Dead players spectate with full information.
+    const spectating = !me.alive && !['lobby', 'reveal'].includes(room.phase);
     const isWolf = me.allegiance === 'werewolf';
   return {
     code: room.code, phase: room.phase, settings: room.settings, log: room.log,
     winner: room.winner, nomination: room.nomination,
     gameSummary: over ? room.gameSummary : undefined,
+    spectate: spectating ? {
+      cards: room.players.map(p => ({ id: p.id, name: p.name, alive: p.alive,
+        allegiance: p.allegiance, power: p.power ? POWERS[p.power]?.name || p.power : null })),
+      events: [...(room.playByPlay || [])],
+    } : undefined,
     powers: Object.entries(POWERS).map(([id, p]) => ({ id, name: p.name })),
     step: room.step,
     ravenMark: room.ravenMark || undefined,
