@@ -1,5 +1,15 @@
 # Werewolf project guide
 
+## Code layout
+
+- `server.js` — bootstrap only (express, socket.io, wiring).
+- `server/powers.js` — every power definition: night order, prompts, act logic. Add new powers here.
+- `server/engine.js` — night sequence, deaths, votes, win checks.
+- `server/handlers.js` — socket join/reconnect and player actions.
+- `server/view.js` — per-player private state; the only place state leaves the server.
+- `server/log.js` — end-game play-by-play recording. `server/util.js` — shared helpers and prompt pauses.
+- `public/index.html` — shell. `public/styles.css` — all styling. `public/cards.js` — card names, captions, artwork. `public/app.js` — client rendering and actions.
+
 ## Product design
 
 - This is a narrator-free, in-person Werewolf game. Players sit together and join the same lobby from their phones.
