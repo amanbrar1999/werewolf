@@ -184,7 +184,9 @@ function toggleFirstNightKill() {
 function changeRole(id, delta) {
   const settings = { ...S.settings, powers: { ...S.settings.powers } };
   const key = id === 'werewolf' ? 'werewolves' : id === 'minion' ? 'minions' : id === 'piedpiper' ? 'piedpiper' : id === 'mason' ? 'masons' : 'tanners';
-  settings[key] = Math.max(0, Math.min(id === 'piedpiper' ? 1 : 20, Number(settings[key] || 0) + delta));
+  settings[key] = id === 'mason'
+    ? (delta > 0 ? 2 : 0)
+    : Math.max(0, Math.min(id === 'piedpiper' ? 1 : 20, Number(settings[key] || 0) + delta));
   act('settings', { value: settings });
 }
 function togglePower(id) {
@@ -217,7 +219,7 @@ function lobby() {
     { title: 'Powers for both sides', note: 'Can go to Villagers or Werewolves; they may also be dealt to a Tanner.', items: S.powers.filter(power => !roleInfo[power.id]?.villagerOnly && !roleInfo[power.id]?.wolfOnly) },
   ];
   const powerCardCount = selectedPowers.length;
-  const masonNeedsPair = masons === 1;
+  const masonNeedsPair = false;
   const wolfOnlyPowerCount = selectedPowers.filter(power => roleInfo[power.id]?.wolfOnly).length;
   const wolfOnlyNeedsWerewolves = wolfOnlyPowerCount > wolves;
   const canDeal = count >= 4 && wolves >= 1 && wolves + tanners + minions + piedpiper + masons <= count && wolves < count - wolves && !masonNeedsPair && !wolfOnlyNeedsWerewolves && powerCardCount <= count;

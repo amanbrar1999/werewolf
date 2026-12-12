@@ -153,7 +153,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       if (type === 'settings' && host && room.phase === 'lobby') {
         const num = x => Math.max(0, Math.min(20, parseInt(x, 10) || 0));
         room.settings = { werewolves: num(value.werewolves), tanners: num(value.tanners), firstNightKill: value.firstNightKill === true, vanillaNames: value.vanillaNames === true,
-          minions: num(value.minions), piedpiper: Math.min(1, num(value.piedpiper)), masons: num(value.masons),
+          minions: num(value.minions), piedpiper: Math.min(1, num(value.piedpiper)), masons: num(value.masons) >= 2 ? 2 : 0,
           powers: Object.fromEntries(Object.keys(POWERS).map(id => [id, value.powers?.[id] ? 1 : 0])) };
       } else if (type === 'moveSeat' && host && room.phase === 'lobby') {
         const player = room.players.find(p => p.id === target);
@@ -170,8 +170,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         if (count < 4) return reply('You need at least 4 players.');
         if (w < 1 || w + tanners + minions + piedpiper + masons > count || w >= count - w)
           return reply('Use at least 1 werewolf, fewer than half the players.');
-        if (masons === 1)
-          return reply('Masons come in pairs — add at least two Mason cards.');
+
         const wolfPowerCount = Object.entries(powers).reduce((total, [id, enabled]) =>
           total + (enabled && POWERS[id].allegiance === 'werewolf' ? 1 : 0), 0);
         if (wolfPowerCount > w)
