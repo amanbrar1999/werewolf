@@ -11,6 +11,7 @@
 - At night, living werewolves must agree on one victim, including on the first night. The leader's device speaks the close/open-your-eyes prompts.
 - A Seer checks one player each night and learns only whether that player is a werewolf. The Seer acts on a night they are killed, and the Seer prompt still happens after the Seer has died so the table cannot infer their status.
 - Private Seer and Soothsayer readings are retained in the owner's reading history and remain visible on that player's screen throughout the game, including after elimination. No other player receives this history.
+- The Lycan is a villager-only passive power. The Lycan is a Villager, but the Seer reads them as a werewolf, the Bear growls when they are beside it, and the Fox's trio check smells wolf on them. The Soothsayer still counts them as a Villager.
 - The Village Idiot is a passive power that can land on any allegiance. Their ballot in every elimination vote is always yes, whatever their client sends. The Pacifist is the mirror: their ballot is always no. Being silenced still skips either ballot entirely.
 - The Knight with the Rusty Sword is passive. If the werewolves kill the Knight (not prevented by the Bodyguard or the Witch's save), the nearest living werewolf beside the Knight in the seat circle dies at dawn after the following night. Death by any other cause triggers nothing.
 - The White Wolf is a werewolf-only power. On every second night (nights 2, 4, ...) they may kill another werewolf, or spare the pack. If the White Wolf is the last player standing, they win alone; a normal werewolf outnumber win is still a Werewolves win.
@@ -40,6 +41,6 @@
 ## Development
 
 - Run `npm install` to install dependencies and `npm start` to serve the game at `http://localhost:3000`.
-- Run `npm test` for simulated multiplayer games covering win conditions, reconnect behavior, turn validation, vote privacy, hidden information, the end-game play-by-play reveal, Bear seat detection, Minion allegiance and parity, Cupid lovers, Fox sniff, White Wolf, Knight revenge, Village Idiot and Pacifist votes, Mason pairing, Tough Girl timing and parity, Kamikaze Wolf dealing and Seer interaction, Bodyguard protection, the other powers, and two vote eliminations.
+- Run `npm test` for simulated multiplayer games covering win conditions, reconnect behavior, turn validation, vote privacy, hidden information, the end-game play-by-play reveal, Bear seat detection, Minion allegiance and parity, Cupid lovers, Fox sniff, White Wolf, Knight revenge, Village Idiot and Pacifist votes, Lycan readings, Mason pairing, Tough Girl timing and parity, Kamikaze Wolf dealing and Seer interaction, Bodyguard protection, the other powers, and two vote eliminations.
 - Game state is currently held in memory. A process restart ends all active lobbies.
 - Known follow-up gaps: closing a tab can lose a seat if its session token is unavailable; a disconnected player can stall play; there is no lobby leave or kick action; and future powers that modify kills or votes need hooks.
