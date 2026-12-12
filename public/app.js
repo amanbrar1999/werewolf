@@ -3,6 +3,7 @@ const app = document.getElementById('app');
 let S = null;
 let soothsayerFirst = null;
 let masonConfirm = false;
+let armedNomination = null;
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -13,6 +14,16 @@ const phaseCopy = {
   vote: ['Make your choice', 'A majority means more than half of the living players who are not silenced.'],
 };
 
+function nominateTap(id) {
+  // Two taps to nominate, so a fat finger can't accuse someone by accident.
+  if (armedNomination === id) {
+    armedNomination = null;
+    act('nominate', { target: id });
+  } else {
+    armedNomination = id;
+    render();
+  }
+}
 function act(type, extra = {}) {
   socket.emit('act', { type, ...extra }, response => {
     if (response) alert(typeof response === 'string' ? response : response.error || 'Something went wrong.');
@@ -325,7 +336,7 @@ function gameActions() {
   }
   if (phase === 'day') {
     const remaining = Math.max(0, 2 - Number(S.dayEliminations || 0));
-    if (!n) return `<section class="panel"><p class="eyebrow">Day · open discussion</p><h2>Who should face the vote?</h2><p class="lede">Up to two players can be voted out today. ${remaining} ${remaining === 1 ? 'elimination' : 'eliminations'} remaining. A nomination needs a second before voting starts.</p>${me.silenced ? '<div class="notice"><span class="notice-icon">⊘</span><span>You are silenced today. You cannot speak, nominate, second, or vote.</span></div>' : `<div class="choice-grid">${others.map(player => actionChoice(player, 'nominate')).join('')}</div>`}${me.host ? `<div class="rule-line"></div><button class="button full" onclick="act('endDay')">Call night</button>` : ''}</section>`;
+    if (!n) return `<section class="panel"><p class="eyebrow">Day · open discussion</p><h2>Who should face the vote?</h2><p class="lede">Up to two players can be voted out today. ${remaining} ${remaining === 1 ? 'elimination' : 'eliminations'} remaining. A nomination needs a second before voting starts.</p>${me.silenced ? '<div class="notice"><span class="notice-icon">⊘</span><span>You are silenced today. You cannot speak, nominate, second, or vote.</span></div>' : `<div class="choice-grid">${others.map(player => `<button class="choice ${armedNomination === player.id ? 'selected' : ''}" onclick="nominateTap('${player.id}')"><span class="choice-glyph">${player.wolf ? '🐺' : '✦'}</span><span class="choice-name">${esc(player.name)}${armedNomination === player.id ? '<br><span class="choice-note">tap again to nominate</span>' : ''}</span><span class="choice-mark">${armedNomination === player.id ? '⚠' : '→'}</span></button>`).join('')}</div>${armedNomination ? '<p class="footnote">Tap the same player again to confirm the nomination, or tap someone else to change your mind.</p>' : ''}`}${me.host ? `<div class="rule-line"></div><button class="button full" onclick="act('endDay')">Call night</button>` : ''}</section>`;
     const canSecond = me.id !== n.by && me.id !== n.target && !me.silenced;
     return `<section class="panel"><p class="eyebrow">Day · ${remaining} eliminations remaining</p><h2>${findName(n.target)} is nominated.</h2><p class="lede">${findName(n.by)} nominated ${findName(n.target)}. A different player must second it to open the vote.</p><div class="end-banner"><p style="margin:0;color:var(--cream)"><strong>${findName(n.by)}</strong> has named <strong>${findName(n.target)}</strong>.</p></div>${me.silenced ? '<div class="notice" style="margin-top:12px">You are silenced today and cannot second or vote.</div>' : ''}<div class="actions">${canSecond ? `<button class="button primary" onclick="act('second')">Second this nomination</button>` : ''}${!me.silenced && (me.id === n.by || me.host) ? `<button class="button" onclick="act('withdraw')">Withdraw nomination</button>` : ''}</div>${me.host ? `<p class="footnote">You can call night without another vote.</p><button class="button full" onclick="act('endDay')">Call night</button>` : ''}</section>`;
   }
