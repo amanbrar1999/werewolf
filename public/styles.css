@@ -115,7 +115,7 @@ h3 { margin-bottom: 7px; font-size: 20px; }
 .playing-card.pacifist { background: linear-gradient(145deg, #e2ecf2, #b7d0de); }
 .playing-card.lycan { background: linear-gradient(145deg, #d8d2e4, #a99cc4); }
 .playing-card.prince { background: linear-gradient(145deg, #f2e3ba, #dec27e); }
-.playing-card.piedpiper { background: linear-gradient(145deg, #e8d8ee, #c3a3d4); }
+.playing-card.piedpiper { background: linear-gradient(145deg, #b5e0d6, #63b3a1); }
 .playing-card.cursed { background: linear-gradient(145deg, #e4d5d8, #b98f9a); }
 .playing-card.raven { background: linear-gradient(145deg, #cfd4dc, #8e99a8); }
 .playing-card.angel { background: linear-gradient(145deg, #f4ecd8, #e6d3a3); }
@@ -150,7 +150,7 @@ h3 { margin-bottom: 7px; font-size: 20px; }
 .card-illustration.pacifist-art .ink { fill: #46657a; }
 .card-illustration.lycan-art .ink { fill: #4c4266; }
 .card-illustration.prince-art .ink { fill: #8a6d2f; }
-.card-illustration.piedpiper-art .ink { fill: #5e4470; }
+.card-illustration.piedpiper-art .ink { fill: #1f5245; }
 .card-illustration.cursed-art .ink { fill: #63343f; }
 .card-illustration.raven-art .ink { fill: #2e3542; }
 .card-illustration.angel-art .ink { fill: #8a7434; }
