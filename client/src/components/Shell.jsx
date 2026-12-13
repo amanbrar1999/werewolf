@@ -39,7 +39,7 @@ function RoleReference({ g }) {
         <h3>Edge-case rules</h3>
         <div className="role-entry-list">
           {[
-            ['Win precedence', 'Angel (first round) and Tanner (voted out) win on the spot. Last-two Lovers beat the Pied Piper. Piper wins when everyone else living is charmed. Wolves-only left standing is a Werewolves win, even a lone ' + g.roleName('vytlingwolf') + '.'],
+            ['Win precedence', 'If everyone dies, it is a draw — no faction wins, even if the same chain would have triggered another win. Angel (first round) and Tanner (voted out) win on the spot. Last-two Lovers beat the Pied Piper. Piper wins when everyone else living is charmed. Wolves-only left standing is a Werewolves win, even a lone ' + g.roleName('vytlingwolf') + '.'],
             ['Two deaths a day', 'The limit caps total deaths, not just votes. A chain (' + g.roleName('terrorist') + ' explosion, Hunter, lover) may exceed two and completes — then night falls and no more deaths are allowed that day.'],
             ['Parity', 'Werewolves win at parity unless the village can still kill a wolf: wolf-side ' + g.roleName('villageidiot') + ', Tanner/Piper wildcard, or a village Hunter, unused Cutthroat/Witch, ' + g.roleName('knight') + ' (or its pending revenge), Silencer, or Raven.'],
             ['Silence', 'A silenced player cannot speak, nominate, second, vote, bribe, or use daytime powers (Cutthroat, ' + g.roleName('binibro') + ').'],
