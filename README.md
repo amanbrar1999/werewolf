@@ -81,6 +81,7 @@ too. The exceptions are noted.
 | **Seer** | Each night, check one player and learn only whether they're a werewolf. |
 | **Seedhir** (Double Seer) | Each night, check two other players and learn whether each is a werewolf — but exactly one of the two readings is incorrect, and you don't know which. |
 | **Soothsayer** | First night only: pick two players and learn whether they're on the same side — werewolf or not werewolf (Tanner, Minion, and Pied Piper count as not werewolf). |
+| **Mentalist** | Once per game, on any night you choose: pick two players and learn whether they're on the same side — werewolf or not werewolf. Like the Soothsayer, but you choose the night. |
 | **Masons** | Villager-only, always dealt as a pair. The two Masons learn each other's identity on the first night. Nobody may say "Mason" out loud: self-report with the button if you do — a Mason saying it kills both Masons, anyone else dies alone. |
 | **Fox** | Each night, learn if a player or either living neighbor is a werewolf. If none of them is, the power is spent. |
 | **Bodyguard** | Each night, protect one player from the werewolves — yourself included, but never the same person two nights in a row. If the wolves pick your protected player, they survive the night. |

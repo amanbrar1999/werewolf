@@ -49,7 +49,7 @@ function observe(what) { observations.push(what); console.log('  👁 OBSERVE:',
 const NAME_TO_ID = {
   Werewolf: 'werewolf', Villager: 'villager', Tanner: 'tanner', Minion: 'minion',
   Mason: 'mason', 'Pied Piper': 'piedpiper', Seer: 'seer', Bear: 'bear',
-  Soothsayer: 'soothsayer', 'Night Soothsayer': 'nightsoothsayer', Witch: 'witch',
+  Soothsayer: 'soothsayer', Mentalist: 'nightsoothsayer', Witch: 'witch',
   Bodyguard: 'bodyguard', Cupid: 'cupid', Fox: 'fox', 'White Wolf': 'whitewolf',
   'Shovdog Millionaire': 'knight', 'Knight with the Rusty Sword': 'knight',
   'King Vraj': 'villageidiot', 'Village Idiot': 'villageidiot', Pacifist: 'pacifist',
@@ -311,7 +311,7 @@ async function game1(browser) {
   await clickAria(host, 'Add one mason');
   cover('lobby quantities: 3 werewolves, 1 tanner, 1 pied piper, 2 masons');
   for (const p of ['Cupid', 'Vyshnanator', 'Vampire', 'White Wolf', 'Soothsayer',
-    'Night Soothsayer', 'Seer', 'Fox', 'Bodyguard', 'Witch', 'Raven', 'Silencer',
+    'Mentalist', 'Seer', 'Fox', 'Bodyguard', 'Witch', 'Raven', 'Silencer',
     'Binillionaire', 'Vishvegas', 'Cutthroat', 'King Vraj'])
     await togglePower(host, p);
   cover('lobby deck builder: 16 powers toggled on');

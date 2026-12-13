@@ -91,7 +91,7 @@ function checkStateInvariants(room, state, violations) {
   // public; who protected/checked/drained/charmed whom is not.)
   for (const entry of state.log || []) {
     const line = entry.text ?? entry;
-    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|distracted|redirected|Soothsayer .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village|silver bullet to|fired the silver bullet/i.test(line))
+    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|distracted|redirected|(?:Soothsayer|Mentalist) .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village|silver bullet to|fired the silver bullet/i.test(line))
       bad(`secret action in public log: "${line}"`);
   }
 }
@@ -137,7 +137,7 @@ function checkSpectatorInvariants(room, state, violations) {
     bad('raven mark leaked during the night');
   for (const entry of state.log || []) {
     const line = entry.text ?? entry;
-    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|Soothsayer .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village/i.test(line))
+    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|(?:Soothsayer|Mentalist) .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village/i.test(line))
       bad(`secret action in public log: "${line}"`);
   }
 }
