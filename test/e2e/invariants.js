@@ -86,4 +86,50 @@ function checkStateInvariants(room, state, violations) {
   }
 }
 
-module.exports = { checkStateInvariants };
+// Public spectator / TV payloads: deep-scan EVERY key at any depth, in
+// every phase including game over. The TV sits in the room (AirPlay), so
+// it must never carry a card, a private reading, a secret ballot, or even
+// a player id/token — players are referenced by seat only.
+const SPECTATOR_FORBIDDEN_KEYS = new Set([
+  'allegiance', 'power', 'powerName', 'cards', 'me', 'spectate',
+  'gameSummary', 'playByPlay', 'readings', 'seen', 'token', 'id',
+  'wolf', 'pick', 'votes', 'bribedBy', 'targetAllegiance', 'targetPower',
+  'tannerId', 'lover', 'lovers', 'charmed', 'charmCount', 'masons',
+  'wolves', 'drained', 'protectedId', 'protectedIds', 'witchUsed',
+  'lastProtected', 'lastSilenced', 'cutthroatUsed', 'binibroUsed',
+  'binillionaireUsed', 'foxLost', 'shyamsterUsed', 'vyshnanated',
+  'toughGirlWounded', 'step', 'picks', 'settings-powers',
+]);
+function checkSpectatorInvariants(room, state, violations) {
+  const bad = msg => violations.push(`TV spectator (${state.phase}): ${msg}`);
+  if (state.spectator !== true) bad('spectator flag missing');
+  if (state.settings && Object.keys(state.settings).some(k => k !== 'vanillaNames'))
+    bad(`settings leaked beyond vanillaNames: ${Object.keys(state.settings)}`);
+  const walk = (value, path) => {
+    if (!value || typeof value !== 'object') return;
+    for (const [key, child] of Object.entries(value)) {
+      if (SPECTATOR_FORBIDDEN_KEYS.has(key))
+        bad(`forbidden key ${path}.${key}`);
+      walk(child, `${path}.${key}`);
+    }
+  };
+  walk(state, 'state');
+  const json = JSON.stringify(state);
+  for (const p of room.players) {
+    if (p.id && json.includes(p.id)) bad(`player id of ${p.name} leaked`);
+    if (p.token && json.includes(p.token)) bad(`token of ${p.name} leaked`);
+  }
+  if (state.phase !== 'over') {
+    if (state.winner) bad('winner leaked before game over');
+    if (state.publicSummary) bad('publicSummary leaked before game over');
+  }
+  if (state.phase === 'night' && state.ravenMarks?.length)
+    bad('raven mark leaked during the night');
+  for (const entry of state.log || []) {
+    const line = entry.text ?? entry;
+    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|Soothsayer .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village/i.test(line))
+      bad(`secret action in public log: "${line}"`);
+  }
+}
+
+module.exports = { checkStateInvariants, checkSpectatorInvariants };

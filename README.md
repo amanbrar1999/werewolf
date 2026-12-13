@@ -47,6 +47,18 @@ lobbies.
 6. When the game ends, every card is revealed along with a full play-by-play
    of everything that happened.
 
+### Watch on TV
+
+Got a spare screen? Open **Watch on TV** on the home page (or bookmark
+`?spectate=CODE` with your lobby code) on a TV, or AirPlay that tab to one.
+The spectator screen joins with just the lobby code — no seat, no cards —
+and shows only what the whole room already knows, in large type: the phase
+and round, who's alive, the ready check, nominations, the defense and vote
+(ballot count only, never the ballots), the public log, and the narrator's
+last line. It can join in any phase and can never act. Its narrator toggle
+defaults off so it doesn't double-speak with the party leader's device;
+flip it on if the TV should do the talking instead.
+
 ### Winning
 
 - **Villagers** win when no living werewolves remain.

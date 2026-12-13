@@ -51,6 +51,7 @@ function RoleReference({ g }) {
             ['Detectors', 'Every check is binary: werewolf or not. Lycan reads as werewolf; ' + g.roleName('vytlingwolf') + ', Minion, Tanner, Piper, and Masons read as not.'],
             ['Masons', 'You cannot claim to be a Mason. Nobody may say "Mason" out loud during the day or a vote — the party leader reports whoever does. A Mason who says it dooms all Masons; anyone else dies alone.'],
             ['Leader recovery', 'The party leader can restart or end the game in any phase, even mid-night.'],
+            ['Watch on TV', 'Anyone with the lobby code can open the public spectator screen (home page or ?spectate=CODE) in any phase. It has no seat and no cards and only ever shows what the whole room knows — never a card, a ballot, or who bribed.'],
           ].map(([title, text]) => (
             <div className="role-entry" key={title}>
               <strong>{title}</strong><small>{text}</small>

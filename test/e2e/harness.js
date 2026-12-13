@@ -25,7 +25,7 @@ const createView = require('../../server/view');
 const createEngine = require('../../server/engine');
 const registerHandlers = require('../../server/handlers');
 const { POWERS } = require('../../server/powers');
-const { checkStateInvariants } = require('./invariants');
+const { checkStateInvariants, checkSpectatorInvariants } = require('./invariants');
 
 let socketSeq = 0;
 class FakeSocket {
@@ -55,8 +55,11 @@ class Game {
           if (!socket) return;
           const snapshot = structuredClone(payload);
           socket.events.push({ event, payload: snapshot });
-          if (event === 'state' && this.room)
-            checkStateInvariants(this.room, snapshot, this.violations);
+          if (event === 'state' && this.room) {
+            if (snapshot.spectator)
+              checkSpectatorInvariants(this.room, snapshot, this.violations);
+            else checkStateInvariants(this.room, snapshot, this.violations);
+          }
         },
       }),
     };
@@ -92,6 +95,31 @@ class Game {
     const client = { name, socket, reply };
     this.clients.push(client);
     return client;
+  }
+
+  // Public TV spectator: no seat, public payload only (invariants scan
+  // every emitted spectator state at emit time, like player states).
+  spectate(code) {
+    const socket = new FakeSocket(this.io);
+    this.onConnection(socket);
+    let reply;
+    socket.emitFromClient('spectate', { code }, r => { reply = r; });
+    const client = { name: 'TV', socket, reply, spectator: true };
+    this.clients.push(client);
+    return client;
+  }
+  spectatorState(client) {
+    const events = client.socket.events.filter(e => e.event === 'state');
+    return events[events.length - 1]?.payload;
+  }
+  spectatorStates(client) {
+    return client.socket.events.filter(e => e.event === 'state').map(e => e.payload);
+  }
+  spectatorAct(client, type, fields = {}) {
+    let reply;
+    const result = client.socket.emitFromClient('act', { type, ...fields },
+      r => { reply = r; });
+    return { result, reply: () => reply };
   }
 
   // seats: [{allegiance, power?}] in seat order; names P1..Pn unless given.
