@@ -37,6 +37,9 @@ test('client', 'vanilla names replace every pun name in text', async () => {
   assert.equal(applyVanillaText('The Vishvegas spun; King Vraj voted yes.'),
     'The Roulette spun; Village Idiot voted yes.');
   assert.equal(applyVanillaText('Shovdog Millionaire died.'), 'Knight with the Rusty Sword died.');
+  // Prince that was Promised keeps the same name in both modes.
+  assert.equal(roleNameFor(true, 'promisedprince'), 'Prince that was Promised');
+  assert.equal(roleNameFor(false, 'promisedprince'), 'Prince that was Promised');
 });
 
 test('client', 'captions contain no unconverted pun names in vanilla mode', async () => {

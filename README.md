@@ -96,6 +96,7 @@ too. The exceptions are noted.
 | **Raven** | Each night, mark a player. Votes against them count double the next day, and the mark is public. |
 | **Cursed** | Villager only. If the werewolves attack you, you turn into a werewolf instead of dying. |
 | **Prince** | The first time the village votes you out, you survive and are publicly revealed. The second time, you die. |
+| **Prince that was Promised** | Like the Prince — but when you survive that first vote, your allegiance is publicly revealed too. Nothing is revealed before then. The second time, you die. |
 | **Lycan** | Villager only. The Seer reads you as a werewolf, the Bear growls at you, and the Fox smells wolf on you — but you're a villager. |
 | **Pacifist** | Always votes no to eliminate the nominated player. Can land on any allegiance. |
 | **Village Idiot** | Always votes yes to eliminate the nominated player. Can land on any allegiance. |

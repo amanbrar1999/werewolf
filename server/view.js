@@ -71,6 +71,10 @@ module.exports = function createView(io) {
       pick: isWolf && room.step === 'wolves' ? room.picks[p.id] : undefined,
       silenced: (room.silences?.some(s => s.id === p.id) || room.silencedId === p.id) && ['day', 'vote'].includes(room.phase),
       prince: p.princeRevealed || undefined,
+      promisedPrince: p.promisedPrinceRevealed || undefined,
+      // Public only once the Prince that was Promised survives a vote;
+      // nothing about the holder is public before that.
+      publicAllegiance: p.promisedPrinceRevealed ? p.allegiance : undefined,
       cards: over ? [p.allegiance, p.power] : undefined,
     })),
   };
@@ -117,6 +121,9 @@ function spectatorView(room) {
       leader: p === room.players[0],
       silenced: silenced(p),
       prince: p.princeRevealed || undefined,
+      // Revealed only after surviving a vote — public from then on.
+      promisedPrince: p.promisedPrinceRevealed || undefined,
+      publicAllegiance: p.promisedPrinceRevealed ? p.allegiance : undefined,
     })),
     nominations: (room.nominations || []).map(x => ({
       target: seatOf(x.target), by: seatOf(x.by) })),

@@ -155,7 +155,7 @@ class Game {
       alive: seats[i].alive !== false, ready: false, seen: null, readings: [],
       lastPowerActionNight: null, witchUsed: false, cutthroatUsed: false,
       binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
-      foxLost: false, princeRevealed: false, shyamsterUsed: false,
+      foxLost: false, princeRevealed: false, promisedPrinceRevealed: false, shyamsterUsed: false,
       isVyshnanator: false, vyshnanated: null, silversmithGiven: false, lastProtectedId: null,
       lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
       guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0,
