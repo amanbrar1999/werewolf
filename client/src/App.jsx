@@ -4,7 +4,9 @@ import { roleNameFor, vanillaTextFor, applyVanillaText } from './lib/names.js';
 import { soundOn, setSound, playSound } from './lib/audio.js';
 import { diffToasts } from './lib/toasts.js';
 import { applyPhaseTheme } from './lib/theme.js';
-import { speakNarrator, cancelNarrator, preloadNarratorClips } from './lib/narrator.js';
+import { speakNarrator, cancelNarrator, preloadNarratorClips,
+  loadNarratorVoice, storeNarratorVoice,
+  setNarratorVoice as setNarratorVoiceLib } from './lib/narrator.js';
 import { useWakeLock, wakeLockWantedForPhase } from './lib/wakeLock.js';
 import { Home } from './components/Home.jsx';
 import { Lobby } from './components/Lobby.jsx';
@@ -32,6 +34,9 @@ export default function App() {
   // TV narrator is its own preference and defaults OFF: the leader's
   // device already narrates, so the TV must not double-speak by default.
   const [tvNarratorPref, setTvNarratorPref] = useState(() => sessionStorage.getItem('ww_tv_narrator'));
+  // Narrator voice (Southern default / Indian accent) is per-device:
+  // localStorage, shared by the player and TV screens on this device.
+  const [narratorVoice, setNarratorVoiceState] = useState(() => loadNarratorVoice());
   const [watchError, setWatchError] = useState(null);
   // ?spectate=CODE opens the public TV view directly (bookmark it on the
   // TV / AirPlay tab). It wins over any saved player session in this tab.
@@ -149,7 +154,7 @@ export default function App() {
 
   const g = {
     S, roleName, vanillaText, watchError, spectateCode,
-    narratorOn, soundOn: sound, wakeLockActive,
+    narratorOn, narratorVoice, soundOn: sound, wakeLockActive,
     firstPick, setFirstPick,
     armedNomination, armedCutthroat, armedVishvegas, armedMasonReport, armedDrunkReport, armedLeaderAction,
     leaderTab, setLeaderTab, deadTab, setDeadTab,
@@ -165,6 +170,16 @@ export default function App() {
       }
       cancelNarrator();
       if (next) { preloadNarratorClips(); speakNarrator('Narrator on.'); }
+    },
+    setNarratorVoice(voice) {
+      const next = storeNarratorVoice(voice);
+      setNarratorVoiceLib(next);
+      setNarratorVoiceState(next);
+      // Switching voices stops any queued speech in the old voice and
+      // warms only the newly selected pack; preview it when narration
+      // is on so the choice is audible immediately.
+      cancelNarrator();
+      if (narratorOn) { preloadNarratorClips(next); speakNarrator('Narrator on.'); }
     },
     toggleSound() {
       const next = !sound;

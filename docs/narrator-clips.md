@@ -1,13 +1,22 @@
 # Narrator voice clips
 
-Fixed narrator lines play pre-generated mp3 clips in an older Black
-Southern designed voice (style-inspired, not an impersonation of any
-real person). Dynamic sentences with player names fall back to device
-text-to-speech, sentence by sentence (`client/src/lib/narrator.js`).
+Fixed narrator lines play pre-generated mp3 clips. Two narrator voices
+are offered beside the narrator toggle (player header and TV screen):
+Southern (the default; an older Black Southern designed voice,
+style-inspired, not an impersonation of any real person) and an
+Indian-accent option (a deep, resonant Indian English male voice,
+tts voice `avocado_v2:vd2_r8_rep1k_0681_v068_28k_g5k`, "Cautious
+Harbor"). The choice is per-device (`localStorage` key
+`ww_narrator_voice`) and only the selected voice's pack is fetched.
+Dynamic sentences with player names fall back to device
+text-to-speech, sentence by sentence, steered to an en-IN device voice
+when the Indian narrator is selected (`client/src/lib/narrator.js`).
 
 - Clips: packed base64 in `client/public/narrator-clips.json`
-  (~1.4MB; copied to `public/` by the Vite build; commit both).
-  Packed because the GitHub connector cannot push binary files.
+  (Southern, ~2.3MB) and `client/public/narrator-clips-indian.json`
+  (Indian, ~2.2MB), with identical clip keys (copied to `public/` by
+  the Vite build; commit both). Packed because the GitHub connector
+  cannot push binary files.
 - Manifest: `client/src/lib/narratorClips.js` maps exact line text to
   file. Covers every power wake/sleep line in pun and vanilla name
   modes, wolves/Masons/Pied Piper steps, night-falls, Hunter prompt,
@@ -35,7 +44,11 @@ json.dump(pack, open('client/public/narrator-clips.json','w'))
 PY
 ```
 
-Then add the line → file entry to `narratorClips.js`, run
-`npm run build`, and commit `client/` + `public/`. The e2e client
-suite asserts every power wake/sleep line (both name modes) has a clip
-in the pack.
+Then add the line → file entry to `narratorClips.js`, generate the
+same line for the Indian pack (`tts speak --voice
+avocado_v2:vd2_r8_rep1k_0681_v068_28k_g5k --speed 110`, same ffmpeg
+settings, pack into `narrator-clips-indian.json` under the same
+filename), run `npm run build`, and commit `client/` + `public/`. The
+e2e client suite asserts every power wake/sleep line (both name modes)
+has a clip in the pack, and that both voice packs carry exactly the
+manifest's clip keys.
