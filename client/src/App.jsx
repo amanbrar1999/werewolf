@@ -5,6 +5,7 @@ import { soundOn, setSound, playSound } from './lib/audio.js';
 import { diffToasts } from './lib/toasts.js';
 import { applyPhaseTheme } from './lib/theme.js';
 import { speakNarrator, cancelNarrator, preloadNarratorClips } from './lib/narrator.js';
+import { useWakeLock, wakeLockWantedForPhase } from './lib/wakeLock.js';
 import { Home } from './components/Home.jsx';
 import { Lobby } from './components/Lobby.jsx';
 import { Game } from './components/Game.jsx';
@@ -58,6 +59,11 @@ export default function App() {
     : narratorPref !== null ? narratorPref === '1' : !!S?.me?.host;
   const narratorRef = useRef(narratorOn);
   narratorRef.current = narratorOn;
+
+  // Keep every player's screen awake while the game is live (especially
+  // the narrator's — a sleeping leader phone blocks narration); released
+  // in the lobby and at game over. Silent no-op where unsupported.
+  const wakeLockActive = useWakeLock(wakeLockWantedForPhase(S?.phase));
 
   const vanilla = !!S?.settings?.vanillaNames;
   const roleName = id => roleNameFor(vanilla, id);
@@ -141,7 +147,7 @@ export default function App() {
 
   const g = {
     S, roleName, vanillaText, watchError, spectateCode,
-    narratorOn, soundOn: sound,
+    narratorOn, soundOn: sound, wakeLockActive,
     firstPick, setFirstPick,
     armedNomination, armedCutthroat, armedVishvegas, armedMasonReport, armedDrunkReport, armedLeaderAction,
     leaderTab, setLeaderTab, deadTab, setDeadTab,
