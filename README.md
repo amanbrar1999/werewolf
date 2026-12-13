@@ -9,8 +9,13 @@ the moderator.
 
 ```sh
 npm install
+npm run build
 npm start
 ```
+
+The client is React + Vite (`client/`); `npm run build` outputs to
+`public/`, which the server serves. For client development with hot
+reload, run `npm start` in one terminal and `npm run dev` in another.
 
 The game is served at <http://localhost:3000> (set `PORT` to use a different
 port). To play with phones on the same Wi-Fi network, open
