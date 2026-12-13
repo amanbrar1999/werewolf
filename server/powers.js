@@ -1,3 +1,4 @@
+const { randomInt } = require('crypto');
 const { recordSecret } = require('./log');
 const { living, readsWerewolf } = require('./util');
 
@@ -24,6 +25,7 @@ const POWERS = {
     name: 'Distractor', nightOrder: 1, allegiance: 'villager',
     wake: 'Distractor, open your eyes and choose someone to distract.',
     sleep: 'Distractor, close your eyes.',
+    reminder: 'Distractor, make your choice.',
     act(room, actor, target, second, ctx) {
       if (!target || target === actor) return false;
       if (chosenId(ctx, target) === actor.lastDistractedId) return false;
@@ -39,6 +41,7 @@ const POWERS = {
     name: 'Seer', nightOrder: 20,
     wake: 'Seer, open your eyes and choose someone to check.',
     sleep: 'Seer, close your eyes.',
+    reminder: 'Seer, make your choice.',
     act(room, actor, target, second, ctx) {
       if (target === actor) return false;
       actor.seen = `${shown(ctx, target)} is ${readsWerewolf(target) ? '' : 'not '}a werewolf.`;
@@ -57,6 +60,38 @@ const POWERS = {
       return true; // night continues once the Seer taps Done
     },
   },
+  seedhir: {
+    // A Seer who checks two players each night and is told both
+    // readings — but exactly one of the two is guaranteed incorrect,
+    // and the Seedhir does not know which. Same rules as the Seer
+    // otherwise: any allegiance may hold it, targets are two distinct
+    // living players other than the Seedhir, repeats across nights are
+    // allowed, and readings are binary via readsWerewolf (Lycan reads
+    // werewolf, Vytlingwolf/Minion/Tanner/Piper/Mason read not).
+    // Checking a Kamikaze Wolf does NOT trigger it — that card names
+    // the Seer only.
+    name: 'Seedhir', nightOrder: 21,
+    wake: 'Seedhir, open your eyes and choose two players to check.',
+    sleep: 'Seedhir, close your eyes.',
+    reminder: 'Seedhir, make your choice.',
+    act(room, actor, first, second, ctx) {
+      // A distracted Seedhir's two picks both land on the Distractor:
+      // both readings are about the Distractor (exactly one incorrect),
+      // shown under the chosen names so the redirect stays secret.
+      if (!first || !second || first === actor || second === actor ||
+          (first === second && !ctx?.redirected)) return false;
+      const targets = [first, second];
+      const inverted = randomInt(2);
+      const shown = targets.map((target, i) =>
+        readsWerewolf(target) !== (i === inverted));
+      actor.seen = targets.map((target, i) =>
+        `${ctx?.display?.[i]?.name || target.name} is ${shown[i] ? '' : 'not '}a werewolf.`).join(' ') +
+        ' Exactly one of these readings is incorrect.';
+      actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
+      recordSecret(room, `Night ${room.nightNumber}: Seedhir ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen} (the ${targets[inverted].name} reading was the incorrect one.)`);
+      return true; // night continues once the Seedhir taps Done
+    },
+  },
   vyshnanator: {
     // Called every night: night one they copy, then at this same step
     // (and every later night) they perform the stolen power's action.
@@ -67,6 +102,7 @@ const POWERS = {
     // so the table cannot tell whether they are copying or using the power.
     wake: 'Vyshnanator, choose someone to copy or use your ability.',
     sleep: 'Vyshnanator, close your eyes.',
+    reminder: 'Vyshnanator, make your choice.',
     act(room, actor, target, second, ctx) {
       if (!target || target === actor || room.nightNumber !== 1) return false;
       let copied = target.power;
@@ -81,6 +117,7 @@ const POWERS = {
         if (!eligible) copied = null;
       }
       actor.vyshnanated = copied || 'none';
+      if (copied === 'guardianangel') assignGuardianWard(room, actor);
       actor.isVyshnanator = true;
       if (copied) actor.power = copied;
       actor.seen = copied
@@ -103,6 +140,7 @@ const POWERS = {
     name: 'Vampire', nightOrder: 7,
     wake: 'Vampire, open your eyes and choose someone to drain.',
     sleep: 'Vampire, close your eyes.',
+    reminder: 'Vampire, make your choice.',
     act(room, actor, target, second, ctx) {
       if (!target || target === actor) return false;
       room.drainedIds = [...new Set([...(room.drainedIds || []), target.id])];
@@ -132,6 +170,7 @@ const POWERS = {
     name: 'Cupid', nightOrder: 5, firstNightOnly: true,
     wake: 'Cupid, open your eyes and choose two lovers.',
     sleep: 'Cupid, close your eyes.',
+    reminder: 'Cupid, make your choice.',
     act(room, actor, first, second) {
       if (!first || !second || first === second) return false;
       room.lovers = [first.id, second.id];
@@ -143,6 +182,7 @@ const POWERS = {
     name: 'White Wolf', nightOrder: 8, allegiance: 'werewolf',
     wake: 'White Wolf, open your eyes.',
     sleep: 'White Wolf, close your eyes.',
+    reminder: 'White Wolf, make your choice.',
     act(room, actor, target) {
       if (room.nightNumber % 2 !== 0 || !target || target === actor ||
         target.allegiance !== 'werewolf') return false;
@@ -155,6 +195,7 @@ const POWERS = {
     name: 'Soothsayer', nightOrder: 15, firstNightOnly: true,
     wake: 'Soothsayer, open your eyes and choose two players.',
     sleep: 'Soothsayer, close your eyes.',
+    reminder: 'Soothsayer, make your choice.',
     act(room, actor, first, second, ctx) {
       // A distracted Soothsayer's two picks both land on the Distractor:
       // the reading compares the Distractor with themselves (always
@@ -169,10 +210,12 @@ const POWERS = {
       return true;
     },
   },
+  // Internal id stays nightsoothsayer (renamed display: Mentalist, both name modes).
   nightsoothsayer: {
-    name: 'Night Soothsayer', nightOrder: 16,
-    wake: 'Night Soothsayer, open your eyes and choose two players.',
-    sleep: 'Night Soothsayer, close your eyes.',
+    name: 'Mentalist', nightOrder: 16,
+    wake: 'Mentalist, open your eyes and choose two players.',
+    sleep: 'Mentalist, close your eyes.',
+    reminder: 'Mentalist, make your choice.',
     act(room, actor, first, second, ctx) {
       if (actor.shyamsterUsed) return false;
       if (!first || !second || first === actor || second === actor ||
@@ -181,7 +224,7 @@ const POWERS = {
       const group = player => readsWerewolf(player) ? 'werewolf' : 'villager';
       actor.seen = `${shown(ctx, first)} and ${shown(ctx, second, 1)} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
-      recordSecret(room, `Night ${room.nightNumber}: Night Soothsayer ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
+      recordSecret(room, `Night ${room.nightNumber}: Mentalist ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
       return true;
     },
   },
@@ -189,6 +232,7 @@ const POWERS = {
     name: 'Fox', nightOrder: 22,
     wake: 'Fox, open your eyes and choose someone to sniff out.',
     sleep: 'Fox, close your eyes.',
+    reminder: 'Fox, make your choice.',
     act(room, actor, target, second, ctx) {
       if (!target || target === actor || actor.foxLost) return false;
       const circle = living(room).sort((a, b) => a.seat - b.seat);
@@ -209,6 +253,7 @@ const POWERS = {
     name: 'Bodyguard', nightOrder: 25,
     wake: 'Bodyguard, open your eyes and choose someone to protect.',
     sleep: 'Bodyguard, close your eyes.',
+    reminder: 'Bodyguard, make your choice.',
     act(room, actor, target, second, ctx) {
       if (!target || chosenId(ctx, target) === actor.lastProtectedId) return false;
       room.protectedIds = [...new Set([...(room.protectedIds || []), target.id])];
@@ -223,11 +268,13 @@ const POWERS = {
     name: 'Witch', nightOrder: 30,
     wake: 'Witch, open your eyes. You may kill one player, save the village, or keep your potion.',
     sleep: 'Witch, close your eyes.',
+    reminder: 'Witch, make your choice.',
   },
   silencer: {
     name: 'Silencer', nightOrder: 40,
     wake: 'Silencer, open your eyes and choose someone to silence.',
     sleep: 'Silencer, close your eyes.',
+    reminder: 'Silencer, make your choice.',
     act(room, actor, target, second, ctx) {
       if (!target || chosenId(ctx, target) === actor.lastSilencedId) return false;
       room.silences = [...(room.silences || []).filter(s => s.by !== actor.id),
@@ -269,6 +316,14 @@ const POWERS = {
   prince: {
     name: 'Prince', passive: true,
   },
+  promisedprince: {
+    // Like the Prince, but surviving the first vote publicly reveals
+    // BOTH the power and the holder's allegiance. Identical to the
+    // Prince (nothing public) until that survival. Any allegiance.
+    name: 'Prince that was Promised', nightOrder: 95, passive: true,
+    wake: 'Prince that was Promised, open your eyes.',
+    sleep: 'Prince that was Promised, close your eyes.',
+  },
   diseased: {
     name: 'Diseased', passive: true, notWerewolf: true,
   },
@@ -279,6 +334,7 @@ const POWERS = {
     name: 'Raven', nightOrder: 35,
     wake: 'Raven, open your eyes and choose someone to mark.',
     sleep: 'Raven, close your eyes.',
+    reminder: 'Raven, make your choice.',
     act(room, actor, target) {
       if (!target || target === actor) return false;
       room.ravenMarks = [...new Set([...(room.ravenMarks || []), target.id])];
@@ -290,6 +346,45 @@ const POWERS = {
   cursed: {
     name: 'Cursed', passive: true, allegiance: 'villager',
   },
+  medium: {
+    // No act(): the Medium does not choose a target. During this step
+    // each dead player may signal a gesture (and optionally point at a
+    // living player); the Medium only receives. See handlers.js
+    // 'mediumSignal'. The step is called every night the Medium is in
+    // setup, alive or dead, with the usual randomized pause.
+    name: 'Medium', nightOrder: 45, allegiance: 'villager',
+    wake: 'Medium, open your eyes and listen to the dead.',
+    sleep: 'Medium, close your eyes.',
+    reminder: 'Medium, make your choice.',
+  },
+  guardianangel: {
+    // Passive: the ward is assigned at the deal (or when copied) and the
+    // heal triggers automatically on the ward's first death. Wake/sleep
+    // lines exist for narrator-clip completeness like other passives;
+    // passive powers are never called at night.
+    name: 'Guardian Angel', nightOrder: 95, passive: true, allegiance: 'villager',
+    wake: 'Guardian Angel, open your eyes and learn who you are guarding.',
+    sleep: 'Guardian Angel, close your eyes.',
+  },
+  silversmith: {
+    // Villager-only. Night one only: give one other player a silver
+    // bullet. The bullet step itself is called last every night by the
+    // engine (after the Pied Piper), whether or not a bullet is live.
+    name: 'Silversmith', nightOrder: 12, firstNightOnly: true, allegiance: 'villager',
+    wake: 'Silversmith, open your eyes and choose someone to receive the silver bullet.',
+    sleep: 'Silversmith, close your eyes.',
+    reminder: 'Silversmith, make your choice.',
+    act(room, actor, target, second, ctx) {
+      if (!target || target === actor || room.nightNumber !== 1 || actor.silversmithGiven) return false;
+      actor.silversmithGiven = true;
+      room.silverBullets = [...(room.silverBullets || []),
+        { holderId: target.id, byId: actor.id, spent: false }];
+      actor.seen = `You gave the silver bullet to ${shown(ctx, target)}. They may shoot one player on any night, or hold it.`;
+      actor.readings.push({ power: 'silversmith', night: room.nightNumber, text: actor.seen });
+      recordSecret(room, `Night ${room.nightNumber}: Key moment: Silversmith ${actor.name} gave the silver bullet to ${target.name}.`, { key: true });
+      return true;
+    },
+  },
   villagedrunk: {
     // Passive, villager-only (Masons eligible, like the other villager-only
     // powers). No night call. During the day the Drunk may only gesture and
@@ -299,4 +394,45 @@ const POWERS = {
   },
 };
 
-module.exports = { POWERS };
+// Reminder lines for night steps that are not powers. The engine speaks
+// these (via the usual 'say' broadcast) every REMINDER_MS while the step
+// is still open; see engine.js startNightReminder. Masons is an automatic
+// step that resolves within the sampled pause, so its reminder normally
+// never fires — it exists so the line/clip are ready if that ever changes.
+const STEP_REMINDERS = {
+  wolves: 'Werewolves, choose a victim.',
+  wolvesReady: 'Werewolves, tap ready when you know your pack.',
+  masons: 'Masons, recognize each other.',
+  piedpiper: 'Pied Piper, choose two players to charm.',
+  silverbullet: 'Silver bullet holder, make your choice.',
+};
+
+// Assign a Guardian Angel a random other villager-side ward (Villager or
+// Mason allegiance at assignment time). The Guardian privately knows the
+// ward; nobody else learns the pairing until the game ends (or they die
+// and spectate). Returns the ward, or null if no eligible ward exists.
+function assignGuardianWard(room, guardian) {
+  if (guardian.guardianWardId) {
+    return room.players.find(p => p.id === guardian.guardianWardId) || null;
+  }
+  const pool = room.players.filter(p => p !== guardian &&
+    ['villager', 'mason'].includes(p.allegiance));
+  if (!pool.length) return null;
+  const ward = pool[randomInt(pool.length)];
+  guardian.guardianWardId = ward.id;
+  guardian.guardianHealUsed = false;
+  recordSecret(room,
+    `Key moment: Guardian Angel ${guardian.name} was assigned to guard ${ward.name}.`,
+    { key: true });
+  return ward;
+}
+
+function assignGuardianWards(room) {
+  for (const guardian of room.players.filter(p => p.power === 'guardianangel'))
+    assignGuardianWard(room, guardian);
+}
+
+// Gestures a dead player may signal to the Medium.
+const MEDIUM_GESTURES = ['👉', '👍', '👎', '🐺', '⚠️', '❤️', '🤷'];
+
+module.exports = { POWERS, STEP_REMINDERS, MEDIUM_GESTURES, assignGuardianWard, assignGuardianWards };

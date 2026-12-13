@@ -1,16 +1,16 @@
 const { randomUUID, randomInt } = require('crypto');
-const { POWERS } = require('./powers');
+const { POWERS, MEDIUM_GESTURES, assignGuardianWards } = require('./powers');
 const { recordSecret, recordPublicEvent } = require('./log');
 const { shuffle, living, wolves, isSilenced, areAdjacent, isDrained, pushLog } = require('./util');
 
 // Socket handlers: joining/reconnecting and every player action.
 module.exports = function registerHandlers({ io, rooms, update, engine }) {
-  const { night, resolveVote, resolveDeaths, checkWin, revealGameSummary, emitSound } = engine;
+  const { night, resolveVote, resolveDeaths, announceDeathStories, checkWin, revealGameSummary, emitSound } = engine;
 
   // Distractor redirect, resolved generically at action-target
   // resolution: a distracted actor's chosen target(s) land on the
   // Distractor instead. Applies to every targeted night action — Seer,
-  // Fox, Soothsayer/Night Soothsayer (both picks), Vampire drain,
+  // Fox, Soothsayer/Mentalist (both picks), Vampire drain,
   // Bodyguard, Silencer, Raven, Witch kill, Pied Piper charm (both
   // picks, de-duplicated), Vyshnanator copy, and another Distractor.
   // Documented exceptions, never redirected:
@@ -50,7 +50,31 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       recordSecret(room, `Night ${room.nightNumber}: ${actor.name} was distracted by ${distractor.name}, but the ${label} cannot be distracted.`);
   }
   io.on('connection', socket => {
-    let room, me;
+    let room, me, spectatorRoom;
+
+    const leaveSpectator = () => {
+      spectatorRoom?.spectators?.delete(socket.id);
+      spectatorRoom = null;
+    };
+    socket.on('disconnect', leaveSpectator);
+
+    // Public spectator / TV display: watch a lobby by code with no seat
+    // and no cards, in any phase. Spectators receive only the public
+    // view (server/view.js spectatorView) and can never act.
+    socket.on('spectate', ({ code } = {}, reply = () => {}) => {
+      code = String(code || '').trim().toUpperCase();
+      if (!code) return reply({ error: 'Enter the lobby code to watch.' });
+      const target = rooms.get(code);
+      if (!target) return reply({ error: 'No lobby has that code.' });
+      if (me && me.socket === socket.id)
+        return reply({ error: 'You already have a seat in this game. Open the TV view in a separate tab or device.' });
+      leaveSpectator();
+      target.spectators = target.spectators || new Set();
+      target.spectators.add(socket.id);
+      spectatorRoom = target;
+      reply({ code: target.code, spectator: true });
+      update(target);
+    });
 
     socket.on('join', ({ name, code, token } = {}, reply = () => {}) => {
       name = String(name || '').trim().slice(0, 20);
@@ -73,24 +97,27 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         if (!room) {
           do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[randomInt(23)]).join('');
           while (rooms.has(code));
-          room = { code, players: [], phase: 'lobby', log: [], picks: {},
+          room = { code, players: [], spectators: new Set(), narratorPrompt: null, phase: 'lobby', log: [], picks: {},
             settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, powers: {
-              seer: 1, bear: 0, soothsayer: 0, nightsoothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
-              silencer: 0, hunter: 0, distractor: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, villagedrunk: 0,
+              seer: 1, seedhir: 0, bear: 0, soothsayer: 0, nightsoothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, promisedprince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
+              silencer: 0, hunter: 0, distractor: 0, silversmith: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, villagedrunk: 0, guardianangel: 0, medium: 0,
             } } };
           rooms.set(code, room);
         }
         me = { id: randomUUID(), token: randomUUID(), name, seat: room.players.length, alive: true };
         room.players.push(me);
       }
+      leaveSpectator();
       me.socket = socket.id;
       reply({ code: room.code, token: me.token });
       update(room);
     });
 
     socket.on('act', async ({ type, target, target2, value } = {}, reply = () => {}) => {
+      // Spectators have no seat and cannot act, whatever they send.
+      if (!me) return reply({ error: 'Spectators cannot act.' });
       // A token can reconnect on a new socket. The old connection must lose control.
-      if (!me || me.socket !== socket.id) return;
+      if (me.socket !== socket.id) return;
       const host = me === room.players[0];
       const t = room.players.find(p => p.id === target && p.alive);
       const n = room.nomination;
@@ -130,11 +157,46 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           Object.assign(room, { phase: 'lobby', winner: null, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [], log: [],
             dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
             protectedId: null, protectedIds: [], silences: [], drainedId: null, drainedIds: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null,
-            playByPlay: [], gameSummary: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0 });
+            playByPlay: [], gameSummary: null, narratorPrompt: null, silverBullets: [], charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0, mediumSubmissions: [], lastDeathStoryIndex: null });
           room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
-            foxLost: false, princeRevealed: false, shyamsterUsed: false, isVyshnanator: false, vyshnanated: null,
-            seen: null, readings: [], lastPowerActionNight: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null }));
+            foxLost: false, princeRevealed: false, promisedPrinceRevealed: false, shyamsterUsed: false, silversmithGiven: false, isVyshnanator: false, vyshnanated: null,
+            seen: null, readings: [], lastPowerActionNight: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
+            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0 }));
+        }
+        update(room);
+        return;
+      }
+      if (type === 'mediumSignal') {
+        // Only during the Medium step, only dead players, one signal per
+        // dead player per night (revisable until the step ends): a gesture
+        // plus an optional point at a living player. The Medium sees each
+        // signal live with the dead player's name; there is no reply.
+        if (room.phase === 'night' && room.step === 'medium' && !me.alive &&
+            MEDIUM_GESTURES.includes(value) && (!target || t)) {
+          room.mediumSubmissions = room.mediumSubmissions || [];
+          const existing = room.mediumSubmissions.find(
+            x => x.night === room.nightNumber && x.fromId === me.id);
+          const signal = { night: room.nightNumber, fromId: me.id, fromName: me.name,
+            gesture: value, targetId: t?.id || null, targetName: t?.name || null };
+          if (existing) Object.assign(existing, signal);
+          else room.mediumSubmissions.push(signal);
+          recordSecret(room,
+            `Night ${room.nightNumber}: Dead player ${me.name} signaled ${value}${t ? ` toward ${t.name}` : ''} to the Medium${existing ? ' (updated)' : ''}.`);
+          // Deliver live to every Medium holder who is not drained tonight
+          // (a drained Medium receives nothing that night, ever). Dead
+          // Mediums still receive — they spectate with full info anyway —
+          // and the step runs whether the Medium is alive or dead, so
+          // timing never leaks their status.
+          for (const receiver of room.players.filter(p =>
+              p.power === 'medium' && !isDrained(room, p))) {
+            receiver.mediumMessages = receiver.mediumMessages || [];
+            const inbox = receiver.mediumMessages.find(
+              x => x.night === signal.night && x.fromId === signal.fromId);
+            if (inbox) Object.assign(inbox, signal);
+            else receiver.mediumMessages.push({ ...signal });
+            receiver.mediumSignalSeq = (receiver.mediumSignalSeq || 0) + 1;
+          }
         }
         update(room);
         return;
@@ -156,37 +218,103 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           room.nomination = null; room.nominations = [];
           room.phase = 'day';
           await resolveDeaths(room, [{ id: victim.id, cause: 'Vishvegas roulette',
-            message: `${victim.name} was taken by the Vishvegas's wheel.` }], async killed => {
+            message: `${victim.name} was taken by the Vishvegas's wheel.` }], async (killed, stories) => {
             room.dayEliminations = (room.dayEliminations || 0) + killed.length;
+            let goNight = false;
             if (!checkWin(room)) {
               room.phase = 'day';
-              if (room.dayEliminations >= 2) return night(room);
+              goNight = room.dayEliminations >= 2;
             }
             update(room);
+            announceDeathStories(room, stories,
+              stories.map(story => story.message).filter(Boolean).join(' '),
+              { announceWinner: true });
+            if (goNight) return night(room);
           });
         }
         update(room);
         return;
       }
       if (type === 'cutthroat') {
+        // Usable in discussion, during a defense, and mid-vote. Unlike
+        // Vishvegas (which cancels the vote), a strike only interrupts
+        // play for its death chains — the defense/vote then continues
+        // with the dead removed, unless the vote target died (moot) or
+        // the day's death cap / a win ends things first.
         if (me.alive && !isSilenced(room, me) && me.power === 'cutthroat' && !me.cutthroatUsed && t && t !== me &&
-            ['day', 'vote'].includes(room.phase) && areAdjacent(room, me, t) && (room.dayEliminations || 0) < 2) {
+            ['day', 'vote'].includes(room.phase) && room.step !== 'hunter' &&
+            areAdjacent(room, me, t) && (room.dayEliminations || 0) < 2) {
           me.cutthroatUsed = true;
-          {
-            recordSecret(room, `Day ${room.nightNumber}: Key moment: Cutthroat ${me.name} killed adjacent player ${t.name}.`, { key: true });
-            room.nomination = null;
-            room.phase = 'day';
-            await resolveDeaths(room, [{ id: t.id, cause: 'Cutthroat', message: `${t.name} was killed by the Cutthroat.` }], async killed => {
-              // Daytime deaths count toward the two-deaths-per-day limit,
-              // including Hunter/lover chains the kill sets off.
-              room.dayEliminations = (room.dayEliminations || 0) + killed.length;
-              if (!checkWin(room)) {
-                room.phase = 'day';
-                if (room.dayEliminations >= 2) return night(room);
-              }
+          recordSecret(room, `Day ${room.nightNumber}: Key moment: Cutthroat ${me.name} killed adjacent player ${t.name}.`, { key: true });
+          const nomination = room.nomination;
+          const wasDefense = room.phase === 'vote' && nomination && !nomination.started;
+          const aliveBefore = new Set(living(room).map(p => p.id));
+          await resolveDeaths(room, [{ id: t.id, cause: 'Cutthroat', message: `${t.name} was killed by the Cutthroat.` }], async (killed, stories) => {
+            // Daytime deaths count toward the two-deaths-per-day total
+            // cap, including Hunter/Terrorist/lover chains. A chain may
+            // exceed two and completes; then night falls.
+            room.dayEliminations = (room.dayEliminations || 0) + killed.length;
+            const announce = () => announceDeathStories(room, stories,
+              stories.map(story => story.message).filter(Boolean).join(' '),
+              { announceWinner: true });
+            const deadIds = new Set([...aliveBefore].filter(id =>
+              !room.players.find(p => p.id === id)?.alive));
+            // Open (unseconded) nominations by or against the dead lapse;
+            // the rest stay open for discussion.
+            room.nominations = (room.nominations || []).filter(x =>
+              !deadIds.has(x.by) && !deadIds.has(x.target));
+            // A Raven mark on a dead player is moot.
+            if (room.ravenMarks) room.ravenMarks = room.ravenMarks.filter(id => !deadIds.has(id));
+            if (room.ravenMark && deadIds.has(room.ravenMark)) room.ravenMark = null;
+            if (checkWin(room)) {
+              room.nomination = null; room.nominations = [];
               update(room);
-            });
-          }
+              announce();
+              return;
+            }
+            if (room.dayEliminations >= 2) {
+              room.nomination = null; room.nominations = [];
+              update(room);
+              announce();
+              return night(room);
+            }
+            if (nomination && deadIds.has(nomination.target)) {
+              // The defender / vote target died: the vote is moot.
+              // Cancel it, clear nominations, back to discussion.
+              const targetName = room.players.find(p => p.id === nomination.target)?.name;
+              recordPublicEvent(room, `Day ${room.nightNumber}: ${targetName} died, so the ${wasDefense ? 'defense' : 'vote'} on them is cancelled and the village returns to discussion.`);
+              pushLog(room, `${targetName} died — the ${wasDefense ? 'defense' : 'vote'} on them is cancelled. Back to discussion.`);
+              room.nomination = null;
+              room.nominations = [];
+              room.phase = 'day';
+              update(room);
+              announce();
+              return;
+            }
+            if (nomination) {
+              // Defense/vote continues. Dead voters' ballots are removed
+              // (forced King Vraj/Pacifist ballots included); a dead
+              // briber's bribe goes with their ballot, cast or not, so
+              // the weighted threshold recomputes over the living,
+              // non-silenced voters only. A dead nominator/seconder does
+              // not cancel anything — they are history; the leader can
+              // still start/dismiss a defense or let the vote finish.
+              for (const id of deadIds) delete nomination.votes[id];
+              if (nomination.bribedBy && deadIds.has(nomination.bribedBy))
+                delete nomination.bribedBy;
+              room.nomination = nomination;
+              room.phase = 'vote';
+              update(room);
+              announce();
+              // If everyone still eligible has already voted, the strike
+              // completes the ballot box: resolve now at the new threshold.
+              if (nomination.started) await resolveVote(room);
+              return;
+            }
+            room.phase = 'day';
+            update(room);
+            announce();
+          });
         }
         update(room);
         return;
@@ -214,13 +342,18 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           await resolveDeaths(room, doomed.map(p => ({
             id: p.id, cause: 'Said "Mason"',
             message: `${p.name} died for saying "Mason".`,
-          })), async killed => {
+          })), async (killed, stories) => {
             room.dayEliminations = (room.dayEliminations || 0) + killed.length;
+            let goNight = false;
             if (!checkWin(room)) {
               room.phase = 'day';
-              if (room.dayEliminations >= 2) return night(room);
+              goNight = room.dayEliminations >= 2;
             }
             update(room);
+            announceDeathStories(room, stories,
+              stories.map(story => story.message).filter(Boolean).join(' '),
+              { announceWinner: true });
+            if (goNight) return night(room);
           });
         }
         update(room);
@@ -283,6 +416,10 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           total + (enabled && POWERS[id].allegiance === 'werewolf' ? 1 : 0), 0);
         if (wolfPowerCount > w)
           return reply('There must be at least one Werewolf for every wolf-only power.');
+        // A Guardian Angel needs another villager-side player to guard:
+        // at least two Villager/Mason allegiance cards in the deck.
+        if (powers.guardianangel && count - w - tanners - minions - piedpiper < 2)
+          return reply('The Guardian Angel needs another Villager or Mason to guard — add a villager-side card.');
         const powerCardCount = Object.entries(powers).reduce((total, [id, enabled]) =>
           total + (enabled ? 1 : 0), 0);
         // The Pied Piper never receives an additional power card, so the
@@ -319,8 +456,9 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         room.players.forEach((p, i) => Object.assign(p,
           { allegiance: sides[i], power: null, alive: true, ready: false, seen: null,
             readings: [], lastPowerActionNight: null,
-            witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, shyamsterUsed: false,
-            isVyshnanator: false, vyshnanated: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null }));
+            witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, promisedPrinceRevealed: false, shyamsterUsed: false, silversmithGiven: false,
+            isVyshnanator: false, vyshnanated: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
+            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0 }));
         const powerRecipients = shuffle(room.players.filter(p => p.allegiance !== 'piedpiper'));
         const selectedPowerIds = Object.keys(powers).filter(id => powers[id])
           .sort((a, b) => Number(!!(POWERS[b].allegiance || POWERS[b].notWerewolf)) - Number(!!(POWERS[a].allegiance || POWERS[a].notWerewolf)));
@@ -336,11 +474,12 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           recipient.power = id;
           powerRecipients.splice(powerRecipients.indexOf(recipient), 1);
         }
+        assignGuardianWards(room);
         room.masons = room.players.filter(p => p.allegiance === 'mason').map(p => p.id);
         emitSound(room, 'deal');
-        Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
-          dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null,
-          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null });
+        Object.assign(room, { phase: 'reveal', log: [], winner: null, narratorPrompt: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
+          dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null, silverBullets: [],
+          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null, mediumSubmissions: [], lastDeathStoryIndex: null });
       } else if (type === 'ready' && room.phase === 'reveal') {
         me.ready = true;
         if (room.players.every(p => p.ready)) return night(room);
@@ -398,6 +537,23 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             me.lastPiperNight = room.nightNumber;
             room.done?.();
           }
+        } else if (type === 'silverbullet' && room.step === 'silverbullet' && t && t !== me &&
+            !isDrained(room, me) &&
+            room.silverBullets?.some(b => !b.spent && b.holderId === me.id)) {
+          // One shot per night: spending closes the step even if the
+          // holder somehow holds a second bullet (copied Silversmith).
+          // A distracted holder's shot lands on the Distractor, like
+          // every other targeted night action.
+          const r = redirectTarget(room, me, t);
+          room.silverBullets.find(b => !b.spent && b.holderId === me.id).spent = true;
+          room.nightDeaths.push({ id: r.effective.id, cause: 'Silver bullet' });
+          recordSecret(room, `Night ${room.nightNumber}: Key moment: ${me.name} fired the silver bullet at ${r.effective.name}.`, { key: true });
+          logRedirects(room, me, 'silver bullet shot', [r]);
+          room.done?.();
+        } else if (type === 'done' && room.step === 'silverbullet' &&
+            room.silverBullets?.some(b => !b.spent && b.holderId === me.id)) {
+          recordSecret(room, `Night ${room.nightNumber}: ${me.name} held the silver bullet.`);
+          room.done?.();
         } else if (type === 'witch' && me.power === 'witch' && !me.witchUsed && !isDrained(room, me) &&
             (me.isVyshnanator ? room.step === 'vyshnanator' : room.step === 'witch')) {
           if (value === 'save') {
@@ -420,8 +576,12 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             (me.isVyshnanator || me.power === 'vyshnanator'
               ? room.step === 'vyshnanator'
               : room.step === me.power) &&
-            (room.step === 'vyshnanator' || me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' || me.power === 'nightsoothsayer' || isDrained(room, me) ||
+            (room.step === 'vyshnanator' || me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' || me.power === 'nightsoothsayer' || me.power === 'silversmith' || me.power === 'medium' || isDrained(room, me) ||
             (me.power === 'fox' && me.foxLost) ||
+            // Seedhir needs two distinct other living players; with
+            // fewer than that left there is no reading to take, so the
+            // step can be closed (it is still called every night).
+            (me.power === 'seedhir' && living(room).length < 3) ||
             // Distractor with nobody new to distract (only last night's
             // target remains) may close their eyes instead of stalling.
             (me.power === 'distractor' && !living(room).some(p =>

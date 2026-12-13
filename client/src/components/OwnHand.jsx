@@ -47,6 +47,17 @@ export function OwnHand({ g }) {
         <Notice icon="◈" style={{ marginTop: 12 }}>
           Your fellow Mason{masonNames.length === 1 ? ' is' : 's are'} {masonNames.join(', ')}.</Notice>
       ) : null}
+      {S.me.power === 'guardianangel' ? (
+        <Notice icon="🪽" style={{ marginTop: 12 }}>
+          {S.me.guardianWardId
+            ? <>Your ward is <strong>{nameOf(S.me.guardianWardId) || 'someone'}</strong>.{' '}
+                {S.me.guardianHealUsed
+                  ? 'Your heal has been spent saving them once.'
+                  : 'Your one automatic heal will negate their first death, whatever the cause.'}{' '}
+                If they are alive at the end, you additionally win — even if you die.</>
+            : 'You have no ward to guard in this game.'}
+        </Notice>
+      ) : null}
       {S.me.power === 'shyamster' ? (
         <Notice icon="🎭" style={{ marginTop: 12 }}>
           {S.me.tannerId
@@ -63,6 +74,12 @@ export function OwnHand({ g }) {
                 If everyone living is charmed, the Piper wins.</>
             : 'You have been charmed by the Pied Piper. If everyone living is charmed, the Piper wins.'}</Notice>
       ) : null}
+      {S.me.silverBulletCount > 0 ? (
+        <Notice icon="✦" style={{ marginTop: 12 }}>
+          You hold {S.me.silverBulletCount === 1 ? 'a silver bullet' : `${S.me.silverBulletCount} silver bullets`}.
+          On any night, when the silver bullet holder is called last, you may shoot one player or hold.
+          If you die holding it, it is lost.</Notice>
+      ) : null}
       {loverName ? (
         <Notice icon="💘" style={{ marginTop: 12 }}>
           You and <strong>{loverName}</strong> are lovers. If one of you dies, the other dies too.
@@ -76,6 +93,16 @@ export function OwnHand({ g }) {
       {S.me.allegiance === 'werewolf' ? (
         <Notice icon="🐺" style={{ marginTop: 12 }}>
           {packNames.length ? `Your pack: ${packNames.join(', ')}.` : 'You are the only werewolf.'}</Notice>
+      ) : null}
+      {S.me.power === 'medium' && (S.me.mediumMessages || []).length ? (
+        <div className="reading-list" aria-label="Signals from the dead">
+          <p className="hand-label" style={{ margin: 0 }}>Signals from the dead</p>
+          {S.me.mediumMessages.map((message, i) => (
+            <div className="reading-row" key={i}>
+              <strong>Night {Number(message.night)} · {message.fromName}</strong>
+              {message.gesture}{message.targetName ? ` toward ${message.targetName}` : ''}</div>
+          ))}
+        </div>
       ) : null}
       {readings.length ? (
         <div className="reading-list" aria-label="Your private role readings">

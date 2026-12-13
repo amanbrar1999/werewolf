@@ -7,9 +7,11 @@ export function Home({ g }) {
   const [createName, setCreateName] = useState(() => sessionStorage.getItem('ww_name') || '');
   const [joinName, setJoinName] = useState(() => sessionStorage.getItem('ww_name') || '');
   const [code, setCode] = useState('');
+  const [watchCode, setWatchCode] = useState(() => g.spectateCode || '');
   const createRef = useRef(null);
   const joinRef = useRef(null);
   const codeRef = useRef(null);
+  const watchRef = useRef(null);
 
   function join(create) {
     const name = (create ? createName : joinName).trim();
@@ -25,6 +27,16 @@ export function Home({ g }) {
     });
   }
   const enter = create => e => { if (e.key === 'Enter') join(create); };
+
+  // Public TV view: no name, no seat, no cards — just the lobby code.
+  function watch() {
+    const lobbyCode = watchCode.trim().toUpperCase();
+    if (!lobbyCode) { watchRef.current?.focus(); return; }
+    ensureAudio();
+    socket.emit('spectate', { code: lobbyCode }, response => {
+      if (response.error) alert(response.error);
+    });
+  }
 
   return (
     <Shell g={g}>
@@ -61,6 +73,24 @@ export function Home({ g }) {
           <p className="footnote">Disconnected? Join again with the same name and lobby code to reclaim your seat, even mid-game.</p>
         </section>
       </div>
+      <section className="panel watch-card">
+        <p className="eyebrow">Watch on TV</p><h2>Put the village on the big screen</h2>
+        <p className="lede">Open this on a TV or AirPlay it to one. The spectator screen
+          shows only what the whole room knows — phase, seats, nominations, votes and the
+          public log. No seat, no cards, and it can join in any phase.
+          Tip: bookmark <code>?spectate=CODE</code> on the TV.</p>
+        {g.watchError ? <p className="footnote watch-error">{g.watchError}</p> : null}
+        <div className="watch-row">
+          <div className="field"><label htmlFor="watch-code">Lobby code</label>
+            <input className="input" id="watch-code" maxLength="4" autoComplete="off"
+              placeholder="e.g. MOON" style={{ textTransform: 'uppercase', letterSpacing: '.18em' }}
+              value={watchCode} ref={watchRef}
+              onChange={e => setWatchCode(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') watch(); }} /></div>
+          <button className="button primary" onClick={watch}>
+            📺 Watch on TV <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
       <p className="footnote">For the best experience, each player should use a separate browser tab or phone.</p>
     </Shell>
   );
