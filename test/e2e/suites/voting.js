@@ -75,8 +75,17 @@ test('voting', 'raven +2 and bribe +2/+2 weighted threshold; bribe anonymous', a
   for (const p of g.room.players) g.act(p.name, 'vote', { value: ['P2', 'P3'].includes(p.name) });
   await tick(5);
   assert.ok(g.player('P1').alive, 'bribe weight miscounted (4 of 10 passed)');
-  assert.match(g.stateOf('P3').log.join('\n'), /\+ 2 bribed votes/);
-  assert.doesNotMatch(g.stateOf('P3').log.join('\n'), /P2 bribed|Binillionaire P2/);
+  assert.match(g.stateOf('P3').log.map(l => l.text).join('\n'), /\+ 2 bribed votes/);
+  assert.doesNotMatch(g.stateOf('P3').log.map(l => l.text).join('\n'), /P2 bribed|Binillionaire P2/);
+  // Village log entry labels who voted yes/no for color-coded display;
+  // bribe weight present, briber never named.
+  const entry = g.stateOf('P3').log.find(l => l.vote);
+  assert.ok(entry, 'vote log entry missing ballot breakdown');
+  assert.deepEqual(entry.vote.yes, ['P2', 'P3']);
+  assert.deepEqual(entry.vote.no, ['P1', 'P4', 'P5', 'P6', 'P7', 'P8']);
+  assert.equal(entry.vote.bribeBonus, 2);
+  assert.match(entry.text, /Yes: P2, P3\. No: P1, P4, P5, P6, P7, P8\./);
+  assert.equal(JSON.stringify(entry).includes('bribedBy'), false);
   g.assertNoViolations();
 });
 

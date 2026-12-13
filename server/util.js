@@ -32,10 +32,16 @@ function isSilenced(room, player) {
   return (room.silences?.some(s => s.id === player.id) || room.silencedId === player.id) && ['day', 'vote'].includes(room.phase);
 }
 
+// Public "From the village" log entries are structured: { text, vote? }.
+// Vote entries carry the revealed ballot breakdown so the client can
+// render labeled, color-coded Yes/No voter lists.
+const pushLog = (room, text, vote) =>
+  room.log.unshift(vote ? { text, vote } : { text });
+
 const isDrained = (room, player) =>
   (room.drainedIds?.includes(player.id) || room.drainedId === player.id);
 
-module.exports = { readsWerewolf, isDrained,
+module.exports = { readsWerewolf, isDrained, pushLog,
   sleep, promptPause, closePromptPause, deadRolePause, deadRoleJitter,
   shuffle, living, wolves, areAdjacent, isSilenced,
 };

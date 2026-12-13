@@ -1,7 +1,7 @@
 const { randomUUID, randomInt } = require('crypto');
 const { POWERS } = require('./powers');
 const { recordSecret, recordPublicEvent } = require('./log');
-const { shuffle, living, wolves, isSilenced, areAdjacent, isDrained } = require('./util');
+const { shuffle, living, wolves, isSilenced, areAdjacent, isDrained, pushLog } = require('./util');
 
 // Socket handlers: joining/reconnecting and every player action.
 module.exports = function registerHandlers({ io, rooms, update, engine }) {
@@ -109,7 +109,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           const pool = room.players.filter(p => p.alive);
           const victim = pool[randomInt(pool.length)];
           recordPublicEvent(room, `Day ${room.nightNumber}: The Vishvegas spun the wheel and it landed on ${victim.name}.`);
-          room.log.unshift(`🎰 The Vishvegas spun the wheel… it landed on ${victim.name}.`);
+          pushLog(room, `🎰 The Vishvegas spun the wheel… it landed on ${victim.name}.`);
           room.nomination = null; room.nominations = [];
           room.phase = 'day';
           await resolveDeaths(room, [{ id: victim.id, cause: 'Vishvegas roulette',
@@ -162,7 +162,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           recordPublicEvent(room, isMason
             ? `Day ${room.nightNumber}: ${me2.name} said "Mason" — both Masons die.`
             : `Day ${room.nightNumber}: ${me2.name} said "Mason" and died.`);
-          room.log.unshift(isMason
+          pushLog(room, isMason
             ? `${me2.name} said "Mason" — both Masons die.`
             : `${me2.name} said "Mason" and died.`);
           emitSound(room, 'vote-out');

@@ -1,5 +1,25 @@
-// Revealed ballot breakdown: green yes chips, red no chips. Weighted
-// bonuses are shown without ever naming the briber.
+// Labeled, color-coded revealed ballots: green Yes voters, red No
+// voters, by name. Weighted bonuses are shown without ever naming
+// the briber.
+export function BallotRows({ vote }) {
+  return (
+    <>
+      <div className="ballot-row">
+        <span className="ballot-label yes">✓ Yes</span>
+        {vote.yes.length
+          ? vote.yes.map(name => <span key={name} className="ballot-chip yes">{name}</span>)
+          : <span className="ballot-chip none">nobody</span>}
+      </div>
+      <div className="ballot-row">
+        <span className="ballot-label no">✗ No</span>
+        {vote.no.length
+          ? vote.no.map(name => <span key={name} className="ballot-chip no">{name}</span>)
+          : <span className="ballot-chip none">nobody</span>}
+      </div>
+    </>
+  );
+}
+
 export function VoteResult({ vote, compact = false }) {
   if (!vote) return null;
   const outcome = vote.princeSurvived
@@ -15,18 +35,7 @@ export function VoteResult({ vote, compact = false }) {
           {vote.bribeBonus ? ' (incl. +2 bribed votes)' : ''}
         </span>
       </p>
-      <div className="ballot-row">
-        <span className="ballot-label yes">✓ Yes</span>
-        {vote.yes.length
-          ? vote.yes.map(name => <span key={name} className="ballot-chip yes">{name}</span>)
-          : <span className="ballot-chip none">nobody</span>}
-      </div>
-      <div className="ballot-row">
-        <span className="ballot-label no">✗ No</span>
-        {vote.no.length
-          ? vote.no.map(name => <span key={name} className="ballot-chip no">{name}</span>)
-          : <span className="ballot-chip none">nobody</span>}
-      </div>
+      <BallotRows vote={vote} />
     </div>
   );
 }

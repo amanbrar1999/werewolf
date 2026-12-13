@@ -455,6 +455,25 @@ async function game1(browser) {
   let alive = await aliveNames(host);
   if (alive.includes(voteTarget)) bug(`vote target ${voteTarget} survived a passed vote`);
   else cover(`day1 ${voteTarget} voted out (raven mark + bribe in tally)`);
+  // Village log ("From the village") labels who voted yes/no, color-coded.
+  await t.pages[observer].waitForSelector('.log-vote', { timeout: 20000 });
+  const logVote = await t.pages[observer].evaluate(() => {
+    const el = document.querySelector('.log-vote');
+    if (!el) return null;
+    el.scrollIntoView({ block: 'center' });
+    return {
+      yesLabel: el.querySelector('.ballot-label.yes')?.textContent.trim(),
+      noLabel: el.querySelector('.ballot-label.no')?.textContent.trim(),
+      yes: [...el.querySelectorAll('.ballot-chip.yes')].map(c => c.textContent.trim()),
+      no: [...el.querySelectorAll('.ballot-chip.no')].map(c => c.textContent.trim()),
+    };
+  });
+  if (!logVote || !/Yes/.test(logVote.yesLabel || '') || !/No/.test(logVote.noLabel || '') ||
+      !logVote.yes.length || !logVote.no.length)
+    bug(`village log vote summary missing labeled yes/no lists: ${JSON.stringify(logVote)}`);
+  else cover('village log vote summary labels yes/no voters color-coded');
+  await sleep(400);
+  await shot(t.pages[observer], '64-village-log-vote-summary');
   // Dead-player tabs on the voted-out player's page.
   const deadPage = t.pages[voteTarget];
   await waitText(deadPage, 'All information');

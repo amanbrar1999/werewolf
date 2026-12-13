@@ -26,8 +26,8 @@ export function diffToasts(prev, next, toast) {
   // Multiset diff: a repeated identical line (second dawn, same news)
   // still toasts.
   const prevCounts = {};
-  for (const line of prev.log || []) prevCounts[line] = (prevCounts[line] || 0) + 1;
-  const newLog = (next.log || []).filter(line => {
+  for (const e of prev.log || []) { const line = e.text ?? e; prevCounts[line] = (prevCounts[line] || 0) + 1; }
+  const newLog = (next.log || []).map(e => e.text ?? e).filter(line => {
     if (prevCounts[line]) { prevCounts[line]--; return false; }
     return true;
   });

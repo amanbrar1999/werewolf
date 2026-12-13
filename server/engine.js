@@ -4,6 +4,7 @@ const { recordSecret, recordPublicEvent, compactEvents } = require('./log');
 const {
   sleep, promptPause, closePromptPause, deadRolePause, deadRoleJitter,
   living, wolves, readsWerewolf, areAdjacent, isSilenced, isDrained,
+  pushLog,
 } = require('./util');
 
 // The game engine: night sequence, deaths, votes, and win checks.
@@ -172,7 +173,7 @@ module.exports = function createEngine({ io, update }) {
       killed.push(player.name);
       recordDeath(room, player, death.cause || 'Unknown');
       recordSecret(room, `${player.name} died${death.cause ? ` from ${death.cause}` : ''}.`);
-      if (death.message !== false) room.log.unshift(death.message || `${player.name} was killed in the night.`);
+      if (death.message !== false) pushLog(room, death.message || `${player.name} was killed in the night.`);
       if (player.power === 'hunter') hunterQueue.push(player.id);
       if (player.power === 'terrorist') terroristQueue.push(player.id);
     }
@@ -195,7 +196,7 @@ module.exports = function createEngine({ io, update }) {
           neighbor.toughGirlWounded = false;
           killed.push(neighbor.name);
           recordDeath(room, neighbor, `Terrorist explosion (${bomber.name})`);
-          room.log.unshift(`${neighbor.name} was caught in ${bomber.name}'s explosion.`);
+          pushLog(room, `${neighbor.name} was caught in ${bomber.name}'s explosion.`);
           recordSecret(room, `${neighbor.name} died in Terrorist ${bomber.name}'s explosion.`);
           if (neighbor.power === 'hunter') hunterQueue.push(neighbor.id);
           if (neighbor.power === 'terrorist') terroristQueue.push(neighbor.id);
@@ -210,7 +211,7 @@ module.exports = function createEngine({ io, update }) {
         partner.toughGirlWounded = false;
         killed.push(partner.name);
         recordDeath(room, partner, 'Broken heart (lover died)');
-        room.log.unshift(`${partner.name} died of a broken heart.`);
+        pushLog(room, `${partner.name} died of a broken heart.`);
         recordSecret(room, `${partner.name} died of a broken heart after their lover died.`);
         if (partner.power === 'hunter') hunterQueue.push(partner.id);
         if (partner.power === 'terrorist') terroristQueue.push(partner.id);
@@ -237,7 +238,7 @@ module.exports = function createEngine({ io, update }) {
       killed.push(target.name);
       recordDeath(room, target, `Hunter shot (${hunter.name})`);
       emitSound(room, 'shot');
-      room.log.unshift(room.phase === 'night' ? `${target.name} was killed in the night.` : `${target.name} was taken by the Hunter.`);
+      pushLog(room, room.phase === 'night' ? `${target.name} was killed in the night.` : `${target.name} was taken by the Hunter.`);
       recordSecret(room, `${hunter.name} the Hunter took ${target.name} with them.`);
       recordSecret(room, `${target.name} died from the Hunter's shot.`);
       if (target.power === 'hunter') hunterQueue.push(target.id);
@@ -421,15 +422,15 @@ module.exports = function createEngine({ io, update }) {
         recordPublicEvent(room, `Day ${room.nightNumber} begins.`);
       }
       room.dayEliminations = 0;
-      if (bearInGame) room.log.unshift(growl
+      if (bearInGame) pushLog(room, growl
         ? 'The Bear growled. A living werewolf is beside the Bear.'
         : 'No Bear growl was heard today.');
       const markedPlayers = room.players.filter(p => (room.ravenMarks?.includes(p.id) || room.ravenMark === p.id) && p.alive);
       const marked = markedPlayers[0];
-      for (const m of markedPlayers) room.log.unshift(`The Raven marked ${m.name}. Votes against them count double today.`);
+      for (const m of markedPlayers) pushLog(room, `The Raven marked ${m.name}. Votes against them count double today.`);
       const silencedPlayers = room.players.filter(p => (room.silences?.some(s => s.id === p.id) || room.silencedId === p.id) && p.alive);
       const silenced = silencedPlayers[0];
-      for (const s of silencedPlayers) room.log.unshift(`${s.name} is silenced and cannot speak or vote today.`);
+      for (const s of silencedPlayers) pushLog(room, `${s.name} is silenced and cannot speak or vote today.`);
       update(room);
       const news = killed.length
         ? `${killed.join(' and ')} ${killed.length === 1 ? 'was' : 'were'} killed in the night.`
@@ -459,7 +460,6 @@ module.exports = function createEngine({ io, update }) {
     recordSecret(room, `Day ${room.nightNumber}: Vote on ${target.name}: Yes — ${yes.map(p => p.name).join(', ') || 'nobody'}; No — ${no.map(p => p.name).join(', ') || 'nobody'}; ${eligibleVoters.length} eligible voters.`);
     recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} Yes${ravenBonus ? ` + ${ravenBonus} Raven votes` : ''}${bribeBonus ? ' + 2 bribed votes' : ''} of ${eligibleVoters.length + bribeExtra} weighted votes).`);
     emitSound(room, passed ? 'vote-out' : 'vote-survived');
-    room.log.unshift(`${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length}${ravenBonus ? ` + ${ravenBonus} Raven votes` : ''}${bribeBonus ? ' + 2 bribed votes' : ''} of ${eligibleVoters.length + bribeExtra} weighted votes). Yes: ${yes.map(p => p.name).join(', ') || 'nobody'}.`);
     const princeSurvived = passed && target.power === 'prince' && !target.princeRevealed;
     const voteRecord = { day: room.nightNumber, target: target.name,
       targetAllegiance: target.allegiance, targetPower: target.power,
@@ -471,6 +471,10 @@ module.exports = function createEngine({ io, update }) {
       ravenBonus, bribeBonus, passed, princeSurvived };
     room.voteHistory = [...(room.voteHistory || []), voteRecord];
     room.lastVote = voteRecord;
+    // Village log entry carries the revealed ballots so the client can
+    // label who voted yes / no with color coding. Bribe weight is in
+    // the record; the briber never is.
+    pushLog(room, `${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length}${ravenBonus ? ` + ${ravenBonus} Raven votes` : ''}${bribeBonus ? ' + 2 bribed votes' : ''} of ${eligibleVoters.length + bribeExtra} weighted votes). Yes: ${yes.map(p => p.name).join(', ') || 'nobody'}. No: ${no.map(p => p.name).join(', ') || 'nobody'}.`, voteRecord);
     room.nomination = null;
     room.nominations = [];
     room.phase = 'day';
@@ -480,7 +484,7 @@ module.exports = function createEngine({ io, update }) {
       room.dayEliminations = (room.dayEliminations || 0) + 1;
       target.princeRevealed = true;
       emitSound(room, 'prince');
-      room.log.unshift(`${target.name} is the Prince and survives the vote!`);
+      pushLog(room, `${target.name} is the Prince and survives the vote!`);
       recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} revealed as the Prince and survived the vote.`);
       update(room);
       if (room.dayEliminations >= 2) return night(room);
