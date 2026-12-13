@@ -63,7 +63,8 @@ function update(room) {
   for (const p of room.players) {
     const v = view(room, p);
     // votes stay secret until everyone has voted
-    if (v.nomination) v.nomination = { ...v.nomination, votes: undefined };
+    if (v.nomination) v.nomination = { ...v.nomination, votes: undefined,
+      bribedBy: undefined, bribeActive: !!room.nomination.bribedBy };
     io.to(p.socket).emit('state', v);
   }
 }

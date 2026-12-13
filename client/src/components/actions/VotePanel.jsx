@@ -8,7 +8,13 @@ export function VotePanel({ g, alive, findName }) {
     const target = S.players.find(p => p.id === n.target);
     const voted = Number(n.cast || 0);
     const eligibleTotal = alive.filter(p => !p.silenced).length;
-    const threshold = Math.floor(eligibleTotal / 2) + 1;
+    // Weighted tally, matching the server pass condition exactly. Raven
+    // mark is public; a bribe shows only as anonymous extra weight.
+    const ravenBonus = (S.ravenMarks?.includes(n.target) || S.ravenMark === n.target) ? 2 : 0;
+    const bribeExtra = n.bribeActive ? 2 : 0;
+    const weightedTotal = eligibleTotal + bribeExtra;
+    const threshold = Math.floor(weightedTotal / 2) + 1;
+    const yesBallotsNeeded = Math.max(1, threshold - ravenBonus - bribeExtra);
     const progress = eligibleTotal ? Math.min(100, voted / eligibleTotal * 100) : 0;
     const bribe = me.power === 'binillionaire' && !me.binillionaireUsed &&
         me.vote === undefined && !me.silenced ? (
@@ -63,15 +69,19 @@ export function VotePanel({ g, alive, findName }) {
     return (
       <Panel eyebrow={`Village vote · ${Math.max(0, 2 - Number(S.dayEliminations || 0))} deaths remaining today`}
         title={`Vote on ${findName(n.target)}.`}
-        lede={`A majority is ${threshold} of ${eligibleTotal} eligible living voters. Silenced players do not count toward the threshold. Your ballot stays private until everyone eligible votes.`}>
+        lede={`A majority is ${threshold} weighted yes votes of ${weightedTotal}. Silenced players do not count. Your ballot stays private until everyone eligible votes.`}>
         <div className="vote-meter"><span style={{ width: `${progress}%` }} /></div>
         <div className="deck-summary" style={{ margin: 0, padding: 0, border: 0 }}>
           <span>{voted} of {eligibleTotal} eligible ballots in</span>
-          <span>{threshold} yes votes needed</span>
+          <span>{threshold} weighted yes needed{ravenBonus || bribeExtra ? ` (as few as ${yesBallotsNeeded} yes ballots with bonuses)` : ''}</span>
         </div>
-        {S.ravenMark === n.target ? (
+        {ravenBonus ? (
           <Notice icon="🐦‍⬛" style={{ marginTop: 12 }}>
-            The Raven marked this player — votes against them count double today.</Notice>
+            The Raven marked this player — +2 weighted yes votes against them today.</Notice>
+        ) : null}
+        {n.bribeActive && !me.bribed ? (
+          <Notice icon="💰" style={{ marginTop: 12 }}>
+            A bribe is in play — one ballot counts as three votes. The tally above already includes it.</Notice>
         ) : null}
         {bribe}{ballot}
       </Panel>
