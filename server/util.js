@@ -3,8 +3,30 @@ const { randomInt } = require('crypto');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const promptPause = Number(process.env.PROMPT_PAUSE_MS ?? 4500);
 const closePromptPause = Number(process.env.CLOSE_PROMPT_PAUSE_MS ?? 3000);
-const deadRolePause = Number(process.env.DEAD_ROLE_PAUSE_MS ?? 3000);
-const deadRoleJitter = Number(process.env.DEAD_ROLE_JITTER_MS ?? 2000);
+// Every night role step is held open for a human-like sampled duration,
+// whether the holder is alive and acting, dead, spent, drained, or absent
+// (role selected but nobody holds it). A fixed or narrow-uniform pause
+// (the old 3-5s) lets the table deduce that a step with nobody acting has
+// a set timer. The mixture below mimics how long a living player takes:
+// mostly a few seconds, sometimes quick, sometimes deliberating, hard
+// capped so the night never drags. Mean ~4.2s, comparable to the old
+// pause, but spread over 1.5-8s so no single duration reads as "dead".
+// ROLE_STEP_PAUSE_MS pins an exact value (tests only).
+const roleStepPauseOverride = process.env.ROLE_STEP_PAUSE_MS == null
+  ? null : Number(process.env.ROLE_STEP_PAUSE_MS);
+function sampleRoleStepPause(random = Math.random) {
+  if (roleStepPauseOverride != null) return roleStepPauseOverride;
+  const roll = random();
+  const [min, max] = roll < 0.2 ? [1500, 2800]      // quick decision
+    : roll < 0.8 ? [2800, 5200]                      // typical
+    : [5200, 8000];                                  // deliberating
+  return Math.round(min + random() * (max - min));
+}
+// Narrator prompt pauses get proportional jitter too, so the total step
+// duration (wake prompt + step + close prompt) is not predictable either.
+// Jitter scales with the configured pause, so test overrides of 0 stay 0.
+const jitteredPause = (pause, random = Math.random) =>
+  pause > 0 ? Math.round(pause * (0.85 + random() * 0.3)) : pause;
 
 const shuffle = a => {
   for (let i = a.length - 1; i > 0; i--) {
@@ -42,6 +64,6 @@ const isDrained = (room, player) =>
   (room.drainedIds?.includes(player.id) || room.drainedId === player.id);
 
 module.exports = { readsWerewolf, isDrained, pushLog,
-  sleep, promptPause, closePromptPause, deadRolePause, deadRoleJitter,
+  sleep, promptPause, closePromptPause, sampleRoleStepPause, jitteredPause,
   shuffle, living, wolves, areAdjacent, isSilenced,
 };

@@ -789,7 +789,7 @@ async function game2(browser) {
   const server = spawn(process.execPath, ['server.js'], {
     cwd: path.join(__dirname, '..'),
     env: { ...process.env, PORT: String(PORT), PROMPT_PAUSE_MS: '150',
-      CLOSE_PROMPT_PAUSE_MS: '150', DEAD_ROLE_PAUSE_MS: '250', DEAD_ROLE_JITTER_MS: '100' },
+      CLOSE_PROMPT_PAUSE_MS: '150', ROLE_STEP_PAUSE_MS: '250' },
     stdio: 'inherit',
   });
   try {

@@ -9,7 +9,7 @@ const url = `http://127.0.0.1:${port}`;
 const serverProcess = spawn(process.execPath, ['server.js'], {
   cwd: root,
   env: { ...process.env, PORT: String(port), PROMPT_PAUSE_MS: '2', CLOSE_PROMPT_PAUSE_MS: '2',
-    DEAD_ROLE_PAUSE_MS: '2', DEAD_ROLE_JITTER_MS: '1' },
+    ROLE_STEP_PAUSE_MS: '2' },
   stdio: 'ignore',
 });
 const rooms = [];
