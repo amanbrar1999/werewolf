@@ -16,7 +16,7 @@ export function CutthroatPanel({ g }) {
   return (
     <section className="panel">
       <p className="eyebrow">Cutthroat · once per game</p><h3>Strike at an adjacent seat</h3>
-      <p className="lede">You may use this during discussion or voting — daytime only. This kill interrupts an active vote.</p>
+      <p className="lede">You may use this during discussion, a defense, or an active vote — daytime only. The vote then continues without the dead (their ballots are removed); if the vote target dies, the vote is cancelled.</p>
       {me.silenced ? <Notice icon="⊘">You are silenced today — silence blocks daytime powers, so you cannot strike.</Notice> : null}
       {targets.length ? (
         <div className="choice-grid">

@@ -231,24 +231,76 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         return;
       }
       if (type === 'cutthroat') {
+        // Usable in discussion, during a defense, and mid-vote. Unlike
+        // Vishvegas (which cancels the vote), a strike only interrupts
+        // play for its death chains — the defense/vote then continues
+        // with the dead removed, unless the vote target died (moot) or
+        // the day's death cap / a win ends things first.
         if (me.alive && !isSilenced(room, me) && me.power === 'cutthroat' && !me.cutthroatUsed && t && t !== me &&
-            ['day', 'vote'].includes(room.phase) && areAdjacent(room, me, t) && (room.dayEliminations || 0) < 2) {
+            ['day', 'vote'].includes(room.phase) && room.step !== 'hunter' &&
+            areAdjacent(room, me, t) && (room.dayEliminations || 0) < 2) {
           me.cutthroatUsed = true;
-          {
-            recordSecret(room, `Day ${room.nightNumber}: Key moment: Cutthroat ${me.name} killed adjacent player ${t.name}.`, { key: true });
-            room.nomination = null;
-            room.phase = 'day';
-            await resolveDeaths(room, [{ id: t.id, cause: 'Cutthroat', message: `${t.name} was killed by the Cutthroat.` }], async killed => {
-              // Daytime deaths count toward the two-deaths-per-day limit,
-              // including Hunter/lover chains the kill sets off.
-              room.dayEliminations = (room.dayEliminations || 0) + killed.length;
-              if (!checkWin(room)) {
-                room.phase = 'day';
-                if (room.dayEliminations >= 2) return night(room);
-              }
+          recordSecret(room, `Day ${room.nightNumber}: Key moment: Cutthroat ${me.name} killed adjacent player ${t.name}.`, { key: true });
+          const nomination = room.nomination;
+          const wasDefense = room.phase === 'vote' && nomination && !nomination.started;
+          const aliveBefore = new Set(living(room).map(p => p.id));
+          await resolveDeaths(room, [{ id: t.id, cause: 'Cutthroat', message: `${t.name} was killed by the Cutthroat.` }], async killed => {
+            // Daytime deaths count toward the two-deaths-per-day total
+            // cap, including Hunter/Terrorist/lover chains. A chain may
+            // exceed two and completes; then night falls.
+            room.dayEliminations = (room.dayEliminations || 0) + killed.length;
+            const deadIds = new Set([...aliveBefore].filter(id =>
+              !room.players.find(p => p.id === id)?.alive));
+            // Open (unseconded) nominations by or against the dead lapse;
+            // the rest stay open for discussion.
+            room.nominations = (room.nominations || []).filter(x =>
+              !deadIds.has(x.by) && !deadIds.has(x.target));
+            // A Raven mark on a dead player is moot.
+            if (room.ravenMarks) room.ravenMarks = room.ravenMarks.filter(id => !deadIds.has(id));
+            if (room.ravenMark && deadIds.has(room.ravenMark)) room.ravenMark = null;
+            if (checkWin(room)) {
+              room.nomination = null; room.nominations = [];
               update(room);
-            });
-          }
+              return;
+            }
+            if (room.dayEliminations >= 2) {
+              room.nomination = null; room.nominations = [];
+              return night(room);
+            }
+            if (nomination && deadIds.has(nomination.target)) {
+              // The defender / vote target died: the vote is moot.
+              // Cancel it, clear nominations, back to discussion.
+              const targetName = room.players.find(p => p.id === nomination.target)?.name;
+              recordPublicEvent(room, `Day ${room.nightNumber}: ${targetName} died, so the ${wasDefense ? 'defense' : 'vote'} on them is cancelled and the village returns to discussion.`);
+              pushLog(room, `${targetName} died — the ${wasDefense ? 'defense' : 'vote'} on them is cancelled. Back to discussion.`);
+              room.nomination = null;
+              room.nominations = [];
+              room.phase = 'day';
+              update(room);
+              return;
+            }
+            if (nomination) {
+              // Defense/vote continues. Dead voters' ballots are removed
+              // (forced King Vraj/Pacifist ballots included); a dead
+              // briber's bribe goes with their ballot, cast or not, so
+              // the weighted threshold recomputes over the living,
+              // non-silenced voters only. A dead nominator/seconder does
+              // not cancel anything — they are history; the leader can
+              // still start/dismiss a defense or let the vote finish.
+              for (const id of deadIds) delete nomination.votes[id];
+              if (nomination.bribedBy && deadIds.has(nomination.bribedBy))
+                delete nomination.bribedBy;
+              room.nomination = nomination;
+              room.phase = 'vote';
+              update(room);
+              // If everyone still eligible has already voted, the strike
+              // completes the ballot box: resolve now at the new threshold.
+              if (nomination.started) await resolveVote(room);
+              return;
+            }
+            room.phase = 'day';
+            update(room);
+          });
         }
         update(room);
         return;

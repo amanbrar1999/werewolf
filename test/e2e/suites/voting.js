@@ -277,3 +277,208 @@ test('voting', 'end summary: timeline, votes, wolf fate recorded', async () => {
     .every(c => c.alive === false));
   g.assertNoViolations();
 });
+
+// Cutthroat mid-vote: strike adjusts the vote instead of cancelling it.
+async function cutthroatVoteGame(extraSeats = []) {
+  // P1 wolf, P2 cutthroat, P3 adjacent victim-to-be, P4.. villagers.
+  const g = Game.create(
+    [seat('werewolf'), seat('villager', 'cutthroat'), ...extraSeats, ...villagers(8 - 2 - extraSeats.length)],
+    { phase: 'day', nightNumber: 1 });
+  return g;
+}
+async function openVote(g, target, nominator = 'P4', seconder = 'P5') {
+  g.act(nominator, 'nominate', { targetName: target });
+  g.act(seconder, 'second', { targetName: target });
+  await g.waitPhase('vote');
+}
+
+test('voting', 'cutthroat mid-vote: voter dies, ballot removed, threshold recalcs, vote passes', async () => {
+  // P3 is King Vraj: his forced-yes ballot must go with him.
+  const g = await cutthroatVoteGame([seat('villager', 'villageidiot')]); // 8 alive, need 5
+  await openVote(g, 'P1');
+  g.act('P1', 'startVote');
+  g.act('P3', 'vote', { value: false }); // forced yes
+  g.act('P4', 'vote', { value: true });
+  g.act('P5', 'vote', { value: true });
+  g.act('P6', 'vote', { value: false });
+  g.act('P7', 'vote', { value: false });
+  await tick(3);
+  assert.equal(g.room.nomination.votes[g.player('P3').id], true, 'forced yes not cast');
+  g.act('P2', 'cutthroat', { targetName: 'P3' });
+  await g.waitFor(x => !x.player('P3').alive, 'mid-vote strike');
+  await tick(3);
+  assert.equal(g.room.phase, 'vote', 'vote cancelled by non-target strike');
+  assert.equal(g.room.nomination.started, true);
+  assert.ok(!(g.player('P3').id in g.room.nomination.votes), 'dead voter ballot kept');
+  assert.equal(g.stateOf('P2').nomination.cast, 4, 'cast count includes dead ballot');
+  assert.equal(g.room.dayEliminations, 1);
+  // 7 eligible now: 4 yes passes (would have failed at 8 needing 5).
+  g.act('P8', 'vote', { value: true });
+  g.act('P2', 'vote', { value: true });
+  g.act('P1', 'vote', { value: false });
+  await tick(5);
+  assert.equal(g.player('P1').alive, false, 'recalculated majority did not pass');
+  assert.equal(g.room.lastVote.weightedTotal, 7);
+  assert.equal(g.room.lastVote.weightedYes, 4);
+  assert.ok(!g.room.lastVote.yes.includes('P3'), 'dead voter in revealed yes list');
+  g.assertNoViolations();
+});
+
+test('voting', 'cutthroat mid-vote: recalculated threshold can still fail the vote', async () => {
+  const g = await cutthroatVoteGame([seat('villager')]); // 8 alive
+  await openVote(g, 'P1');
+  g.act('P1', 'startVote');
+  g.act('P3', 'vote', { value: true }); // dies, ballot removed
+  g.act('P4', 'vote', { value: true });
+  g.act('P5', 'vote', { value: true });
+  g.act('P6', 'vote', { value: false });
+  g.act('P7', 'vote', { value: false });
+  g.act('P2', 'cutthroat', { targetName: 'P3' });
+  await g.waitFor(x => !x.player('P3').alive, 'mid-vote strike');
+  await tick(3);
+  assert.equal(g.room.phase, 'vote');
+  // Remaining yes can reach only 3 of 7 eligible: fails.
+  g.act('P8', 'vote', { value: true });
+  g.act('P2', 'vote', { value: false });
+  g.act('P1', 'vote', { value: false });
+  await tick(5);
+  assert.ok(g.player('P1').alive, 'vote passed below recalculated majority');
+  assert.equal(g.room.phase, 'day');
+  assert.equal(g.room.lastVote.weightedTotal, 7);
+  assert.equal(g.room.lastVote.weightedYes, 3);
+  assert.equal(g.room.lastVote.passed, false);
+  g.assertNoViolations();
+});
+
+test('voting', 'cutthroat mid-vote: strike completing the ballot box resolves at once', async () => {
+  const g = await cutthroatVoteGame([seat('villager')]);
+  await openVote(g, 'P1');
+  g.act('P1', 'startVote');
+  // Everyone except P3 votes; P3's death leaves a complete box.
+  for (const [name, value] of [['P1', false], ['P2', true], ['P4', true],
+      ['P5', true], ['P6', true], ['P7', false], ['P8', false]])
+    g.act(name, 'vote', { value });
+  await tick(3);
+  assert.equal(g.room.phase, 'vote', 'vote resolved before strike');
+  g.act('P2', 'cutthroat', { targetName: 'P3' });
+  await tick(5);
+  assert.equal(g.player('P3').alive, false);
+  assert.equal(g.player('P1').alive, false, '4/7 yes did not resolve/pass after strike');
+  assert.equal(g.room.lastVote.weightedTotal, 7);
+  g.assertNoViolations();
+});
+
+test('voting', 'cutthroat mid-vote: vote target dies, vote moot and cancelled', async () => {
+  const g = await cutthroatVoteGame([seat('villager')]);
+  await openVote(g, 'P3'); // target adjacent to cutthroat P2
+  g.act('P1', 'startVote');
+  g.act('P4', 'vote', { value: true });
+  g.act('P2', 'cutthroat', { targetName: 'P3' });
+  await g.waitFor(x => !x.player('P3').alive, 'target strike');
+  await tick(3);
+  assert.equal(g.room.phase, 'day', 'moot vote not cancelled to discussion');
+  assert.equal(g.room.nomination, null);
+  assert.deepEqual(g.room.nominations, []);
+  assert.equal(g.room.dayEliminations, 1);
+  // Discussion resumes: a fresh nomination works.
+  g.act('P4', 'nominate', { targetName: 'P1' });
+  assert.equal(g.room.nominations.length, 1);
+  g.assertNoViolations();
+});
+
+test('voting', 'cutthroat during defense: non-target strike keeps defense, defender death cancels', async () => {
+  // Strike the nominator P3 during P6's defense: defense continues.
+  let g = Game.create([seat('werewolf'), seat('villager', 'cutthroat'), ...villagers(6)],
+    { phase: 'day', nightNumber: 1 });
+  g.act('P3', 'nominate', { targetName: 'P6' });
+  g.act('P4', 'second', { targetName: 'P6' });
+  await g.waitPhase('vote');
+  assert.equal(g.room.nomination.started, false);
+  g.act('P2', 'cutthroat', { targetName: 'P3' });
+  await g.waitFor(x => !x.player('P3').alive, 'defense strike');
+  await tick(3);
+  assert.equal(g.room.phase, 'vote', 'defense cancelled by nominator death');
+  assert.equal(g.room.nomination.started, false, 'ballots opened by strike');
+  assert.equal(g.room.nomination.target, g.player('P6').id);
+  g.act('P1', 'startVote'); // leader can still open ballots
+  assert.equal(g.room.nomination.started, true);
+  for (const p of g.room.players.filter(p => p.alive))
+    g.act(p.name, 'vote', { value: p.name !== 'P6' });
+  await tick(5);
+  assert.equal(g.player('P6').alive, false, 'post-strike defense vote did not resolve');
+  g.assertNoViolations();
+
+  // Strike the defender P3 during their defense: cancelled to discussion.
+  g = await cutthroatVoteGame([seat('villager')]);
+  await openVote(g, 'P3');
+  assert.equal(g.room.nomination.started, false);
+  g.act('P2', 'cutthroat', { targetName: 'P3' });
+  await g.waitFor(x => !x.player('P3').alive, 'defender strike');
+  await tick(3);
+  assert.equal(g.room.phase, 'day');
+  assert.equal(g.room.nomination, null);
+  assert.deepEqual(g.room.nominations, []);
+  g.assertNoViolations();
+});
+
+test('voting', 'cutthroat mid-vote: silenced holder still blocked in defense and vote', async () => {
+  const g = await cutthroatVoteGame([seat('villager')]);
+  g.room.silences = [{ by: 'x', id: g.player('P2').id }];
+  g.room.silencedId = g.player('P2').id;
+  g.update(g.room);
+  await openVote(g, 'P1');
+  g.act('P2', 'cutthroat', { targetName: 'P3' }); // defense
+  await tick(3);
+  assert.ok(g.player('P3').alive, 'silenced cutthroat struck during defense');
+  g.act('P1', 'startVote');
+  g.act('P2', 'cutthroat', { targetName: 'P3' }); // active vote
+  await tick(3);
+  assert.ok(g.player('P3').alive, 'silenced cutthroat struck mid-vote');
+  assert.equal(g.player('P2').cutthroatUsed, false, 'blocked strike spent the power');
+  assert.equal(g.room.phase, 'vote');
+  g.assertNoViolations();
+});
+
+test('voting', 'cutthroat mid-vote: dead briber ballot and bribe weight removed', async () => {
+  const g = await cutthroatVoteGame([seat('villager', 'binillionaire')]);
+  g.room.ravenMarks = [g.player('P3').id]; // mark on the victim: moot after death
+  g.room.ravenMark = g.player('P3').id;
+  await openVote(g, 'P1');
+  g.act('P1', 'startVote');
+  g.act('P3', 'bribe');
+  g.act('P3', 'vote', { value: true }); // triple-weight yes
+  g.act('P4', 'vote', { value: false });
+  await tick(3);
+  assert.equal(g.stateOf('P4').nomination.bribeActive, true);
+  g.act('P2', 'cutthroat', { targetName: 'P3' });
+  await g.waitFor(x => !x.player('P3').alive, 'briber strike');
+  await tick(3);
+  assert.equal(g.room.phase, 'vote');
+  assert.equal(g.room.nomination.bribedBy, undefined, 'dead briber weight kept');
+  assert.equal(g.stateOf('P4').nomination.bribeActive, false);
+  assert.deepEqual(g.room.ravenMarks, [], 'raven mark on dead player kept');
+  // 7 eligible, no bribe: 3 yes fails (bribe would have made it pass).
+  for (const [name, value] of [['P5', true], ['P6', true], ['P7', true],
+      ['P8', false], ['P2', false], ['P1', false]])
+    g.act(name, 'vote', { value });
+  await tick(5);
+  assert.ok(g.player('P1').alive, 'dead bribe still swung the vote');
+  assert.equal(g.room.lastVote.weightedTotal, 7);
+  assert.equal(g.room.lastVote.bribeBonus, 0);
+  g.assertNoViolations();
+});
+
+test('voting', 'cutthroat mid-vote: hunter chain hits death cap, night falls', async () => {
+  const g = await cutthroatVoteGame([seat('villager', 'hunter')]);
+  await openVote(g, 'P1');
+  g.act('P1', 'startVote');
+  g.act('P4', 'vote', { value: true });
+  g.act('P2', 'cutthroat', { targetName: 'P3' }); // hunter
+  await g.waitFor(x => !!x.room.pendingHunter, 'hunter pending mid-vote');
+  g.act('P3', 'hunter', { targetName: 'P4' });
+  await g.waitPhase('night'); // 2 deaths today: cap ends the day/vote
+  assert.equal(g.room.nomination, null);
+  assert.ok(g.room.dayEliminations >= 2);
+  assert.deepEqual(g.deadNames().sort(), ['P3', 'P4']);
+  g.assertNoViolations();
+});
