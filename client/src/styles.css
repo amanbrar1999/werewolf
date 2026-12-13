@@ -312,3 +312,29 @@ h3 { margin-bottom: 7px; font-size: 20px; }
 .notice { align-items: center; }
 .notice > span:nth-child(2) { flex: 1 1 auto; }
 .notice .button { flex: 0 0 auto; margin-left: auto; white-space: nowrap; }
+
+/* React refactor polish: same forest/gold identity, tighter feel. */
+.shell { animation: shell-in .35s ease both; }
+@keyframes shell-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.topbar { flex-wrap: wrap; }
+.panel { transition: border-color .2s ease; }
+.choice:active, .button:active:not(:disabled), .power-option:active { transform: scale(.985); }
+.choice.selected { box-shadow: 0 0 0 1px rgba(230,199,131,.55), 0 8px 22px rgba(0,0,0,.22); }
+.power-option { transition: border-color .15s ease, background .15s ease, transform .12s ease; }
+.power-option:hover { border-color: rgba(230,199,131,.45); }
+.power-option.selected { box-shadow: 0 0 0 1px rgba(230,199,131,.5); }
+.tab-bar { margin-bottom: 2px; }
+.tab-bar .tab { min-height: 42px; }
+.hero h1 { text-wrap: balance; }
+.lede { text-wrap: pretty; }
+.player-row { transition: border-color .15s ease; }
+.log-list, .role-drawer { scrollbar-width: thin; scrollbar-color: rgba(230,199,131,.3) transparent; }
+.vote-meter span { transition: width .35s ease; }
+.playing-card { transition: transform .18s ease; }
+.hand .playing-card:hover { transform: translateY(-3px) rotate(-.5deg); }
+.deck-item .playing-card:hover { transform: translateY(-2px); }
+.end-banner { box-shadow: 0 14px 36px rgba(0,0,0,.2); }
+@media (max-width: 480px) {
+  .topbar .button.small { min-height: 40px; }
+  .tab-bar .tab { padding: 10px 8px; font-size: 12px; }
+}

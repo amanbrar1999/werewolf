@@ -1,5 +1,5 @@
 // Card definitions: names, captions, and artwork for every allegiance and power.
-const roleInfo = {
+export const roleInfo = {
   werewolf: { name: 'Werewolf', kind: 'werewolf', caption: 'Hunt together. Outnumber the village.', type: 'ALLEGIANCE' },
   villager: { name: 'Villager', kind: 'villager', caption: 'Find the wolves before night falls.', type: 'ALLEGIANCE' },
   tanner: { name: 'Tanner', kind: 'tanner', caption: 'Win only if the village votes you out.', type: 'ALLEGIANCE' },
@@ -37,7 +37,7 @@ const roleInfo = {
   toughgirl: { name: 'Tough Girl', kind: 'toughgirl', caption: 'Survive a wolf attack through the day; die at dawn after the next night. A lone Villager Tough Girl beats one Werewolf.', type: 'POWER' },
   kamikazewolf: { name: 'Kamikaze Wolf', kind: 'kamikazewolf', caption: 'Werewolf only. If checked by the Seer, both die that night.', type: 'POWER', wolfOnly: true },
 };
-const cardIllustrations = {
+export const cardIllustrations = {
   werewolf: `<svg class="card-illustration werewolf-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="64" r="55" fill="#c1c9b7"/><path class="line" d="M23 42 18 18l26 13M117 42l5-24-26 13"/><path class="ink" d="M27 53 21 25l25 17Q70 29 94 42l25-17-6 30q8 13 3 31l-10 18-17-1-19 16-19-16-17 1-10-19q-5-20 3-32Z"/><path class="light" d="m45 67 16 6-17 7Zm50 0-16 6 17 7Z"/><path fill="#e6c783" d="m70 78-9 10 9 6 9-6Z"/><path class="mid" d="M55 100h30l-15 15Z"/></svg>`,
   villager: `<svg class="card-illustration villager-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="61" r="54" fill="#d6ddc7"/><path class="line" d="M27 37h18M95 37h18M36 26v20M104 26v20"/><path class="mid" d="M28 114q4-35 42-37 38 2 42 37Z"/><path class="ink" d="M48 57q0-24 22-24t22 24v12q0 20-22 20T48 69Z"/><path fill="#d5b76f" d="m48 51 22-24 22 24q-22-9-44 0Z"/><path class="line" d="M58 60h1m22 0h1M63 74q7 6 14 0"/></svg>`,
   tanner: `<svg class="card-illustration tanner-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="58" r="53" fill="#e4ccba"/><path class="line" d="m39 28 8 8m54-8-8 8M70 17v12M22 60h13m70 0h13"/><path class="ink" d="M35 116q4-43 35-45 31 2 35 45Z"/><path fill="#92715b" d="m45 56 5-22 20-11 20 11 5 22-25-9Z"/><path fill="#d5b76f" d="M70 53 82 65 70 77 58 65Z"/><path class="line" d="m70 57 7 8-7 7-7-7Z"/></svg>`,
@@ -75,6 +75,6 @@ const cardIllustrations = {
   toughgirl: `<svg class="card-illustration toughgirl-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="64" r="54" fill="#dec9b7"/><path class="ink" d="M45 112q2-26 17-34l-8-10-18 8-10-9 25-20 15 9 10-16 10 2 4 22 24 12-6 11-25-8-8 12q17 10 20 31Z"/><circle class="mid" cx="68" cy="42" r="18"/><path class="light" d="m89 16 5 11 12 2-9 8 2 12-10-6-10 6 2-12-9-8 12-2Z"/><path class="line" d="M57 43q10 6 20 0m-15 9q6 4 12 0"/></svg>`,
   kamikazewolf: `<svg class="card-illustration kamikazewolf-art" viewBox="0 0 140 130" aria-hidden="true"><circle cx="70" cy="64" r="54" fill="#cf9b8e"/><path class="ink" d="M29 54 23 25l25 16q22-15 44 0l25-16-6 30q8 16-1 37l-17 15-23-9-23 9-17-15q-9-21-1-38Z"/><path class="light" d="m43 65 19 7-20 8Zm54 0-19 7 20 8Z"/><path class="line" d="M60 91q10 7 20 0M70 20v17m-8-10h16M23 104l10-10m84 10-10-10"/><path class="mid" d="m70 78-10 11 10 6 10-6Z"/></svg>`,
 };
-function cardIllustration(id) {
+export function cardIllustration(id) {
   return cardIllustrations[id] || cardIllustrations.villager;
 }

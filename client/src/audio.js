@@ -4,18 +4,16 @@
 
 let audioContext = null;
 
-function soundOn() {
+export function soundOn() {
   return localStorage.getItem('ww_sound') !== '0';
 }
 
-function toggleSound() {
-  const next = !soundOn();
+export function setSound(next) {
   localStorage.setItem('ww_sound', next ? '1' : '0');
   if (next) playSound('vote-survived');
-  render();
 }
 
-function ensureAudio() {
+export function ensureAudio() {
   if (!audioContext) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
@@ -150,7 +148,7 @@ const SOUNDS = {
 
 document.addEventListener('pointerdown', () => { if (soundOn()) ensureAudio(); });
 
-function playSound(name) {
+export function playSound(name) {
   if (!soundOn() || !SOUNDS[name]) return;
   const ctx = ensureAudio();
   if (ctx) SOUNDS[name](ctx);

@@ -8,7 +8,7 @@
 - `server/handlers.js` — socket join/reconnect and player actions.
 - `server/view.js` — per-player private state; the only place state leaves the server.
 - `server/log.js` — end-game play-by-play recording. `server/util.js` — shared helpers and prompt pauses.
-- `public/index.html` — shell. `public/styles.css` — all styling. `public/cards.js` — card names, captions, artwork. `public/audio.js` — synthesized sound effects. `public/app.js` — client rendering and actions.
+- React client in `client/` (Vite): `client/index.html` — shell, `client/src/main.jsx` — entry, `client/src/App.jsx` — all screens/components, `client/src/cards.js` — card names, captions, artwork, `client/src/audio.js` — synthesized sound effects, `client/src/styles.css` — all styling. `npm run build` outputs to `public/` (gitignored build output, served by Express); `npm run dev` runs Vite with a socket.io proxy to a locally running server. Render builds with `npm ci --include=dev && npm run build` (see render.yaml) — devDependencies must be included because NODE_ENV=production would otherwise prune Vite.
 - Sound effects only ever mark public events (night/dawn, bear growl, vote start/result, Prince reveal, each victory type) and are broadcast to everyone; each device toggles them independently. Never emit a sound tied to hidden information.
 
 ## Product design
@@ -57,7 +57,7 @@
 
 ## Development
 
-- Run `npm install` to install dependencies and `npm start` to serve the game at `http://localhost:3000`.
+- Run `npm install`, then `npm run build && npm start` to serve the game at `http://localhost:3000`. For client development, run `npm start` in one terminal and `npm run dev` in another.
 - Run `npm test` for simulated multiplayer games covering win conditions, reconnect behavior, turn validation, vote privacy, hidden information, the end-game play-by-play reveal, Bear seat detection, Minion allegiance and parity, Cupid lovers, Fox sniff, White Wolf, Knight revenge, Village Idiot and Pacifist votes, Lycan readings, Prince vote survival, Pied Piper charm win, Cursed turning, Raven mark, Angel first-round win, Diseased sick wolves, Mason pairing and forbidden-word deaths, Tough Girl timing and parity, Kamikaze Wolf dealing and Seer interaction, Bodyguard protection, the other powers, and two vote eliminations.
 - Game state is currently held in memory. A process restart ends all active lobbies.
 - Reconnecting: a player who closes their tab rejoins by entering the same lobby code and the same name (case-insensitive), which reattaches them to their seat and cards even mid-game; the session token also restores them automatically on reload. Anyone with the code and a player's name can reclaim that seat, which is acceptable for a party game.
