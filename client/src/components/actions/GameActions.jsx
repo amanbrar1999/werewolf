@@ -42,11 +42,22 @@ export function GameActions({ g }) {
       lede="The village waits for their choice." />;
   }
   if (!me.alive) {
+    // Death ends your game, not the party leader's moderator job: a dead
+    // leader still opens/dismisses the vote after a defense, withdraws
+    // nominations, and calls the night.
+    if (me.host && phase === 'vote' && S.nomination && !S.nomination.started)
+      return <VotePanel g={g} alive={alive} findName={findName} />;
+    const nominations = S.nominations || [];
     return (
       <Panel eyebrow="Your story continues" title="You’re out of the village."
         lede="Keep your cards to yourself and stay quiet while the living players finish the game.">
         {me.host && phase === 'day' ? (
           <div className="actions">
+            {nominations.map(x => (
+              <button key={`${x.by}-${x.target}`} className="button full"
+                onClick={() => act('withdraw', { target: x.target })}>
+                Withdraw nomination of {findName(x.target)}</button>
+            ))}
             <button className="button primary full" onClick={() => act('endDay')}>Call the next night</button>
           </div>
         ) : null}

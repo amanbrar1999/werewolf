@@ -12,6 +12,14 @@ export function LeaderActions({ g }) {
         {S.phase === 'day' ? (
           <button className="button primary full" onClick={() => act('endDay')}>Call the next night</button>
         ) : null}
+        {S.phase === 'vote' && S.nomination && !S.nomination.started ? (
+          <>
+            <button className="button primary full" onClick={() => act('startVote')}>
+              ⚖ Start the vote</button>
+            <button className="button full" onClick={() => act('dismissVote')}>
+              Dismiss — back to discussion</button>
+          </>
+        ) : null}
         <button className="button" onClick={() => g.leaderTap('restart')}>
           {g.armedLeaderAction === 'restart' ? 'Tap again to restart' : '↺ Restart game'}</button>
         {S.settings.powers.shyamster && S.settings.tanners > 0 ? (
