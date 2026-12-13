@@ -62,6 +62,40 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         update(room);
         return;
       }
+
+      // Leader actions work in EVERY phase (mid-night, Hunter pending):
+      // they are the escape hatch for a stuck game.
+      if (host && (type === 'restart' && room.phase !== 'lobby' ||
+          type === 'again' && room.phase === 'over' ||
+          type === 'endGame' && !['lobby', 'over'].includes(room.phase) ||
+          type === 'shyamsterReveal' && !['lobby', 'over'].includes(room.phase) &&
+            room.settings.powers.shyamster && room.settings.tanners > 0)) {
+        room.gen = (room.gen || 0) + 1;
+        room.done?.();
+        if (type === 'shyamsterReveal') {
+          const tanner = room.players.find(p => p.allegiance === 'tanner');
+          room.winner = tanner ? `${tanner.name} the Tanner wins` : 'Tanner wins';
+          room.phase = 'over'; room.step = null; room.pendingHunter = null;
+          recordPublicEvent(room, 'The Shyamster explicitly revealed the Tanner. The Tanner wins.');
+          revealGameSummary(room);
+        } else if (type === 'endGame') {
+          room.winner = 'Game ended by the party leader';
+          room.phase = 'over'; room.step = null; room.pendingHunter = null;
+          recordPublicEvent(room, 'The party leader ended the game.');
+          revealGameSummary(room);
+        } else {
+          Object.assign(room, { phase: 'lobby', winner: null, nomination: null, log: [],
+            dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
+            protectedId: null, protectedIds: [], silences: [], drainedId: null, drainedIds: [], lastProtectedId: null, lovers: null, knightRevenge: null,
+            playByPlay: [], gameSummary: null, charmed: [], ravenMark: null, ravenMarks: [], wolvesSickDue: null, lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0 });
+          room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
+            witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
+            foxLost: false, princeRevealed: false, shyamsterUsed: false, isVyshnanator: false, vyshnanated: null,
+            seen: null, readings: [], lastPowerActionNight: null, lastProtectedId: null, lastSilencedId: null, lastPiperNight: null }));
+        }
+        update(room);
+        return;
+      }
       if (room.pendingHunter) {
         if (type === 'hunter' && room.pendingHunter === me.id && t && typeof room.done === 'function')
           room.done(t.id);
@@ -69,7 +103,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       }
 
       if (type === 'binibro') {
-        if (me.alive && me.power === 'binibro' && !me.binibroUsed &&
+        if (me.alive && !isSilenced(room, me) && me.power === 'binibro' && !me.binibroUsed &&
             ['day', 'vote'].includes(room.phase) && room.step !== 'hunter' && (room.dayEliminations || 0) < 2) {
           me.binibroUsed = true;
           const pool = room.players.filter(p => p.alive);
@@ -92,7 +126,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         return;
       }
       if (type === 'cutthroat') {
-        if (me.alive && me.power === 'cutthroat' && !me.cutthroatUsed && t && t !== me &&
+        if (me.alive && !isSilenced(room, me) && me.power === 'cutthroat' && !me.cutthroatUsed && t && t !== me &&
             ['day', 'vote'].includes(room.phase) && areAdjacent(room, me, t) && (room.dayEliminations || 0) < 2) {
           me.cutthroatUsed = true;
           {
@@ -232,9 +266,12 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           }
         } else if (type === 'power' && room.step === 'piedpiper' && me.allegiance === 'piedpiper' && t && me.lastPiperNight !== room.nightNumber) {
           const second = room.players.find(p => p.id === target2 && p.alive);
-          if (second && second !== t && second !== me && t !== me) {
-            room.charmed = [...new Set([...(room.charmed || []), t.id, second.id])];
-            recordSecret(room, `Night ${room.nightNumber}: Pied Piper ${me.name} charmed ${t.name} and ${second.name}.`);
+          const others = living(room).filter(p => p !== me);
+          if (t !== me && (others.length === 1 && t === others[0] ||
+              second && second !== t && second !== me)) {
+            room.charmed = [...new Set([...(room.charmed || []), t.id,
+              ...(second && second !== t ? [second.id] : [])])];
+            recordSecret(room, `Night ${room.nightNumber}: Pied Piper ${me.name} charmed ${t.name}${second && second !== t ? ` and ${second.name}` : ''}.`);
             me.lastPiperNight = room.nightNumber;
             room.done?.();
           }
@@ -274,7 +311,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} withdrew the nomination of ${room.players.find(p => p.id === n.target)?.name}.`);
         room.nomination = null;
       } else if (type === 'bribe' && room.phase === 'vote' && me.alive &&
-          me.power === 'binillionaire' && !me.binillionaireUsed && !(me.id in n.votes)) {
+          me.power === 'binillionaire' && !isSilenced(room, me) && !me.binillionaireUsed && !(me.id in n.votes)) {
         me.binillionaireUsed = true;
         n.bribedBy = me.id;
         recordSecret(room, `Day ${room.nightNumber}: Binillionaire ${me.name} bribed the village; their ballot counts as three votes.`);
@@ -290,34 +327,6 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       } else if (type === 'endDay' && host && room.phase === 'day') {
         recordPublicEvent(room, `Day ${room.nightNumber} ended.`);
         return night(room);
-      } else if (type === 'shyamsterReveal' && host && !['lobby', 'over'].includes(room.phase) &&
-          room.settings.powers.shyamster && room.settings.tanners > 0) {
-        room.gen = (room.gen || 0) + 1;
-        room.done?.();
-        const tanner = room.players.find(p => p.allegiance === 'tanner');
-        room.winner = tanner ? `${tanner.name} the Tanner wins` : 'Tanner wins';
-        room.phase = 'over';
-        recordPublicEvent(room, 'The Shyamster explicitly revealed the Tanner. The Tanner wins.');
-        revealGameSummary(room);
-      } else if (type === 'endGame' && host && !['lobby', 'over'].includes(room.phase)) {
-        room.gen = (room.gen || 0) + 1;
-        room.done?.();
-        room.winner = 'Game ended by the party leader';
-        room.phase = 'over';
-        recordPublicEvent(room, 'The party leader ended the game.');
-        revealGameSummary(room);
-      } else if ((type === 'again' && host && room.phase === 'over') ||
-                 (type === 'restart' && host && room.phase !== 'lobby')) {
-        room.gen = (room.gen || 0) + 1;
-        room.done?.();
-        Object.assign(room, { phase: 'lobby', winner: null, nomination: null, log: [],
-          dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
-          protectedId: null, protectedIds: [], silences: [], lastProtectedId: null, lovers: null, knightRevenge: null,
-          playByPlay: [], gameSummary: null, charmed: [], ravenMark: null, ravenMarks: [], wolvesSickDue: null, lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0 });
-        room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
-          witchUsed: false, cutthroatUsed: false, toughGirlWounded: false,
-          foxLost: false, princeRevealed: false, shyamsterUsed: false,
-          seen: null, readings: [], lastPowerActionNight: null }));
       }
       update(room);
     });

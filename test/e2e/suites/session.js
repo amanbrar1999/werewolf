@@ -23,7 +23,7 @@ test('session', 'reconnect by token and by name (case-insensitive); stale socket
   g.assertNoViolations();
 });
 
-test('session', 'leader restart mid-night returns to lobby; stale night cannot advance new game', { knownIssue: 'KI-1' }, async () => {
+test('session', 'leader restart mid-night returns to lobby; stale night cannot advance new game', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'seer'), ...villagers(4)]);
   for (const c of g.clients) g.act(c.name, 'ready');
   await g.waitStep('wolves');
@@ -35,7 +35,7 @@ test('session', 'leader restart mid-night returns to lobby; stale night cannot a
   g.assertNoViolations();
 });
 
-test('session', 'leader end game mid-night reveals summary; again resets to lobby', { knownIssue: 'KI-1' }, async () => {
+test('session', 'leader end game mid-night reveals summary; again resets to lobby', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'seer'), ...villagers(4)]);
   for (const c of g.clients) g.act(c.name, 'ready');
   await g.waitStep('wolves');
@@ -83,7 +83,7 @@ test('session', 'play-by-play compaction keeps deaths/votes/wins, drops routine 
   ]);
 });
 
-test('session', 'once-per-game flags reset on redeal (witch/cutthroat/vishvegas/binillionaire)', { knownIssue: 'KI-4' }, async () => {
+test('session', 'once-per-game flags reset on redeal (witch/cutthroat/vishvegas/binillionaire)', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'witch'),
     seat('villager', 'cutthroat'), seat('villager', 'binibro'),
     seat('villager', 'binillionaire'), ...villagers(3)]);
@@ -108,7 +108,7 @@ test('session', 'once-per-game flags reset on redeal (witch/cutthroat/vishvegas/
   g.assertNoViolations();
 });
 
-test('session', 'restart during hunter-pending does not resurrect deaths into lobby', { knownIssue: 'KI-2' }, async () => {
+test('session', 'restart during hunter-pending does not resurrect deaths into lobby', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'hunter'), ...villagers(5)],
     { phase: 'day', nightNumber: 1 });
   const vote = g.voteOut('P2'); // hunter pending inside voteOut driver

@@ -105,7 +105,7 @@ test('known-issues', 'KI-11 lobby deck math counts masons',
   });
 
 test('known-issues', 'KI-12 shyamster reveal usable during night (leader ruling anytime)',
-  { knownIssue: 'KI-12' }, async () => {
+  async () => {
     const g = Game.create([seat('werewolf'), seat('villager', 'shyamster'),
       seat('tanner'), ...villagers(4)]);
     for (const c of g.clients) g.act(c.name, 'ready');
@@ -117,7 +117,7 @@ test('known-issues', 'KI-12 shyamster reveal usable during night (leader ruling 
   });
 
 test('known-issues', 'KI-13 lone vytlingwolf ends the game (no targetless wolf night)',
-  { knownIssue: 'KI-13' }, async () => {
+  async () => {
     // Found by fuzz: sole survivor is a Vytlingwolf. checkWin counts them
     // as a villager for parity (0 effective wolves vs 1 "other" = themself)
     // and w!=0 blocks the village win, so play continues into a wolves
@@ -130,7 +130,7 @@ test('known-issues', 'KI-13 lone vytlingwolf ends the game (no targetless wolf n
   });
 
 test('known-issues', 'KI-13b wolves-only endgame with parity path cannot agree a kill',
-  { knownIssue: 'KI-13' }, async () => {
+  async () => {
     // Two wolves remain, one is King Vraj (parity path, so no wolf win).
     // At night each wolf can only pick the other; agreement is impossible
     // because self-picks are rejected. Night hangs with no legal move.
@@ -142,7 +142,7 @@ test('known-issues', 'KI-13b wolves-only endgame with parity path cannot agree a
   });
 
 test('known-issues', 'KI-14 copied power step hangs after original holder dies',
-  { knownIssue: 'KI-14' }, async () => {
+  async () => {
     // Found by fuzz. Night 1: Vyshnanator copies Raven. Night 2 the
     // original Raven is dead. The Raven step is still called (correct,
     // anti-leak), but the engine's someoneAwake check counts the copy
@@ -234,7 +234,7 @@ test('known-issues', 'KI-17 vyshnanator copies only on first night (no retry on 
   });
 
 test('known-issues', 'KI-18 pied piper + one other player: night can complete',
-  { knownIssue: 'KI-18' }, async () => {
+  async () => {
     const g = Game.create([seat('werewolf'), seat('piedpiper'), seat('villager'),
       seat('villager')], { phase: 'day', nightNumber: 2 });
     g.player('P3').alive = false; g.player('P4').alive = false;
@@ -279,7 +279,7 @@ test('known-issues', 'KI-20 silencer-copy death does not resurrect cancelled sil
   });
 
 test('known-issues', 'KI-21 raven mark is not visible before dawn; zero-yes cannot eliminate',
-  { knownIssue: 'KI-21' }, async () => {
+  async () => {
     const g = Game.create([seat('werewolf'), seat('villager', 'raven'), ...villagers(4)]);
     let markAtNight = 'unset';
     await g.runNight({ wolfTarget: 'P6', targets: { raven: 'P3' },
@@ -297,7 +297,7 @@ test('known-issues', 'KI-21 raven mark is not visible before dawn; zero-yes cann
   });
 
 test('known-issues', 'KI-22 lovers precedence over pied piper; knight revenge vs parity',
-  { knownIssue: 'KI-22' }, async () => {
+  async () => {
     const g = Game.create([seat('piedpiper'), seat('villager'), seat('villager'),
       seat('villager')], { phase: 'day', nightNumber: 3 });
     g.room.lovers = [g.player('P1').id, g.player('P2').id];

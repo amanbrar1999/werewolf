@@ -29,11 +29,21 @@ module.exports = function createEngine({ io, update }) {
     const w = wolves(room).length;
     const alive = living(room);
     if (alive.length === 1 && alive[0].power === 'whitewolf') room.winner = 'White Wolf wins';
+    // Lovers is the harder win: it takes precedence over Pied Piper.
+    else if (room.lovers && alive.length === 2 && alive.every(p => room.lovers.includes(p.id)))
+      room.winner = 'Lovers win';
     else if (alive.some(p => p.allegiance === 'piedpiper') &&
       alive.every(p => p.allegiance === 'piedpiper' || room.charmed?.includes(p.id)))
       room.winner = 'Pied Piper wins';
-    else if (room.lovers && alive.length === 2 && alive.every(p => room.lovers.includes(p.id)))
-      room.winner = 'Lovers win';
+    // Wolves-only endgame (lone Vytlingwolf, King-Vraj-wolf pair, ...):
+    // no non-wolf remains to eliminate, so the wolves have won.
+    else if (alive.length && alive.every(p => p.allegiance === 'werewolf'))
+      room.winner = 'Werewolves win';
+    // Piper + one wolf, uncharmed: Piper cannot win, wolves win. Piper +
+    // a villager proceeds to night so the Piper can charm them.
+    else if (alive.length === 2 && alive.some(p => p.allegiance === 'piedpiper') &&
+      alive.some(p => p.allegiance === 'werewolf'))
+      room.winner = 'Werewolves win';
     else if (w === 0) room.winner = 'Villagers win';
     else if (w === 1 && alive.length === 2 && alive.some(p =>
       p.allegiance === 'villager' && p.power === 'toughgirl')) room.winner = 'Villagers win';
@@ -52,6 +62,7 @@ module.exports = function createEngine({ io, update }) {
       !alive.some(p => ['tanner', 'piedpiper'].includes(p.allegiance)) &&
       !alive.some(p => !['werewolf', 'minion'].includes(p.allegiance) &&
         ['hunter', 'silencer', 'raven', 'knight'].includes(p.power) ||
+        (room.knightRevenge && alive.some(q => q.id === room.knightRevenge.targetId)) ||
         (!['werewolf', 'minion'].includes(p.allegiance) &&
           ((p.power === 'cutthroat' && !p.cutthroatUsed) ||
            (p.power === 'witch' && !p.witchUsed)))))
@@ -136,6 +147,8 @@ module.exports = function createEngine({ io, update }) {
   }
 
   async function resolveDeaths(room, deaths, afterDeaths = async () => {}) {
+    const gen = room.gen || 0;
+    const stale = () => (room.gen || 0) !== gen;
     const hunterQueue = [];
     const terroristQueue = [];
     const killed = [];
@@ -153,7 +166,7 @@ module.exports = function createEngine({ io, update }) {
     room.pendingHunter = null;
     update(room);
 
-    while (hunterQueue.length || terroristQueue.length || loverDeathPending(room)) {
+    while (!stale() && (hunterQueue.length || terroristQueue.length || loverDeathPending(room))) {
       if (!hunterQueue.length && terroristQueue.length) {
         const bomberId = terroristQueue.shift();
         const bomber = room.players.find(p => p.id === bomberId);
@@ -194,6 +207,7 @@ module.exports = function createEngine({ io, update }) {
       update(room);
       await say(room, 'The Hunter, choose one player to take with you.');
       const targetId = await hunterChoice;
+      if (stale()) return killed;
       room.done = null;
       room.pendingHunter = null;
       room.step = null;
@@ -217,6 +231,7 @@ module.exports = function createEngine({ io, update }) {
       room.winner = `${angel.name} the Angel wins`;
       recordPublicEvent(room, `${angel.name} was the Angel and wins by dying in the first round.`);
     }
+    if (stale()) return killed;
     await afterDeaths(killed);
     if (room.winner && room.phase !== 'over') {
       room.phase = 'over';
@@ -276,13 +291,15 @@ module.exports = function createEngine({ io, update }) {
       }
       // Powers act even if their holder is the wolves' target tonight.
       const inPlay = !!room.settings.powers[id];
-      const awake = inPlay && living(room).some(p => p.power === id || (id === 'vyshnanator' && p.isVyshnanator));
+      const awake = inPlay && living(room).some(p => id === 'vyshnanator'
+        ? (p.isVyshnanator || p.power === 'vyshnanator')
+        : (p.power === id && !p.isVyshnanator));
       recordSecret(room, `Night ${room.nightNumber}: ${POWERS[id].name} were called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
       await runStep(room, id, POWERS[id].wake, POWERS[id].sleep, awake);
       if (stale()) return;
     }
     if (room.settings.piedpiper) {
-      const awake = living(room).some(p => p.allegiance === 'piedpiper');
+      const awake = living(room).some(p => p.allegiance === 'piedpiper') && living(room).length > 1;
       recordSecret(room, `Night ${room.nightNumber}: Pied Piper was called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
       await runStep(room, 'piedpiper',
         'Pied Piper, open your eyes and choose two players to charm.',
@@ -325,6 +342,11 @@ module.exports = function createEngine({ io, update }) {
       ]),
       ...toughGirlsDue.map(p => ({ id: p.id, cause: 'Delayed Tough Girl death' })),
     ];
+    if (room.nightSave && room.knightRevenge?.dueNight === room.nightNumber) {
+      // Blanket save postpones the rusty sword, it does not delete it.
+      room.knightRevenge.dueNight = room.nightNumber + 1;
+      recordSecret(room, `Night ${room.nightNumber}: The Witch's save postponed the Knight's rusty sword.`);
+    }
     if (!room.nightSave && room.knightRevenge?.dueNight === room.nightNumber) {
       const target = room.players.find(p => p.id === room.knightRevenge.targetId && p.alive);
       if (target) {
@@ -407,15 +429,15 @@ module.exports = function createEngine({ io, update }) {
     const target = room.players.find(p => p.id === n.target);
     const yes = alive.filter(p => n.votes[p.id]);
     const no = alive.filter(p => p.id in n.votes && !n.votes[p.id]);
-    const ravenBonus = (room.ravenMarks?.includes(target.id) || room.ravenMark === target.id) ? 2 : 0;
+    const ravenBonus = (room.ravenMarks?.includes(target.id) || room.ravenMark === target.id) ? yes.length : 0;
     const bribeBonus = n.bribedBy && n.votes[n.bribedBy] ? 2 : 0;
     const bribeExtra = n.bribedBy ? 2 : 0;
     const passed = yes.length + ravenBonus + bribeBonus >
       (eligibleVoters.length + bribeExtra) / 2;
     recordSecret(room, `Day ${room.nightNumber}: Vote on ${target.name}: Yes — ${yes.map(p => p.name).join(', ') || 'nobody'}; No — ${no.map(p => p.name).join(', ') || 'nobody'}; ${eligibleVoters.length} eligible voters.`);
-    recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} Yes${ravenBonus ? ' + 2 Raven votes' : ''}${bribeBonus ? ' + 2 bribed votes' : ''} of ${eligibleVoters.length + bribeExtra} weighted votes).`);
+    recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} Yes${ravenBonus ? ` + ${ravenBonus} Raven votes` : ''}${bribeBonus ? ' + 2 bribed votes' : ''} of ${eligibleVoters.length + bribeExtra} weighted votes).`);
     emitSound(room, passed ? 'vote-out' : 'vote-survived');
-    room.log.unshift(`${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length}${ravenBonus ? ' + 2 Raven votes' : ''}${bribeBonus ? ' + 2 bribed votes' : ''} of ${eligibleVoters.length + bribeExtra} weighted votes). Yes: ${yes.map(p => p.name).join(', ') || 'nobody'}.`);
+    room.log.unshift(`${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length}${ravenBonus ? ` + ${ravenBonus} Raven votes` : ''}${bribeBonus ? ' + 2 bribed votes' : ''} of ${eligibleVoters.length + bribeExtra} weighted votes). Yes: ${yes.map(p => p.name).join(', ') || 'nobody'}.`);
     room.nomination = null;
     room.phase = 'day';
     if (!passed) { update(room); return; }

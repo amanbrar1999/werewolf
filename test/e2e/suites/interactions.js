@@ -57,7 +57,7 @@ test('interactions', 'drained pied piper still charms (allegiance, not power)', 
   g.assertNoViolations();
 });
 
-test('interactions', 'silenced: nominate/second/vote/bribe/cutthroat/vishvegas/mason-report', { knownIssue: 'KI-3' }, async () => {
+test('interactions', 'silenced: nominate/second/vote/bribe/cutthroat/vishvegas/mason-report', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'binillionaire'),
     seat('villager', 'cutthroat'), seat('villager', 'binibro'), seat('mason'),
     seat('mason'), ...villagers(3)], { phase: 'day', nightNumber: 1 });
