@@ -31,7 +31,9 @@ const POWERS = {
     // The narrator never names the stolen power. The original holder
     // still acts at their own step — both get to act.
     name: 'Vyshnanator', nightOrder: 6,
-    wake: 'Vyshnanator, open your eyes.',
+    // Same line every night — copy night and stolen-ability nights alike —
+    // so the table cannot tell whether they are copying or using the power.
+    wake: 'Vyshnanator, choose someone to copy or use your ability.',
     sleep: 'Vyshnanator, close your eyes.',
     act(room, actor, target) {
       if (!target || target === actor || room.nightNumber !== 1) return false;
