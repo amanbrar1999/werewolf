@@ -22,7 +22,9 @@ export function BallotRows({ vote }) {
 
 export function VoteResult({ vote, compact = false }) {
   if (!vote) return null;
-  const outcome = vote.princeSurvived
+  const outcome = vote.guardianSaved
+    ? `${vote.target} was saved by a guardian angel`
+    : vote.princeSurvived
     ? `${vote.target} survived as the Prince`
     : vote.passed ? `${vote.target} was voted out` : `${vote.target} survived the vote`;
   return (
