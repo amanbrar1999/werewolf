@@ -88,8 +88,10 @@ async function fuzzDay(g, rand) {
     } else if (roll < 0.8) {
       const spinner = living.find(p => p.power === 'binibro' && !p.binibroUsed);
       if (spinner) { g.act(spinner.name, 'binibro'); await tick(5); }
-    } else if (roll < 0.9 && g.room.settings.masons) {
-      g.act('P1', 'saidMason', { targetName: pick(rand, living).name });
+    } else if (roll < 0.9 && (g.room.settings.masons || g.room.settings.powers.villagedrunk)) {
+      const action = g.room.settings.powers.villagedrunk &&
+        (!g.room.settings.masons || rand() < 0.5) ? 'drunkTalked' : 'saidMason';
+      g.act('P1', action, { targetName: pick(rand, living).name });
       await tick(5);
     }
     while (g.room.pendingHunter) { g.hunterAct({ random: rand }); await tick(); }

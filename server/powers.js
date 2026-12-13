@@ -63,7 +63,9 @@ const POWERS = {
     // The narrator never names the stolen power. The original holder
     // still acts at their own step — both get to act.
     name: 'Vyshnanator', nightOrder: 6,
-    wake: 'Vyshnanator, open your eyes.',
+    // Same line every night — copy night and stolen-ability nights alike —
+    // so the table cannot tell whether they are copying or using the power.
+    wake: 'Vyshnanator, choose someone to copy or use your ability.',
     sleep: 'Vyshnanator, close your eyes.',
     act(room, actor, target, second, ctx) {
       if (!target || target === actor || room.nightNumber !== 1) return false;
@@ -287,6 +289,13 @@ const POWERS = {
   },
   cursed: {
     name: 'Cursed', passive: true, allegiance: 'villager',
+  },
+  villagedrunk: {
+    // Passive, villager-only (Masons eligible, like the other villager-only
+    // powers). No night call. During the day the Drunk may only gesture and
+    // make noises; if the party leader reports that they talked
+    // (handlers.js 'drunkTalked'), they die the following night.
+    name: 'Village Drunk', passive: true, allegiance: 'villager',
   },
 };
 

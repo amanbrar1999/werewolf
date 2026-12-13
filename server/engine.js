@@ -377,7 +377,24 @@ module.exports = function createEngine({ io, update }) {
       victim.allegiance = 'werewolf';
       recordSecret(room, `Night ${room.nightNumber}: The wolves attacked Cursed ${victim.name}, who turned into a werewolf instead of dying.`);
     }
+    // Village Drunk penalty: reported for talking during the day, dies
+    // tonight. It is a rules penalty, not an attack — the Witch's blanket
+    // save and the Bodyguard do not prevent it (like the Tough Girl's
+    // delayed death). Listed first so the dawn message names the Drunk
+    // even if the wolves also picked them.
+    const drunkDeaths = (room.drunkDeathsDue || [])
+      .filter(d => d.dueNight === room.nightNumber)
+      .map(d => room.players.find(p => p.id === d.id && p.alive))
+      .filter(Boolean)
+      .map(p => ({ id: p.id, cause: 'Village Drunk talked',
+        message: `${p.name} was the Village Drunk and died for talking.` }));
+    if (drunkDeaths.length) {
+      room.drunkDeathsDue = room.drunkDeathsDue
+        .filter(d => d.dueNight !== room.nightNumber);
+      recordSecret(room, `Night ${room.nightNumber}: The Village Drunk penalty claimed ${drunkDeaths.map(d => room.players.find(p => p.id === d.id)?.name).join(', ')}.`);
+    }
     const nightDeaths = [
+      ...drunkDeaths,
       ...(room.nightSave ? [] : [
         ...(newlyWounded || protectedFromWolves || cursedTurns || wolvesSick || !victim ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
         ...extraNightDeaths,

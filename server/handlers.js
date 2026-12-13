@@ -76,7 +76,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           room = { code, players: [], phase: 'lobby', log: [], picks: {},
             settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, powers: {
               seer: 1, bear: 0, soothsayer: 0, nightsoothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
-              silencer: 0, hunter: 0, distractor: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0,
+              silencer: 0, hunter: 0, distractor: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, villagedrunk: 0,
             } } };
           rooms.set(code, room);
         }
@@ -130,7 +130,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           Object.assign(room, { phase: 'lobby', winner: null, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [], log: [],
             dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
             protectedId: null, protectedIds: [], silences: [], drainedId: null, drainedIds: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null,
-            playByPlay: [], gameSummary: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0 });
+            playByPlay: [], gameSummary: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0 });
           room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
             foxLost: false, princeRevealed: false, shyamsterUsed: false, isVyshnanator: false, vyshnanated: null,
@@ -227,6 +227,37 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         return;
       }
 
+      if (type === 'drunkTalked') {
+        // The Village Drunk may only gesture and make noises during the
+        // day. The party leader reports whoever talked (two taps in the
+        // client, leader picks the player). If that player holds the
+        // Village Drunk power — original or a Vyshnanator copy — their
+        // death is scheduled for the following night and announced at
+        // dawn. A report on anyone else does nothing. The public log line
+        // is identical either way, so the report itself never reveals who
+        // the Drunk is; only the dawn death does. Unlike the Mason word,
+        // a report interrupts nothing: nominations and votes proceed.
+        const talker = t;
+        if (host && talker?.alive && room.settings.powers.villagedrunk &&
+            ['day', 'vote'].includes(room.phase) && room.step !== 'hunter') {
+          const isDrunk = talker.power === 'villagedrunk';
+          if (isDrunk) {
+            room.drunkDeathsDue = room.drunkDeathsDue || [];
+            if (!room.drunkDeathsDue.some(d => d.id === talker.id))
+              room.drunkDeathsDue.push({ id: talker.id, dueNight: room.nightNumber + 1 });
+          }
+          recordPublicEvent(room,
+            `Day ${room.nightNumber}: ${talker.name} was reported for talking.`);
+          pushLog(room, `${talker.name} was reported for talking.`);
+          recordSecret(room, isDrunk
+            ? `Day ${room.nightNumber}: Key moment: Village Drunk ${talker.name} talked and was reported — they will die tonight.`
+            : `Day ${room.nightNumber}: ${talker.name} was reported for talking but is not the Village Drunk — nothing happens.`,
+            isDrunk ? { key: true } : {});
+        }
+        update(room);
+        return;
+      }
+
       if (type === 'settings' && host && room.phase === 'lobby') {
         const num = x => Math.max(0, Math.min(20, parseInt(x, 10) || 0));
         room.settings = { werewolves: num(value.werewolves), tanners: num(value.tanners), firstNightKill: value.firstNightKill === true, vanillaNames: value.vanillaNames === true,
@@ -309,7 +340,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         emitSound(room, 'deal');
         Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
           dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null,
-          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, knightRevenge: null });
+          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null });
       } else if (type === 'ready' && room.phase === 'reveal') {
         me.ready = true;
         if (room.players.every(p => p.ready)) return night(room);
