@@ -13,11 +13,14 @@ const POWERS = {
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Seer ${actor.name} checked ${target.name}: ${actor.seen}`);
       if (target.allegiance === 'werewolf' && target.power === 'kamikazewolf') {
+        // message:false — dawn gets ONE explicit key-moment line naming
+        // the interaction instead of two generic night-kill lines.
         room.nightDeaths.push(
-          { id: target.id, cause: 'Kamikaze Wolf' },
-          { id: actor.id, cause: 'Kamikaze Wolf' },
+          { id: target.id, cause: 'Kamikaze Wolf', message: false },
+          { id: actor.id, cause: 'Kamikaze Wolf', message: false },
         );
-        recordSecret(room, `Night ${room.nightNumber}: Kamikaze Wolf ${target.name} triggered; both ${target.name} and Seer ${actor.name} were marked to die.`);
+        room.kamikazeTrigger = { seerId: actor.id, kamikazeId: target.id };
+        recordSecret(room, `Night ${room.nightNumber}: Key moment: Seer ${actor.name} checked ${target.name}, the Kamikaze Wolf — the trigger marks both of them to die.`, { key: true });
       }
       return true; // night continues once the Seer taps Done
     },
@@ -50,7 +53,7 @@ const POWERS = {
         ? `You copied ${target.name} and gained their power. Check your hand.`
         : `${target.name}'s power would not take hold on you. You copied nothing.`;
       actor.readings.push({ power: 'vyshnanator', night: room.nightNumber, text: actor.seen });
-      recordSecret(room, `Night ${room.nightNumber}: Vyshnanator ${actor.name} copied ${target.name}${copied ? ` and gained ${copied}` : ', who had no power'}.`);
+      recordSecret(room, `Night ${room.nightNumber}: Key moment: Vyshnanator ${actor.name} copied ${target.name}${copied ? ` and gained ${copied}` : ', who had no power'}.`, { key: true });
       return true;
     },
   },
@@ -98,7 +101,7 @@ const POWERS = {
     act(room, actor, first, second) {
       if (!first || !second || first === second) return false;
       room.lovers = [first.id, second.id];
-      recordSecret(room, `Night ${room.nightNumber}: Cupid ${actor.name} made ${first.name} and ${second.name} lovers.`);
+      recordSecret(room, `Night ${room.nightNumber}: Key moment: Cupid ${actor.name} made ${first.name} and ${second.name} lovers.`, { key: true });
       return true;
     },
   },
@@ -110,7 +113,7 @@ const POWERS = {
       if (room.nightNumber % 2 !== 0 || !target || target === actor ||
         target.allegiance !== 'werewolf') return false;
       room.nightDeaths.push({ id: target.id, cause: 'White Wolf' });
-      recordSecret(room, `Night ${room.nightNumber}: White Wolf ${actor.name} chose to kill werewolf ${target.name}.`);
+      recordSecret(room, `Night ${room.nightNumber}: Key moment: White Wolf ${actor.name} killed fellow werewolf ${target.name}.`, { key: true });
       return true;
     },
   },
