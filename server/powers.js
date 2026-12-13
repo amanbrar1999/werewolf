@@ -202,10 +202,11 @@ const POWERS = {
       return true;
     },
   },
+  // Internal id stays nightsoothsayer (renamed display: Mentalist, both name modes).
   nightsoothsayer: {
-    name: 'Night Soothsayer', nightOrder: 16,
-    wake: 'Night Soothsayer, open your eyes and choose two players.',
-    sleep: 'Night Soothsayer, close your eyes.',
+    name: 'Mentalist', nightOrder: 16,
+    wake: 'Mentalist, open your eyes and choose two players.',
+    sleep: 'Mentalist, close your eyes.',
     act(room, actor, first, second, ctx) {
       if (actor.shyamsterUsed) return false;
       if (!first || !second || first === actor || second === actor ||
@@ -214,7 +215,7 @@ const POWERS = {
       const group = player => readsWerewolf(player) ? 'werewolf' : 'villager';
       actor.seen = `${shown(ctx, first)} and ${shown(ctx, second, 1)} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
-      recordSecret(room, `Night ${room.nightNumber}: Night Soothsayer ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
+      recordSecret(room, `Night ${room.nightNumber}: Mentalist ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
       return true;
     },
   },

@@ -10,7 +10,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
   // Distractor redirect, resolved generically at action-target
   // resolution: a distracted actor's chosen target(s) land on the
   // Distractor instead. Applies to every targeted night action — Seer,
-  // Fox, Soothsayer/Night Soothsayer (both picks), Vampire drain,
+  // Fox, Soothsayer/Mentalist (both picks), Vampire drain,
   // Bodyguard, Silencer, Raven, Witch kill, Pied Piper charm (both
   // picks, de-duplicated), Vyshnanator copy, and another Distractor.
   // Documented exceptions, never redirected:

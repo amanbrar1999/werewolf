@@ -17,7 +17,7 @@ export const roleInfo = {
   bear: { name: 'Bear', kind: 'bear', caption: 'Growl at dawn if a living wolf sits beside you. A silenced Bear does not growl.', type: 'POWER' },
   mason: { name: 'Mason', kind: 'masons', caption: 'A villager. Masons recognize each other on the first night and can also hold a power card. You cannot claim to be a Mason — saying "Mason" out loud during the day is fatal.', type: 'ALLEGIANCE' },
   soothsayer: { name: 'Soothsayer', kind: 'soothsayer', caption: 'On the first night, learn whether two players are on the same side: werewolf or not werewolf. Tanner, Minion, and Pied Piper count as not werewolf.', type: 'POWER' },
-  nightsoothsayer: { name: 'Night Soothsayer', kind: 'nightsoothsayer', caption: 'Once per game, on any night, learn whether two players are on the same side: werewolf or not werewolf. Like the Soothsayer, but you choose the night.', type: 'POWER' },
+  nightsoothsayer: { name: 'Mentalist', kind: 'nightsoothsayer', caption: 'Once per game, on any night, learn whether two players are on the same side: werewolf or not werewolf. Like the Soothsayer, but you choose the night.', type: 'POWER' },
   witch: { name: 'Witch', kind: 'witch', caption: 'Once per game, kill one player or save everyone from night deaths.', type: 'POWER' },
   diseased: { name: 'Diseased', kind: 'diseased', caption: 'Never dealt to a werewolf. If the werewolves kill you, they are too sick to kill anyone the following night.', type: 'POWER' },
   angel: { name: 'Angel', kind: 'angel', caption: 'Win alone if you die during the first night or the first day. After that, win with your allegiance.', type: 'POWER' },

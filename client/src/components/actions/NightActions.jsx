@@ -290,7 +290,7 @@ export function NightActions({ g, alive, others, findName }) {
     if (step === 'nightsoothsayer' && me.power === 'nightsoothsayer' &&
         me.shyamsterUsed && !me.powerActed) {
       return (
-        <Panel eyebrow="Night Soothsayer · power spent" title="Your one reading is done."
+        <Panel eyebrow="Mentalist · power spent" title="Your one reading is done."
           lede="Rest until dawn.">
           <div className="actions">
             <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>
@@ -301,7 +301,7 @@ export function NightActions({ g, alive, others, findName }) {
     if ((step === 'soothsayer' && me.power === 'soothsayer') ||
         (step === 'nightsoothsayer' && me.power === 'nightsoothsayer')) {
       const eyebrow = me.power === 'nightsoothsayer'
-        ? 'Night Soothsayer · once, any night' : 'Soothsayer · first night';
+        ? 'Mentalist · once, any night' : 'Soothsayer · first night';
       if (me.powerActed)
         return <SeenPanel g={g} eyebrow={eyebrow} title="Your reading is clear." seen={me.seen} />;
       return <TwoChoice g={g} eyebrow={eyebrow} title="Choose two people."
