@@ -11,6 +11,8 @@ export function diffToasts(prev, next, toast) {
     toast('🎵', prevCharmCount
       ? `You have been charmed AGAIN by the Pied Piper (charmed ${charmCount} times).`
       : 'You have been charmed by the Pied Piper.');
+  if ((next.me.silverBulletCount || 0) > (prev.me.silverBulletCount || 0))
+    toast('✦', 'You received a silver bullet. On any night you may shoot one player, or hold it.');
   if (next.me.silenced && !prev.me.silenced)
     toast('⊘', 'You are silenced today — no speaking, voting, or daytime powers.');
   if (next.ravenMark === next.me.id && prev.ravenMark !== next.me.id)

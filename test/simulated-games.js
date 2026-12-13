@@ -453,10 +453,16 @@ async function roleNeutralNightCalls() {
     assert.ok(!prompts.includes(`${roleName}, open your eyes`), `${roleName} prompt played though not selected`);
   }
   // A selected power keeps being called after its holder dies.
-  const seerRoom = await makeRoom(6, 0, 'SD', 1, candidate => {
-    const seer = candidate.players.find(p => p.state.me.power === 'seer');
-    return seer && seer.state.me.allegiance !== 'werewolf';
-  }, { seer: true });
+  // Retry the deal: the Seer can land on the werewolf (1-in-6), which
+  // acceptRoles rejects by returning null.
+  let seerRoom = null;
+  for (let attempt = 1; attempt <= 12 && !seerRoom; attempt++) {
+    seerRoom = await makeRoom(6, 0, `SD${attempt}`, 1, candidate => {
+      const seer = candidate.players.find(p => p.state.me.power === 'seer');
+      return seer && seer.state.me.allegiance !== 'werewolf';
+    }, { seer: true });
+  }
+  assert.ok(seerRoom, 'could not deal a non-werewolf Seer');
   const seer = seerRoom.players.find(p => p.state.me.power === 'seer');
   await finishNightWithPowers(seerRoom, seer.state.me.id);
   assert.equal(seer.state.me.alive, false);

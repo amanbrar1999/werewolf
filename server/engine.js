@@ -70,7 +70,9 @@ module.exports = function createEngine({ io, update }) {
         (room.knightRevenge && alive.some(q => q.id === room.knightRevenge.targetId)) ||
         (!['werewolf', 'minion'].includes(p.allegiance) &&
           ((p.power === 'cutthroat' && !p.cutthroatUsed) ||
-           (p.power === 'witch' && !p.witchUsed)))))
+           (p.power === 'witch' && !p.witchUsed)) ||
+        (!['werewolf', 'minion'].includes(p.allegiance) &&
+          room.silverBullets?.some(b => !b.spent && b.holderId === p.id)))))
       room.winner = 'Werewolves win';
     if (room.winner) {
       room.phase = 'over';
@@ -334,6 +336,19 @@ module.exports = function createEngine({ io, update }) {
       await runStep(room, 'piedpiper',
         'Pied Piper, open your eyes and choose two players to charm.',
         'Pied Piper, close your eyes.', awake);
+      if (stale()) return;
+    }
+
+    if (room.settings.powers.silversmith) {
+      // Last step of the night, after the Pied Piper. Called every night
+      // the Silversmith is in the deck — bullet live, spent, lost with a
+      // dead holder, or never given — so the call leaks nothing.
+      const awake = living(room).some(p => !isDrained(room, p) &&
+        room.silverBullets?.some(b => !b.spent && b.holderId === p.id));
+      recordSecret(room, `Night ${room.nightNumber}: Silver bullet holder was called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
+      await runStep(room, 'silverbullet',
+        'Silver bullet holder, open your eyes.',
+        'Silver bullet holder, close your eyes.', awake);
       if (stale()) return;
     }
 

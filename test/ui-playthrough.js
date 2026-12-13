@@ -59,7 +59,7 @@ const NAME_TO_ID = {
   Bomb: 'terrorist', Vishvegas: 'binibro', Roulette: 'binibro', Vampire: 'vishvampire',
   Vytlingwolf: 'vytlingwolf', "Wolf in Sheep's Clothing": 'vytlingwolf',
   Binillionaire: 'binillionaire', Billionaire: 'binillionaire',
-  Shyamster: 'shyamster', 'Tanner-Knower': 'shyamster', Cutthroat: 'cutthroat',
+  Shyamster: 'shyamster', 'Tanner-Knower': 'shyamster', Silversmith: 'silversmith', Cutthroat: 'cutthroat',
   'Tough Girl': 'toughgirl', 'Kamikaze Wolf': 'kamikazewolf',
 };
 

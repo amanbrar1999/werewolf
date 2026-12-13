@@ -251,6 +251,24 @@ const POWERS = {
   cursed: {
     name: 'Cursed', passive: true, allegiance: 'villager',
   },
+  silversmith: {
+    // Villager-only. Night one only: give one other player a silver
+    // bullet. The bullet step itself is called last every night by the
+    // engine (after the Pied Piper), whether or not a bullet is live.
+    name: 'Silversmith', nightOrder: 12, firstNightOnly: true, allegiance: 'villager',
+    wake: 'Silversmith, open your eyes and choose someone to receive the silver bullet.',
+    sleep: 'Silversmith, close your eyes.',
+    act(room, actor, target) {
+      if (!target || target === actor || room.nightNumber !== 1 || actor.silversmithGiven) return false;
+      actor.silversmithGiven = true;
+      room.silverBullets = [...(room.silverBullets || []),
+        { holderId: target.id, byId: actor.id, spent: false }];
+      actor.seen = `You gave the silver bullet to ${target.name}. They may shoot one player on any night, or hold it.`;
+      actor.readings.push({ power: 'silversmith', night: room.nightNumber, text: actor.seen });
+      recordSecret(room, `Night ${room.nightNumber}: Key moment: Silversmith ${actor.name} gave the silver bullet to ${target.name}.`, { key: true });
+      return true;
+    },
+  },
 };
 
 module.exports = { POWERS };

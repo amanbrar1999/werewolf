@@ -42,6 +42,9 @@ module.exports = function createView(io) {
       tannerId: me.power === 'shyamster' ? room.players.find(p => p.allegiance === 'tanner')?.id : undefined,
       foxLost: me.power === 'fox' ? !!me.foxLost : undefined,
       shyamsterUsed: me.power === 'nightsoothsayer' ? !!me.shyamsterUsed : undefined,
+      silversmithGiven: me.power === 'silversmith' ? !!me.silversmithGiven : undefined,
+      silverBulletCount: room.silverBullets?.some(b => b.holderId === me.id)
+        ? room.silverBullets.filter(b => b.holderId === me.id && !b.spent).length : undefined,
       vyshnanated: me.vyshnanated || undefined,
       charmed: room.charmed?.includes(me.id) || undefined,
       charmCount: room.charmCounts?.[me.id] || undefined,
