@@ -9,6 +9,7 @@ require('./suites/deal');
 require('./suites/detectors');
 require('./suites/powers');
 require('./suites/deaths');
+require('./suites/death-stories');
 require('./suites/wins');
 require('./suites/voting');
 require('./suites/interactions');

@@ -5,6 +5,12 @@ and joins one lobby from their phones — the cards are dealt on screen, the
 night prompts are spoken aloud — on the party leader's device by default, and any player can flip the Narrator toggle in the header to hear them too, which makes remote play work — and nobody has to sit out as
 the moderator.
 
+Every death also gets a story: after the dawn, vote, or daytime death
+announcement, the narrator tells a short, usually ridiculous tale about
+the fallen player ("Binil was walking to Nepal when Mount Everest fell
+on them…"), and the story is written into the village log. The tales are
+pure flavor — they never hint at how anyone actually died.
+
 ## Running it
 
 ```sh
