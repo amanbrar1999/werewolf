@@ -275,23 +275,12 @@ module.exports = function createEngine({ io, update }) {
     const gen = room.gen || 0;
     const stale = () => (room.gen || 0) !== gen;
     Object.assign(room, { phase: 'night', step: null, nomination: null, nominations: [], lastVote: null, picks: {},
-      nightDeaths: [], nightSave: false, silencedId: null, silences: [], drainedId: null, drainedIds: [], distractions: [], protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
+      nightDeaths: [], nightSave: false, silencedId: null, silences: [], drainedId: null, drainedIds: [], protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
       nightNumber: (room.nightNumber || 0) + 1 });
     recordPublicEvent(room, `Night ${room.nightNumber} begins.`);
     update(room);
     emitSound(room, 'night');
     await say(room, 'Night falls. Everyone, close your eyes.');
-    // The Distractor is called FIRST every night, ahead of the pack,
-    // Cupid, and the Vyshnanator, so the distraction is in place before
-    // anyone else acts. Called even after the holder dies, like every
-    // selected power, so the prompt sequence leaks nothing.
-    if (room.settings.powers.distractor) {
-      const awake = living(room).some(p => p.power === 'distractor' && !p.isVyshnanator);
-      recordSecret(room, `Night ${room.nightNumber}: Distractor were called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
-      await runStep(room, 'distractor', POWERS.distractor.wake,
-        POWERS.distractor.sleep, awake);
-      if (stale()) return;
-    }
     const firstNightNoKill = room.nightNumber === 1 && room.settings.firstNightKill === false;
     if (firstNightNoKill) {
       room.wolfReady = {};
@@ -312,7 +301,7 @@ module.exports = function createEngine({ io, update }) {
     // still called every night after its holder dies, so the prompt
     // sequence never leaks who is gone.
     const order = Object.keys(POWERS)
-      .filter(id => id !== 'distractor' && !POWERS[id].passive && room.settings.powers[id])
+      .filter(id => !POWERS[id].passive && room.settings.powers[id])
       .sort((a, b) => POWERS[a].nightOrder - POWERS[b].nightOrder);
     if (room.settings.masons && room.nightNumber === 1) {
       await runAutomaticStep(room, 'masons',
