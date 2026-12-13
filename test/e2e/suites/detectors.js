@@ -1,5 +1,5 @@
 'use strict';
-// Binary detector matrix: Seer / Fox / Bear / Soothsayer / Night Soothsayer
+// Binary detector matrix: Seer / Fox / Bear / Soothsayer / Mentalist
 // x every allegiance and detector-relevant power. Rule (Aman, #31/#58):
 // everything reads werewolf-or-Lycan vs not-werewolf, except Vytlingwolf
 // reads not-werewolf. Tanner/Minion/Piper/Mason read not-werewolf.
@@ -150,7 +150,7 @@ test('detectors', 'silenced bear does not growl; drained bear does not growl', a
   g1.assertNoViolations(); g2.assertNoViolations();
 });
 
-// Soothsayer / Night Soothsayer pair matrix vs a werewolf and vs a villager.
+// Soothsayer / Mentalist pair matrix vs a werewolf and vs a villager.
 for (const [label, allegiance, power, reads] of SUBJECTS) {
   test('detectors', `soothsayer groups ${label} with ${reads ? 'werewolves' : 'villagers'}`, async () => {
     const seats = [seat('werewolf'), seat('villager', 'soothsayer'),
@@ -165,7 +165,7 @@ for (const [label, allegiance, power, reads] of SUBJECTS) {
   });
 }
 
-test('detectors', 'night soothsayer: wait, then use once, then spent but still called', async () => {
+test('detectors', 'mentalist: wait, then use once, then spent but still called', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'nightsoothsayer'),
     ...villagers(5)]);
   await g.runNight({ wolfTarget: 'P5', waitNightSoothsayer: true });
@@ -173,11 +173,11 @@ test('detectors', 'night soothsayer: wait, then use once, then spent but still c
   await g.runNight({ wolfTarget: 'P6', targets: { nightsoothsayer: ['P1', 'P3'] } });
   assert.match(g.player('P2').seen, /do not share/);
   assert.equal(g.player('P2').shyamsterUsed, true);
-  const saysBefore = g.saysOf('P1').filter(s => /Night Soothsayer, open/.test(s)).length;
+  const saysBefore = g.saysOf('P1').filter(s => /Mentalist, open/.test(s)).length;
   await g.runNight({ wolfTarget: 'P7', targets: { nightsoothsayer: ['P1', 'P3'] } });
-  assert.equal(g.player('P2').readings.length, 1, 'spent night soothsayer read again');
-  assert.ok(g.saysOf('P1').filter(s => /Night Soothsayer, open/.test(s)).length > saysBefore,
-    'spent night soothsayer not called (leaks spent status)');
+  assert.equal(g.player('P2').readings.length, 1, 'spent mentalist read again');
+  assert.ok(g.saysOf('P1').filter(s => /Mentalist, open/.test(s)).length > saysBefore,
+    'spent mentalist not called (leaks spent status)');
   g.assertNoViolations();
 });
 
