@@ -234,6 +234,31 @@ test('voting', 'defense: ballots locked until leader starts; leader can dismiss'
   g.assertNoViolations();
 });
 
+test('voting', 'dead party leader can start and dismiss the vote', async () => {
+  // Leader P1 died night 1; moderator controls survive death.
+  const g = Game.create(
+    [{ allegiance: 'villager', alive: false }, seat('werewolf'), ...villagers(5)],
+    { phase: 'day', nightNumber: 2 });
+  assert.equal(g.stateOf('P1').me.host, true);
+  assert.equal(g.stateOf('P1').me.alive, false);
+  g.act('P3', 'nominate', { targetName: 'P2' });
+  g.act('P4', 'second', { targetName: 'P2' });
+  await g.waitPhase('vote');
+  g.act('P1', 'dismissVote'); // dead leader dismisses back to discussion
+  assert.equal(g.room.phase, 'day');
+  assert.equal(g.room.nomination, null);
+  g.act('P3', 'nominate', { targetName: 'P2' });
+  g.act('P4', 'second', { targetName: 'P2' });
+  await g.waitPhase('vote');
+  g.act('P1', 'startVote'); // dead leader opens ballots
+  assert.equal(g.room.nomination.started, true);
+  for (const p of g.room.players.filter(p => p.alive))
+    g.act(p.name, 'vote', { value: p.name !== 'P2' });
+  await tick(5);
+  assert.equal(g.player('P2').alive, false, 'vote did not resolve');
+  g.assertNoViolations();
+});
+
 test('voting', 'end summary: timeline, votes, wolf fate recorded', async () => {
   const g = Game.create([seat('werewolf'), seat('werewolf'), ...villagers(5)],
     { phase: 'day', nightNumber: 2 });
