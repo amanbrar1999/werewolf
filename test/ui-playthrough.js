@@ -53,7 +53,7 @@ const NAME_TO_ID = {
   Bodyguard: 'bodyguard', Cupid: 'cupid', Fox: 'fox', 'White Wolf': 'whitewolf',
   'Shovdog Millionaire': 'knight', 'Knight with the Rusty Sword': 'knight',
   'King Vraj': 'villageidiot', 'Village Idiot': 'villageidiot', Pacifist: 'pacifist',
-  Lycan: 'lycan', Prince: 'prince', 'Prince that was Promised': 'promisedprince', Cursed: 'cursed', Raven: 'raven', Angel: 'angel',
+  Lycan: 'lycan', Prince: 'prince', 'Prince Naman': 'prince', 'Prince that was Promised': 'promisedprince', Cursed: 'cursed', Raven: 'raven', Angel: 'angel',
   Diseased: 'diseased', Silencer: 'silencer', Hunter: 'hunter',
   Vyshnanator: 'vyshnanator', Copycat: 'vyshnanator', Terrorist: 'terrorist',
   Bomb: 'terrorist', Vishvegas: 'binibro', Roulette: 'binibro', Vampire: 'vishvampire',

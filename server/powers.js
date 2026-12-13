@@ -314,12 +314,17 @@ const POWERS = {
     name: 'Lycan', passive: true, allegiance: 'villager',
   },
   prince: {
-    name: 'Prince', passive: true,
+    // Pun name Prince Naman; vanilla name Prince. Passive, never called
+    // at night — wake/sleep lines exist for narrator-clip completeness
+    // like other passives (see docs/narrator-clips.md).
+    name: 'Prince Naman', nightOrder: 96, passive: true,
+    wake: 'Prince Naman, open your eyes.',
+    sleep: 'Prince Naman, close your eyes.',
   },
   promisedprince: {
-    // Like the Prince, but surviving the first vote publicly reveals
+    // Like Prince Naman (vanilla: Prince), but surviving the first vote publicly reveals
     // BOTH the power and the holder's allegiance. Identical to the
-    // Prince (nothing public) until that survival. Any allegiance.
+    // Prince Naman (nothing public) until that survival. Any allegiance.
     name: 'Prince that was Promised', nightOrder: 95, passive: true,
     wake: 'Prince that was Promised, open your eyes.',
     sleep: 'Prince that was Promised, close your eyes.',

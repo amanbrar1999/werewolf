@@ -20,14 +20,14 @@ export function BallotRows({ vote }) {
   );
 }
 
-export function VoteResult({ vote, compact = false }) {
+export function VoteResult({ g, vote, compact = false }) {
   if (!vote) return null;
   const outcome = vote.guardianSaved
     ? `${vote.target} was saved by a guardian angel`
     : vote.princeSurvived
       ? vote.targetPower === 'promisedprince'
-        ? `${vote.target} survived as the Prince that was Promised`
-        : `${vote.target} survived as the Prince`
+        ? `${vote.target} survived as the ${g.roleName('promisedprince')}`
+        : `${vote.target} survived as ${g.roleName('prince')}`
     : vote.passed ? `${vote.target} was voted out` : `${vote.target} survived the vote`;
   return (
     <div className={`vote-result${compact ? ' compact' : ''}`}>

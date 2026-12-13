@@ -4,6 +4,7 @@
 // Lines not listed here (dynamic announcements with player names) fall
 // back to device text-to-speech, sentence by sentence.
 export const NARRATOR_CLIPS = {
+  "Awaiting votes.": "awaiting-votes.mp3",
   "Distractor, open your eyes and choose someone to distract.": "distractor-open-your-eyes-and-choose-someone-to-distract.mp3",
   "Distractor, close your eyes.": "distractor-close-your-eyes.mp3",
   "Seer, open your eyes and choose someone to check.": "seer-open-your-eyes-and-choose-someone-to-check.mp3",
@@ -56,6 +57,10 @@ export const NARRATOR_CLIPS = {
   "Silencer, close your eyes.": "silencer-close-your-eyes.mp3",
   "Raven, open your eyes and choose someone to mark.": "raven-open-your-eyes-and-choose-someone-to-mark.mp3",
   "Raven, close your eyes.": "raven-close-your-eyes.mp3",
+  "Prince Naman, open your eyes.": "prince-naman-open-your-eyes.mp3",
+  "Prince Naman, close your eyes.": "prince-naman-close-your-eyes.mp3",
+  "Prince, open your eyes.": "prince-open-your-eyes.mp3",
+  "Prince, close your eyes.": "prince-close-your-eyes.mp3",
   "Prince that was Promised, open your eyes.": "prince-that-was-promised-open-your-eyes.mp3",
   "Prince that was Promised, close your eyes.": "prince-that-was-promised-close-your-eyes.mp3",
   "Medium, open your eyes and listen to the dead.": "medium-open-your-eyes-and-listen-to-the-dead.mp3",

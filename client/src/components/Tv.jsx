@@ -114,7 +114,7 @@ export function Tv({ g }) {
 
       {!n && S.lastVote && ['day', 'vote'].includes(S.phase) ? (
         <section className="panel tv-status">
-          <VoteResult vote={S.lastVote} />
+          <VoteResult g={g} vote={S.lastVote} />
         </section>
       ) : null}
 
@@ -146,7 +146,7 @@ export function Tv({ g }) {
                   <span className="tv-player-copy">
                     <span className="tv-player-name"><span className="tv-name-text">{player.name}</span>
                       {player.leader ? <span className="you-tag">Leader</span> : null}
-                      {player.prince ? <span className="you-tag">👑 Prince</span> : null}
+                      {player.prince ? <span className="you-tag">👑 {g.roleName('prince')}</span> : null}
                       {player.promisedPrince ? <span className="you-tag">👑 Prince that was Promised · {player.publicAllegiance}</span> : null}
                       {marked ? <span className="you-tag">🐦‍⬛ Marked</span> : null}
                     </span>
@@ -175,7 +175,7 @@ export function Tv({ g }) {
                 </p>
               )) : <p className="footnote">No deaths were recorded.</p>}
               {S.publicSummary.ballots.map((vote, i) => (
-                <VoteResult key={i} vote={vote} compact />
+                <VoteResult g={g} key={i} vote={vote} compact />
               ))}
             </section>
           ) : null}

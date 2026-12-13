@@ -27,7 +27,7 @@ export function PlayerList({ g, showCards, seatControls = false }) {
               <span className="player-meta">{status}{player.id === S.players[0].id ? ' · Leader' : ''}
                 {player.promisedPrince && player.publicAllegiance
                   ? ` · Prince that was Promised · Allegiance: ${g.roleName(player.publicAllegiance)}`
-                  : player.prince ? ' · Prince' : ''}</span>
+                  : player.prince ? ` · ${g.roleName('prince')}` : ''}</span>
             </span>
             <span className={`status-dot${player.alive === false ? ' out' : ''}${S.phase === 'reveal' ? (player.ready ? ' ready' : ' waiting') : ''}`}
               aria-label={S.phase === 'reveal' ? (player.ready ? 'ready' : 'not ready yet')

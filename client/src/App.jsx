@@ -104,7 +104,9 @@ export default function App() {
         // Two-tap arms never carry across a phase change.
         setArmedNomination(null); setArmedCutthroat(null);
         setArmedVishvegas(false); setArmedMasonReport(null); setArmedDrunkReport(null);
-        if (['lobby', 'over'].includes(state.phase)) cancelNarrator();
+        // Lobby restart silences stale prompts; game over must not, or the
+        // final kill / vote announcement queued just before it is cut off.
+        if (state.phase === 'lobby') cancelNarrator();
         if (state.phase === 'reveal' && narratorRef.current) preloadNarratorClips();
       }
       // Toasts are private-information pop-ups for seated players; the
