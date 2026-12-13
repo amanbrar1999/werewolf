@@ -17,6 +17,11 @@ export function diffToasts(prev, next, toast) {
     toast('⊘', 'You are silenced today — no speaking, voting, or daytime powers.');
   if (next.ravenMark === next.me.id && prev.ravenMark !== next.me.id)
     toast('🐦‍⬛', 'The Raven marked you. Votes against you count double today.');
+  if ((next.me.mediumSignalSeq || 0) > (prev.me.mediumSignalSeq || 0)) {
+    const messages = next.me.mediumMessages || [];
+    const latest = messages[messages.length - 1];
+    if (latest) toast('👻', `${latest.fromName} signaled ${latest.gesture}${latest.targetName ? ` toward ${latest.targetName}` : ''}.`);
+  }
   if (next.me.guardianWardId && !prev.me.guardianWardId)
     toast('🪽', `Your ward is ${name(next.me.guardianWardId)}. Your heal negates their first death; keep them alive to additionally win.`);
   if ((next.me.guardianSavedCount || 0) > (prev.me.guardianSavedCount || 0))

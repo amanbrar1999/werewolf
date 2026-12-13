@@ -1,6 +1,6 @@
 import { act } from '../../lib/socket.js';
 import { Choice, Notice, Panel } from '../primitives.jsx';
-import { NightActions } from './NightActions.jsx';
+import { NightActions, MediumDeadPanel } from './NightActions.jsx';
 import { DayActions } from './DayActions.jsx';
 import { VotePanel } from './VotePanel.jsx';
 
@@ -45,6 +45,8 @@ export function GameActions({ g }) {
     return <Panel eyebrow="A final shot" title="The Hunter is choosing."
       lede="The village waits for their choice." />;
   }
+  if (!me.alive && phase === 'night' && step === 'medium')
+    return <MediumDeadPanel g={g} alive={alive} />;
   if (!me.alive) {
     // Death ends your game, not the party leader's moderator job: a dead
     // leader still opens/dismisses the vote after a defense, withdraws

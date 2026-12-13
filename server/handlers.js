@@ -1,5 +1,5 @@
 const { randomUUID, randomInt } = require('crypto');
-const { POWERS, assignGuardianWards } = require('./powers');
+const { POWERS, MEDIUM_GESTURES, assignGuardianWards } = require('./powers');
 const { recordSecret, recordPublicEvent } = require('./log');
 const { shuffle, living, wolves, isSilenced, areAdjacent, isDrained, pushLog } = require('./util');
 
@@ -76,7 +76,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           room = { code, players: [], phase: 'lobby', log: [], picks: {},
             settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, powers: {
               seer: 1, bear: 0, soothsayer: 0, nightsoothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
-              silencer: 0, hunter: 0, distractor: 0, silversmith: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, villagedrunk: 0, guardianangel: 0,
+              silencer: 0, hunter: 0, distractor: 0, silversmith: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, villagedrunk: 0, guardianangel: 0, medium: 0,
             } } };
           rooms.set(code, room);
         }
@@ -130,12 +130,46 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           Object.assign(room, { phase: 'lobby', winner: null, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [], log: [],
             dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
             protectedId: null, protectedIds: [], silences: [], drainedId: null, drainedIds: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null,
-            playByPlay: [], gameSummary: null, silverBullets: [], charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0 });
+            playByPlay: [], gameSummary: null, silverBullets: [], charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0, mediumSubmissions: [] });
           room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
             foxLost: false, princeRevealed: false, shyamsterUsed: false, silversmithGiven: false, isVyshnanator: false, vyshnanated: null,
             seen: null, readings: [], lastPowerActionNight: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
-            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0 }));
+            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0 }));
+        }
+        update(room);
+        return;
+      }
+      if (type === 'mediumSignal') {
+        // Only during the Medium step, only dead players, one signal per
+        // dead player per night (revisable until the step ends): a gesture
+        // plus an optional point at a living player. The Medium sees each
+        // signal live with the dead player's name; there is no reply.
+        if (room.phase === 'night' && room.step === 'medium' && !me.alive &&
+            MEDIUM_GESTURES.includes(value) && (!target || t)) {
+          room.mediumSubmissions = room.mediumSubmissions || [];
+          const existing = room.mediumSubmissions.find(
+            x => x.night === room.nightNumber && x.fromId === me.id);
+          const signal = { night: room.nightNumber, fromId: me.id, fromName: me.name,
+            gesture: value, targetId: t?.id || null, targetName: t?.name || null };
+          if (existing) Object.assign(existing, signal);
+          else room.mediumSubmissions.push(signal);
+          recordSecret(room,
+            `Night ${room.nightNumber}: Dead player ${me.name} signaled ${value}${t ? ` toward ${t.name}` : ''} to the Medium${existing ? ' (updated)' : ''}.`);
+          // Deliver live to every Medium holder who is not drained tonight
+          // (a drained Medium receives nothing that night, ever). Dead
+          // Mediums still receive — they spectate with full info anyway —
+          // and the step runs whether the Medium is alive or dead, so
+          // timing never leaks their status.
+          for (const receiver of room.players.filter(p =>
+              p.power === 'medium' && !isDrained(room, p))) {
+            receiver.mediumMessages = receiver.mediumMessages || [];
+            const inbox = receiver.mediumMessages.find(
+              x => x.night === signal.night && x.fromId === signal.fromId);
+            if (inbox) Object.assign(inbox, signal);
+            else receiver.mediumMessages.push({ ...signal });
+            receiver.mediumSignalSeq = (receiver.mediumSignalSeq || 0) + 1;
+          }
         }
         update(room);
         return;
@@ -326,7 +360,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             readings: [], lastPowerActionNight: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, shyamsterUsed: false, silversmithGiven: false,
             isVyshnanator: false, vyshnanated: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
-            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0 }));
+            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0 }));
         const powerRecipients = shuffle(room.players.filter(p => p.allegiance !== 'piedpiper'));
         const selectedPowerIds = Object.keys(powers).filter(id => powers[id])
           .sort((a, b) => Number(!!(POWERS[b].allegiance || POWERS[b].notWerewolf)) - Number(!!(POWERS[a].allegiance || POWERS[a].notWerewolf)));
@@ -347,7 +381,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         emitSound(room, 'deal');
         Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
           dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null, silverBullets: [],
-          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null });
+          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null, mediumSubmissions: [] });
       } else if (type === 'ready' && room.phase === 'reveal') {
         me.ready = true;
         if (room.players.every(p => p.ready)) return night(room);
@@ -444,7 +478,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             (me.isVyshnanator || me.power === 'vyshnanator'
               ? room.step === 'vyshnanator'
               : room.step === me.power) &&
-            (room.step === 'vyshnanator' || me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' || me.power === 'nightsoothsayer' || me.power === 'silversmith' || isDrained(room, me) ||
+            (room.step === 'vyshnanator' || me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' || me.power === 'nightsoothsayer' || me.power === 'silversmith' || me.power === 'medium' || isDrained(room, me) ||
             (me.power === 'fox' && me.foxLost) ||
             // Distractor with nobody new to distract (only last night's
             // target remains) may close their eyes instead of stalling.

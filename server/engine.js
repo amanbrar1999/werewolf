@@ -1,7 +1,7 @@
 const { POWERS, assignGuardianWards } = require('./powers');
 const { recordSecret, recordPublicEvent, compactEvents } = require('./log');
 const {
-  sleep, promptPause, closePromptPause, sampleRoleStepPause, jitteredPause,
+  sleep, promptPause, closePromptPause, sampleRoleStepPause, sampleMediumStepPause, jitteredPause,
   living, wolves, readsWerewolf, areAdjacent, isSilenced, isDrained,
   pushLog,
 } = require('./util');
@@ -165,7 +165,8 @@ module.exports = function createEngine({ io, update }) {
     // Hold every role call open for a sampled human-like duration,
     // including dead, spent, drained, and absent roles, so a step where
     // nobody acts is indistinguishable from one where somebody does.
-    const artificialPause = sleep(sampleRoleStepPause());
+    const artificialPause = sleep(step === 'medium'
+      ? sampleMediumStepPause() : sampleRoleStepPause());
     await Promise.all([someoneAwake ? done : Promise.resolve(), artificialPause]);
     room.step = null;
     update(room);

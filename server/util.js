@@ -25,6 +25,14 @@ function sampleRoleStepPause(random = Math.random) {
 // Narrator prompt pauses get proportional jitter too, so the total step
 // duration (wake prompt + step + close prompt) is not predictable either.
 // Jitter scales with the configured pause, so test overrides of 0 stay 0.
+// The Medium step needs a longer window: every dead player may pick a
+// gesture and a target. The same sampled distribution runs whether the
+// Medium is alive, dead, or drained, so duration leaks nothing about
+// their status (only that the Medium is in the deck, which is public).
+function sampleMediumStepPause(random = Math.random) {
+  if (roleStepPauseOverride != null) return roleStepPauseOverride;
+  return Math.round(8000 + random() * 7000);
+}
 const jitteredPause = (pause, random = Math.random) =>
   pause > 0 ? Math.round(pause * (0.85 + random() * 0.3)) : pause;
 
@@ -64,6 +72,6 @@ const isDrained = (room, player) =>
   (room.drainedIds?.includes(player.id) || room.drainedId === player.id);
 
 module.exports = { readsWerewolf, isDrained, pushLog,
-  sleep, promptPause, closePromptPause, sampleRoleStepPause, jitteredPause,
+  sleep, promptPause, closePromptPause, sampleRoleStepPause, sampleMediumStepPause, jitteredPause,
   shuffle, living, wolves, areAdjacent, isSilenced,
 };
