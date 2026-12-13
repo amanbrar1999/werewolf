@@ -1,0 +1,85 @@
+'use strict';
+// Hidden-information invariants, checked against EVERY state snapshot the
+// server emits during every scenario (see harness.js). A violation means a
+// player received information the rules say they must not have — the worst
+// class of bug in this game, since phones are the only secrecy boundary.
+//
+// Allowed knowledge (from server/view.js design + AGENTS.md):
+//   * own allegiance/power/readings/seen, own usage flags
+//   * werewolves: pack identities (wolf flag) and pack picks during wolves step
+//   * minion: wolf identities; masons: each other after night-1 reveal
+//   * shyamster: tanner identity; lovers: each other; charmed: own charm
+//   * dead players: full spectator information; everyone at game over
+//   * public: seats, alive, ready, silenced (day), prince reveal, raven
+//     marks, settings/deck composition, public log, dayEliminations,
+//     bribeActive (anonymous), nomination target/by/cast count
+function checkStateInvariants(room, state, violations) {
+  const me = room.players.find(p => p.id === state.me?.id);
+  if (!me) { violations.push('state emitted for unknown player'); return; }
+  const over = state.phase === 'over';
+  const spectating = !me.alive && !['lobby', 'reveal'].includes(state.phase);
+  const bad = msg => violations.push(`${me.name} (${me.allegiance}/${me.power || '-'}): ${msg}`);
+
+  if (!over && me.alive && state.gameSummary) bad('gameSummary leaked before game over');
+  if (!spectating && state.spectate) bad('spectate payload sent to non-spectator');
+  if (state.protectedId !== undefined || state.protectedIds !== undefined)
+    bad('bodyguard protection leaked');
+  if (state.drainedId !== undefined) bad('drainedId leaked');
+  if (state.charmed !== undefined) bad('charmed list leaked');
+  if (state.lovers !== undefined) bad('lovers list leaked');
+  if (state.playByPlay !== undefined) bad('playByPlay leaked');
+
+  const n = state.nomination;
+  if (n) {
+    if (n.votes !== undefined) bad('nomination votes leaked');
+    if (n.bribedBy !== undefined) bad('bribedBy identity leaked');
+  }
+
+  const m = state.me;
+  const gated = [
+    ['witchUsed', me.power === 'witch'],
+    ['lastProtected', me.power === 'bodyguard'],
+    ['lastSilenced', me.power === 'silencer'],
+    ['cutthroatUsed', me.power === 'cutthroat'],
+    ['binibroUsed', me.power === 'binibro'],
+    ['binillionaireUsed', me.power === 'binillionaire'],
+    ['foxLost', me.power === 'fox'],
+    ['shyamsterUsed', me.power === 'nightsoothsayer'],
+    ['tannerId', me.power === 'shyamster'],
+    ['wolves', me.allegiance === 'minion'],
+    ['masons', me.allegiance === 'mason' && room.masonsRevealed],
+    ['lover', !!room.lovers?.includes(me.id)],
+    ['charmed', !!room.charmed?.includes(me.id)],
+    ['drained', room.drainedId === me.id],
+    ['bribed', room.nomination?.bribedBy === me.id],
+  ];
+  for (const [field, allowed] of gated)
+    if (m[field] !== undefined && !allowed) bad(`me.${field} leaked to ineligible player`);
+  if (m.toughGirlWounded !== undefined) bad('own toughGirlWounded disclosed');
+  if (m.allegiance !== me.allegiance) bad('own allegiance wrong in view');
+  if ((m.power || null) !== (me.power || null)) bad('own power wrong in view');
+
+  for (const p of state.players) {
+    const truth = room.players.find(x => x.id === p.id);
+    if (!truth) { bad('unknown player in roster'); continue; }
+    if (!over && !spectating && p.cards !== undefined) bad(`cards of ${p.name} leaked`);
+    if (p.allegiance !== undefined && !over) bad(`allegiance of ${p.name} leaked`);
+    if (p.power !== undefined && !over) bad(`power of ${p.name} leaked`);
+    if (p.readings !== undefined || p.seen !== undefined) bad(`readings of ${p.name} leaked`);
+    if (p.toughGirlWounded !== undefined) bad(`toughGirlWounded of ${p.name} leaked`);
+    if (p.wolf && me.allegiance !== 'werewolf') bad(`wolf flag for ${p.name} leaked to non-wolf`);
+    if (p.wolf && truth.allegiance !== 'werewolf') bad(`wolf flag wrongly set on ${p.name}`);
+    if (p.pick !== undefined && !(me.allegiance === 'werewolf' && state.step === 'wolves'))
+      bad(`wolf pick of ${p.name} leaked outside wolves step`);
+    if (p.alive !== truth.alive) bad(`alive flag wrong for ${p.name}`);
+  }
+
+  // Public log must never name a secret action. (Deaths/votes/marks are
+  // public; who protected/checked/drained/charmed whom is not.)
+  for (const line of state.log || []) {
+    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|Soothsayer .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village/i.test(line))
+      bad(`secret action in public log: "${line}"`);
+  }
+}
+
+module.exports = { checkStateInvariants };

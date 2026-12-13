@@ -1,0 +1,121 @@
+'use strict';
+// Session lifecycle: reconnect, restart/end mid-night, spectator,
+// play-by-play compaction, state reset between games.
+const assert = require('node:assert/strict');
+const { test } = require('../runner');
+const { Game, seat, villagers, tick } = require('../harness');
+const { compactEvents } = require('../../../server/log');
+
+test('session', 'reconnect by token and by name (case-insensitive); stale socket powerless', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'seer'), ...villagers(4)]);
+  const token = g.clients[1].reply.token;
+  const byToken = g.connect('P2', g.room.code, token);
+  assert.equal(byToken.reply.error, undefined);
+  assert.equal(g.player('P2').socket, byToken.socket.id);
+  // Old socket can no longer act.
+  const old = g.clients[1];
+  old.socket.emitFromClient('act', { type: 'ready' });
+  assert.equal(g.player('P2').ready, false);
+  const byName = g.connect('p2', g.room.code);
+  assert.equal(byName.reply.error, undefined);
+  assert.equal(g.player('P2').socket, byName.socket.id);
+  assert.equal(g.room.players.length, 6, 'reconnect created a new seat');
+  g.assertNoViolations();
+});
+
+test('session', 'leader restart mid-night returns to lobby; stale night cannot advance new game', { knownIssue: 'KI-1' }, async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'seer'), ...villagers(4)]);
+  for (const c of g.clients) g.act(c.name, 'ready');
+  await g.waitStep('wolves');
+  g.act('P1', 'restart');
+  assert.equal(g.room.phase, 'lobby');
+  await tick(50);
+  assert.equal(g.room.phase, 'lobby', 'stale night resumed after restart');
+  assert.equal(g.room.nightNumber, 0);
+  g.assertNoViolations();
+});
+
+test('session', 'leader end game mid-night reveals summary; again resets to lobby', { knownIssue: 'KI-1' }, async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'seer'), ...villagers(4)]);
+  for (const c of g.clients) g.act(c.name, 'ready');
+  await g.waitStep('wolves');
+  g.act('P2', 'endGame'); // non-host rejected
+  assert.equal(g.room.phase, 'night');
+  g.act('P1', 'endGame');
+  assert.equal(g.room.phase, 'over');
+  assert.ok(g.stateOf('P3').gameSummary.cards.length === 6);
+  assert.ok(g.stateOf('P3').players.every(p => p.cards), 'cards not revealed at end');
+  g.act('P1', 'again');
+  assert.equal(g.room.phase, 'lobby');
+  await tick(30);
+  assert.equal(g.room.phase, 'lobby');
+  g.assertNoViolations();
+});
+
+test('session', 'dead spectator sees all cards + compacted events; alive sees neither', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'seer'), ...villagers(5)]);
+  await g.runNight({ wolfTarget: 'P4', targets: { seer: 'P1' } });
+  const dead = g.stateOf('P4');
+  assert.ok(dead.spectate, 'dead player has no spectate payload');
+  assert.equal(dead.spectate.cards.find(c => c.name === 'P1').allegiance, 'werewolf');
+  assert.equal(g.stateOf('P5').spectate, undefined);
+  assert.equal(g.stateOf('P5').gameSummary, undefined);
+  g.assertNoViolations();
+});
+
+test('session', 'play-by-play compaction keeps deaths/votes/wins, drops routine calls', async () => {
+  const events = [
+    { text: 'Night 1 begins.' },
+    { text: 'Night 1: Seer were called; the role step was given its full pause.' },
+    { text: 'Night 1: Seer P2 checked P1: P1 is a werewolf.' },
+    { text: 'Night 1: Bodyguard P3 protected P4 from the werewolves.' },
+    { text: 'P4 died from Werewolf attack.' },
+    { text: 'Day 1: P1 was voted out (4 Yes of 6 weighted votes).' },
+    { text: 'Day 1: P2 voted Yes on P1.' },
+    { text: 'Villagers win.' },
+    { text: 'Day 1: No Bear growl was heard.' },
+  ];
+  const kept = compactEvents(events).map(e => e.text);
+  assert.deepEqual(kept, [
+    'P4 died from Werewolf attack.',
+    'Day 1: P1 was voted out (4 Yes of 6 weighted votes).',
+    'Villagers win.',
+  ]);
+});
+
+test('session', 'once-per-game flags reset on redeal (witch/cutthroat/vishvegas/binillionaire)', { knownIssue: 'KI-4' }, async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'witch'),
+    seat('villager', 'cutthroat'), seat('villager', 'binibro'),
+    seat('villager', 'binillionaire'), ...villagers(3)]);
+  await g.runNight({ wolfTarget: 'P7', witch: 'save' });
+  assert.equal(g.player('P2').witchUsed, true);
+  g.player('P4').binibroUsed = true;
+  g.player('P5').binillionaireUsed = true;
+  g.act('P3', 'cutthroat', { targetName: 'P2' });
+  await g.waitFor(x => !x.player('P2').alive, 'cutthroat kill');
+  // Restart and redeal through the real start handler with same deck.
+  g.act('P1', 'restart');
+  assert.equal(g.room.phase, 'lobby');
+  const { reply } = g.act('P1', 'start');
+  assert.equal(reply(), undefined, reply());
+  for (const p of g.room.players) {
+    assert.equal(p.witchUsed, false, `${p.name} witchUsed survived redeal`);
+    assert.equal(p.cutthroatUsed, false, `${p.name} cutthroatUsed survived redeal`);
+    assert.equal(p.binibroUsed || false, false, `${p.name} binibroUsed survived redeal`);
+    assert.equal(p.binillionaireUsed || false, false,
+      `${p.name} binillionaireUsed survived redeal`);
+  }
+  g.assertNoViolations();
+});
+
+test('session', 'restart during hunter-pending does not resurrect deaths into lobby', { knownIssue: 'KI-2' }, async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'hunter'), ...villagers(5)],
+    { phase: 'day', nightNumber: 1 });
+  const vote = g.voteOut('P2'); // hunter pending inside voteOut driver
+  await g.waitFor(x => x.room.pendingHunter, 'hunter pending', 2000).catch(() => {});
+  g.act('P1', 'restart');
+  await vote.catch(() => {});
+  await tick(30);
+  assert.equal(g.room.phase, 'lobby');
+  assert.ok(g.room.players.every(p => p.alive), 'lobby players not restored alive');
+});
