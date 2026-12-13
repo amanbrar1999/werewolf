@@ -257,7 +257,7 @@ class Game {
     if (!holders.length) { await tick(3); return; } // dead/absent: auto-advance
     for (const actor of holders) {
       if (room.step !== step) break; // an earlier holder closed the step
-      const drained = room.drainedId === actor.id && step !== 'piedpiper';
+      const drained = (room.drainedIds?.includes(actor.id) || room.drainedId === actor.id) && step !== 'piedpiper';
       const done = () => this.act(actor.name, 'done');
       if (drained) { done(); continue; }
       const power = step === 'vyshnanator' && actor.isVyshnanator ? actor.power : step;
@@ -279,7 +279,7 @@ class Game {
             ? [pool[Math.floor(plan.random() * pool.length)].name,
                pool[Math.floor(plan.random() * pool.length)].name]
             : [pool[0]?.name, pool[1]?.name];
-        if (a && b && a !== b) this.act(actor.name, 'power', { targetName: a, target2Name: b });
+        if (a && b && (a !== b || others.length === 1)) this.act(actor.name, 'power', { targetName: a, target2Name: b });
         continue;
       }
       await this.powerAction(actor, power, plan, choose, step);

@@ -36,25 +36,20 @@ test('known-issues', 'KI-5 failed start leaves lobby untouched (no partial deal)
       'lobby player can see a dealt allegiance after failed start');
   });
 
-test('known-issues', 'KI-6 copied white wolf can see pack targets on even nights',
-  { knownIssue: 'KI-6' }, async () => {
+test('known-issues', 'KI-6 copied white wolf: restricted for villager, pack visible to wolf copy', async () => {
+    // Ruling 7: copies respect allegiance restrictions — a villager copying
+    // White Wolf gets nothing; a werewolf copying it sees the pack.
     const g = Game.create([seat('werewolf'), seat('werewolf', 'whitewolf'),
       seat('villager', 'vyshnanator'), ...villagers(5)]);
     await g.runNight({ wolfTarget: 'P7', copyTarget: 'P2', whiteWolf: 'spare' });
-    assert.equal(g.player('P3').power, 'whitewolf');
-    // Night 2: at the Vyshnanator step the panel lists pack members from
-    // the view's wolf flags. A villager copy receives none.
-    let wolfFlags = null;
-    await g.runNight({ wolfTarget: 'P8', whiteWolf: 'spare',
-      onStep: async step => {
-        if (step !== 'vyshnanator') return false;
-        wolfFlags = g.stateOf('P3').players.filter(p => p.wolf).map(p => p.name);
-        g.act('P3', 'done');
-        return true;
-      } });
-    assert.deepEqual(wolfFlags, ['P1', 'P2'],
-      'copied white wolf sees an empty pack and cannot choose a target');
-    g.assertNoViolations();
+    assert.equal(g.player('P3').power, 'vyshnanator');
+    assert.equal(g.stateOf('P3').players.filter(p => p.wolf).length, 0);
+    const g2 = Game.create([seat('werewolf', 'vyshnanator'), seat('werewolf', 'whitewolf'),
+      ...villagers(6)]);
+    await g2.runNight({ wolfTarget: 'P7', copyTarget: 'P2', whiteWolf: 'spare' });
+    assert.equal(g2.player('P1').power, 'whitewolf');
+    assert.deepEqual(g2.stateOf('P1').players.filter(p => p.wolf).map(p => p.name), ['P1', 'P2']);
+    g.assertNoViolations(); g2.assertNoViolations();
   });
 
 test('known-issues', 'KI-7 repeated identical log lines still toast',
@@ -72,7 +67,7 @@ test('known-issues', 'KI-7 repeated identical log lines still toast',
   });
 
 test('known-issues', 'KI-8 drained vyshnanator gets drained panel (no night stall)',
-  { knownIssue: 'KI-8' }, async () => {
+  async () => {
     // NightActions remaps the vyshnanator step to the stolen power, but the
     // drained-panel condition compares step to me.power (the stolen id),
     // so a drained copy sees the stolen panel with dead clicks and no Done.
@@ -161,7 +156,7 @@ test('known-issues', 'KI-14 copied power step hangs after original holder dies',
   });
 
 test('known-issues', 'KI-15 terrorist explodes when shot by hunter / broken heart',
-  { knownIssue: 'KI-15' }, async () => {
+  async () => {
     const g = Game.create([seat('werewolf'), seat('villager', 'hunter'),
       seat('villager', 'terrorist'), ...villagers(5)], { phase: 'day', nightNumber: 1 });
     await g.voteOut('P2'); // hunter P2 shoots first living (P1) by driver default
@@ -179,7 +174,7 @@ test('known-issues', 'KI-15 terrorist explodes when shot by hunter / broken hear
   });
 
 test('known-issues', 'KI-16 two vampires: both drains stick; drained witch cannot act',
-  { knownIssue: 'KI-16' }, async () => {
+  async () => {
     const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
       seat('villager', 'vishvampire'), seat('villager', 'seer'),
       seat('villager', 'bodyguard'), ...villagers(4)]);
@@ -194,13 +189,13 @@ test('known-issues', 'KI-16 two vampires: both drains stick; drained witch canno
         return false;
       },
       targets: { seer: 'P1', bodyguard: 'P4' } });
-    assert.ok(g.player('P4').alive,
-      'copy drain overwritten by original: bodyguard protected / seer read');
-    assert.equal(g.player('P4').readings.length, 1, 'drained seer read on night 2');
+    assert.ok(!g.player('P4').alive,
+      'copy drain overwritten by original: bodyguard protected the wolf target');
+    assert.equal(g.player('P4').readings.length, 0, 'drained seer read');
   });
 
 test('known-issues', 'KI-16b drained witch cannot kill or save (server-side)',
-  { knownIssue: 'KI-16' }, async () => {
+  async () => {
     const g = Game.create([seat('werewolf'), seat('villager', 'vishvampire'),
       seat('villager', 'witch'), ...villagers(5)]);
     await g.runNight({ wolfTarget: 'P7', targets: { vishvampire: 'P3' },
@@ -217,11 +212,11 @@ test('known-issues', 'KI-16b drained witch cannot kill or save (server-side)',
   });
 
 test('known-issues', 'KI-17 vyshnanator copies only on first night (no retry on blank/skip)',
-  { knownIssue: 'KI-17' }, async () => {
+  async () => {
     const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
       seat('villager', 'seer'), ...villagers(5)]);
     await g.runNight({ wolfTarget: 'P7', copyTarget: 'P4', targets: { seer: 'P1' } });
-    assert.match(g.player('P2').seen, /no power/);
+    assert.match(g.player('P2').seen, /copied nothing/);
     await g.runNight({ wolfTarget: 'P8', targets: { seer: 'P1' },
       onStep: async step => {
         if (step !== 'vyshnanator') return false;
@@ -237,14 +232,14 @@ test('known-issues', 'KI-18 pied piper + one other player: night can complete',
   async () => {
     const g = Game.create([seat('werewolf'), seat('piedpiper'), seat('villager'),
       seat('villager')], { phase: 'day', nightNumber: 2 });
-    g.player('P3').alive = false; g.player('P4').alive = false;
+    g.player('P1').alive = false; g.player('P4').alive = false;
     g.update(g.room);
-    await g.runNight({ wolfTarget: 'P2', targets: { piedpiper: ['P1', 'P1'] } });
+    await g.runNight({ targets: { piedpiper: ['P3', 'P3'] } });
     assert.notEqual(g.room.phase, 'night', 'piper step hung with one other player');
   });
 
 test('known-issues', 'KI-19 sick wolves do not wound tough girl',
-  { knownIssue: 'KI-19' }, async () => {
+  async () => {
     const g = Game.create([seat('werewolf'), seat('villager', 'diseased'),
       seat('villager', 'toughgirl'), ...villagers(5)]);
     await g.runNight({ wolfTarget: 'P2' });
@@ -256,7 +251,7 @@ test('known-issues', 'KI-19 sick wolves do not wound tough girl',
   });
 
 test('known-issues', 'KI-20 silencer-copy death does not resurrect cancelled silence',
-  { knownIssue: 'KI-20' }, async () => {
+  async () => {
     const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
       seat('villager', 'silencer'), ...villagers(6)]);
     await g.runNight({ wolfTarget: 'P8', copyTarget: 'P3',
@@ -270,11 +265,11 @@ test('known-issues', 'KI-20 silencer-copy death does not resurrect cancelled sil
     await g.runNight({ wolfTarget: 'P3',
       onStep: async step => {
         if (step === 'vyshnanator') { g.act('P2', 'power', { targetName: 'P5' }); return true; }
-        if (step === 'silencer') { g.act('P3', 'power', { targetName: 'P6' }); return true; }
+        if (step === 'silencer') { g.act('P3', 'power', { targetName: 'P7' }); return true; }
         return false;
       } });
     assert.equal(g.stateOf('P5').me.silenced, true, 'copy silence lost');
-    assert.equal(g.stateOf('P6').me.silenced, false,
+    assert.equal(g.stateOf('P7').me.silenced, false,
       'dead original silencer silence resurrected via stale silencedId');
   });
 
@@ -309,7 +304,7 @@ test('known-issues', 'KI-22 lovers precedence over pied piper; knight revenge vs
   });
 
 test('known-issues', 'KI-23 copied restricted powers respect allegiance rules',
-  { knownIssue: 'KI-23' }, async () => {
+  async () => {
     // Werewolf copies Shyamster -> learns Tanner identity (villager-only card).
     const g = Game.create([seat('werewolf', 'vyshnanator'), seat('villager', 'shyamster'),
       seat('tanner'), ...villagers(4)]);

@@ -31,14 +31,24 @@ const POWERS = {
     wake: 'Vyshnanator, open your eyes.',
     sleep: 'Vyshnanator, close your eyes.',
     act(room, actor, target) {
-      if (!target || target === actor) return false;
-      const copied = target.power;
+      if (!target || target === actor || room.nightNumber !== 1) return false;
+      let copied = target.power;
+      // Copies respect allegiance restrictions: a restricted power will
+      // not take hold on the wrong allegiance (copier gets nothing).
+      if (copied) {
+        const def = POWERS[copied];
+        const eligible = def.allegiance
+          ? actor.allegiance === def.allegiance ||
+            (def.allegiance === 'villager' && actor.allegiance === 'mason')
+          : def.notWerewolf ? actor.allegiance !== 'werewolf' : true;
+        if (!eligible) copied = null;
+      }
       actor.vyshnanated = copied || 'none';
       actor.isVyshnanator = true;
       if (copied) actor.power = copied;
       actor.seen = copied
         ? `You copied ${target.name} and gained their power. Check your hand.`
-        : `${target.name} had no power to copy.`;
+        : `${target.name}'s power would not take hold on you. You copied nothing.`;
       actor.readings.push({ power: 'vyshnanator', night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Vyshnanator ${actor.name} copied ${target.name}${copied ? ` and gained ${copied}` : ', who had no power'}.`);
       return true;
@@ -58,7 +68,8 @@ const POWERS = {
     sleep: 'Vampire, close your eyes.',
     act(room, actor, target) {
       if (!target || target === actor) return false;
-      room.drainedId = target.id;
+      room.drainedIds = [...new Set([...(room.drainedIds || []), target.id])];
+      room.drainedId = room.drainedIds[0];
       const powerName = target.power ? POWERS[target.power]?.name || target.power : null;
       actor.seen = powerName
         ? `You drained ${target.name}. Their power is ${powerName} — it will not work tonight.`
@@ -179,7 +190,7 @@ const POWERS = {
       if (!target || target.id === actor.lastSilencedId) return false;
       room.silences = [...(room.silences || []).filter(s => s.by !== actor.id),
         { by: actor.id, id: target.id }];
-      room.silencedId = target.id;
+      room.silencedId = room.silences[0].id;
       actor.lastSilencedId = target.id;
       room.lastSilencedId = target.id;
       recordSecret(room, `Night ${room.nightNumber}: Silencer ${actor.name} silenced ${target.name} for the day.`);
