@@ -59,7 +59,8 @@ const NAME_TO_ID = {
   Bomb: 'terrorist', Vishvegas: 'binibro', Roulette: 'binibro', Vampire: 'vishvampire',
   Vytlingwolf: 'vytlingwolf', "Wolf in Sheep's Clothing": 'vytlingwolf',
   Binillionaire: 'binillionaire', Billionaire: 'binillionaire',
-  Shyamster: 'shyamster', 'Tanner-Knower': 'shyamster', Silversmith: 'silversmith', Cutthroat: 'cutthroat',
+  Shyamster: 'shyamster', 'Tanner-Knower': 'shyamster', Cutthroat: 'cutthroat',
+  'Village Drunk': 'villagedrunk',
   'Tough Girl': 'toughgirl', 'Kamikaze Wolf': 'kamikazewolf',
 };
 
@@ -123,6 +124,11 @@ async function togglePower(page, displayName) {
   if (!selected) { await sleep(100); await el.click(); await sleep(150); }
 }
 async function handOf(page) {
+  // Hands start hidden on every load; reveal before reading.
+  if (await hasText(page, 'Show my card')) {
+    await clickButton(page, 'Show my card');
+    await sleep(300);
+  }
   const names = await page.evaluate(() =>
     [...document.querySelectorAll('.hand .card-name')].map(e => e.textContent.trim()));
   return { allegiance: NAME_TO_ID[names[0]] || names[0],

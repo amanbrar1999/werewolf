@@ -128,8 +128,8 @@ class Game {
       lastPowerActionNight: null, witchUsed: false, cutthroatUsed: false,
       binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
       foxLost: false, princeRevealed: false, shyamsterUsed: false,
-      isVyshnanator: false, vyshnanated: null, silversmithGiven: false, lastProtectedId: null,
-      lastSilencedId: null, lastPiperNight: null,
+      isVyshnanator: false, vyshnanated: null, lastProtectedId: null,
+      lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
       ...(opts.playerFields?.[p.name] || {}),
     }));
     room.masons = room.players.filter(p => p.allegiance === 'mason').map(p => p.id);
@@ -138,9 +138,9 @@ class Game {
       nightNumber: opts.nightNumber || 0, dayEliminations: 0,
       masonsRevealed: false, pendingHunter: null, silencedId: null,
       silences: [], protectedId: null, protectedIds: [], lastProtectedId: null,
-      lovers: null, knightRevenge: null, charmed: [], silverBullets: [], ravenMark: null,
+      lovers: null, knightRevenge: null, charmed: [], ravenMark: null,
       ravenMarks: [], wolvesSickDue: null, playByPlay: [], gameSummary: null,
-      nomination: null, step: null, drainedId: null, nightDeaths: [],
+      nomination: null, step: null, drainedId: null, distractions: [], nightDeaths: [],
       nightSave: false, picks: {},
       ...(opts.room || {}),
     });
@@ -223,7 +223,6 @@ class Game {
     return this.room.players.filter(p => p.alive &&
       (step === 'vyshnanator' ? (p.power === 'vyshnanator' || p.isVyshnanator)
         : step === 'piedpiper' ? p.allegiance === 'piedpiper'
-        : step === 'silverbullet' ? this.room.silverBullets?.some(b => !b.spent && b.holderId === p.id)
         : p.power === step && !p.isVyshnanator));
   }
 
@@ -329,11 +328,10 @@ class Game {
         const target = planned || choose(actor, p => p.id !== actor.lastSilencedId);
         this.act(actor.name, 'power', { targetName: target }); return;
       }
-      case 'silverbullet': {
-        const target = plan.silverBullet && plan.silverBullet !== 'hold' ? plan.silverBullet : null;
-        if (target && target !== actor.name) this.act(actor.name, 'silverbullet', { targetName: target });
-        else done();
-        return;
+      case 'distractor': {
+        const target = planned || choose(actor, p => p !== actor && p.id !== actor.lastDistractedId);
+        if (!target || target === actor.name) { done(); return; }
+        this.act(actor.name, 'power', { targetName: target }); return; // auto-done
       }
       case 'raven': {
         const target = planned || choose(actor, p => p !== actor);

@@ -61,7 +61,6 @@ test('client', 'toast diffing fires for readings/charmed/silenced/marked/lover/d
     [{ ...base, me: { ...base.me, silenced: true } }, /silenced/],
     [{ ...base, ravenMark: 'a' }, /Raven marked you/],
     [{ ...base, me: { ...base.me, lover: 'b' } }, /lovers/],
-    [{ ...base, me: { ...base.me, silverBulletCount: 1 } }, /silver bullet/],
     [{ ...base, me: { ...base.me, alive: false } }, /You died/],
     [{ ...base, nominations: [{ target: 'a', by: 'b' }] }, /nominated you/],
     [{ ...base, nomination: { target: 'a', by: 'b', started: false } }, /defend yourself/],
@@ -108,12 +107,16 @@ test('client', 'mason description says you cannot claim Mason', async () => {
   assert.match(shell, /You cannot claim to be a Mason/);
 });
 
-test('client', 'hide-my-card persists across refresh via sessionStorage', async () => {
+test('client', 'card hidden by default on every load, eye toggle reveals', async () => {
   const fs = require('node:fs');
   const src = fs.readFileSync(
     path.join(__dirname, '../../../client/src/components/OwnHand.jsx'), 'utf8');
-  assert.match(src, /sessionStorage\.getItem\('ww_hide_card'\) === '1'/);
-  assert.match(src, /sessionStorage\.setItem\('ww_hide_card'/);
+  // Default state is hidden; the choice is not persisted anywhere, so a
+  // refresh (or remount) always starts covered again.
+  assert.match(src, /useState\(true\)/);
+  assert.doesNotMatch(src, /ww_hide_card/);
+  assert.match(src, /Show my card/);
+  assert.match(src, /Your card is hidden/);
 });
 
 test('client', 'narrator clips cover every wake/sleep line in both name modes', async () => {
@@ -134,14 +137,16 @@ test('client', 'narrator clips cover every wake/sleep line in both name modes', 
         `${id}: clip ${file} missing/trivial in pack`);
     }
   }
+  // The Vyshnanator wake line is identical every night (copy vs stolen
+  // ability must be indistinguishable) in both name modes.
+  assert.equal(POWERS.vyshnanator.wake,
+    'Vyshnanator, choose someone to copy or use your ability.');
+  assert.equal(applyVanillaText(POWERS.vyshnanator.wake),
+    'Copycat, choose someone to copy or use your ability.');
+  assert.ok(narratorSegments(POWERS.vyshnanator.wake)[0].clip);
+  assert.ok(narratorSegments(applyVanillaText(POWERS.vyshnanator.wake))[0].clip);
   // Fixed announcements resolve to clips; dynamic name sentences fall
   // back to TTS while fixed dawn segments still use clips.
-  for (const line of ['Silver bullet holder, open your eyes.',
-      'Silver bullet holder, close your eyes.']) {
-    const file = NARRATOR_CLIPS[line];
-    assert.ok(file && Buffer.from(pack[file] || '', 'base64').length > 1000,
-      `no narrator clip for "${line}"`);
-  }
   assert.ok(narratorSegments('Night falls. Everyone, close your eyes.')[0].clip);
   const dawn = narratorSegments(
     'Everyone, open your eyes. Ana was killed in the night. The Bear growls. Villagers win');

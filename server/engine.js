@@ -70,9 +70,7 @@ module.exports = function createEngine({ io, update }) {
         (room.knightRevenge && alive.some(q => q.id === room.knightRevenge.targetId)) ||
         (!['werewolf', 'minion'].includes(p.allegiance) &&
           ((p.power === 'cutthroat' && !p.cutthroatUsed) ||
-           (p.power === 'witch' && !p.witchUsed)) ||
-        (!['werewolf', 'minion'].includes(p.allegiance) &&
-          room.silverBullets?.some(b => !b.spent && b.holderId === p.id)))))
+           (p.power === 'witch' && !p.witchUsed)))))
       room.winner = 'Werewolves win';
     if (room.winner) {
       room.phase = 'over';
@@ -277,12 +275,23 @@ module.exports = function createEngine({ io, update }) {
     const gen = room.gen || 0;
     const stale = () => (room.gen || 0) !== gen;
     Object.assign(room, { phase: 'night', step: null, nomination: null, nominations: [], lastVote: null, picks: {},
-      nightDeaths: [], nightSave: false, silencedId: null, silences: [], drainedId: null, drainedIds: [], protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
+      nightDeaths: [], nightSave: false, silencedId: null, silences: [], drainedId: null, drainedIds: [], distractions: [], protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
       nightNumber: (room.nightNumber || 0) + 1 });
     recordPublicEvent(room, `Night ${room.nightNumber} begins.`);
     update(room);
     emitSound(room, 'night');
     await say(room, 'Night falls. Everyone, close your eyes.');
+    // The Distractor is called FIRST every night, ahead of the pack,
+    // Cupid, and the Vyshnanator, so the distraction is in place before
+    // anyone else acts. Called even after the holder dies, like every
+    // selected power, so the prompt sequence leaks nothing.
+    if (room.settings.powers.distractor) {
+      const awake = living(room).some(p => p.power === 'distractor' && !p.isVyshnanator);
+      recordSecret(room, `Night ${room.nightNumber}: Distractor were called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
+      await runStep(room, 'distractor', POWERS.distractor.wake,
+        POWERS.distractor.sleep, awake);
+      if (stale()) return;
+    }
     const firstNightNoKill = room.nightNumber === 1 && room.settings.firstNightKill === false;
     if (firstNightNoKill) {
       room.wolfReady = {};
@@ -303,7 +312,7 @@ module.exports = function createEngine({ io, update }) {
     // still called every night after its holder dies, so the prompt
     // sequence never leaks who is gone.
     const order = Object.keys(POWERS)
-      .filter(id => !POWERS[id].passive && room.settings.powers[id])
+      .filter(id => id !== 'distractor' && !POWERS[id].passive && room.settings.powers[id])
       .sort((a, b) => POWERS[a].nightOrder - POWERS[b].nightOrder);
     if (room.settings.masons && room.nightNumber === 1) {
       await runAutomaticStep(room, 'masons',
@@ -339,19 +348,6 @@ module.exports = function createEngine({ io, update }) {
       if (stale()) return;
     }
 
-    if (room.settings.powers.silversmith) {
-      // Last step of the night, after the Pied Piper. Called every night
-      // the Silversmith is in the deck — bullet live, spent, lost with a
-      // dead holder, or never given — so the call leaks nothing.
-      const awake = living(room).some(p => !isDrained(room, p) &&
-        room.silverBullets?.some(b => !b.spent && b.holderId === p.id));
-      recordSecret(room, `Night ${room.nightNumber}: Silver bullet holder was called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
-      await runStep(room, 'silverbullet',
-        'Silver bullet holder, open your eyes.',
-        'Silver bullet holder, close your eyes.', awake);
-      if (stale()) return;
-    }
-
     const extraNightDeaths = room.nightDeaths || [];
     const protectedFromWolves = !!victim && (room.protectedIds?.includes(victim.id) || room.protectedId === victim.id);
     if (protectedFromWolves)
@@ -381,7 +377,24 @@ module.exports = function createEngine({ io, update }) {
       victim.allegiance = 'werewolf';
       recordSecret(room, `Night ${room.nightNumber}: The wolves attacked Cursed ${victim.name}, who turned into a werewolf instead of dying.`);
     }
+    // Village Drunk penalty: reported for talking during the day, dies
+    // tonight. It is a rules penalty, not an attack — the Witch's blanket
+    // save and the Bodyguard do not prevent it (like the Tough Girl's
+    // delayed death). Listed first so the dawn message names the Drunk
+    // even if the wolves also picked them.
+    const drunkDeaths = (room.drunkDeathsDue || [])
+      .filter(d => d.dueNight === room.nightNumber)
+      .map(d => room.players.find(p => p.id === d.id && p.alive))
+      .filter(Boolean)
+      .map(p => ({ id: p.id, cause: 'Village Drunk talked',
+        message: `${p.name} was the Village Drunk and died for talking.` }));
+    if (drunkDeaths.length) {
+      room.drunkDeathsDue = room.drunkDeathsDue
+        .filter(d => d.dueNight !== room.nightNumber);
+      recordSecret(room, `Night ${room.nightNumber}: The Village Drunk penalty claimed ${drunkDeaths.map(d => room.players.find(p => p.id === d.id)?.name).join(', ')}.`);
+    }
     const nightDeaths = [
+      ...drunkDeaths,
       ...(room.nightSave ? [] : [
         ...(newlyWounded || protectedFromWolves || cursedTurns || wolvesSick || !victim ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
         ...extraNightDeaths,

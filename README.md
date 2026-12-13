@@ -62,6 +62,7 @@ too. The exceptions are noted.
 
 | Power | What it does |
 | --- | --- |
+| **Distractor** | Villager only. Called first each night: distract one player (never the same twice in a row). If they use a targeted night action tonight, it affects you instead — and they aren't told. The wolf pack kill, the White Wolf hunt, and Cupid's lovers cannot be distracted. |
 | **Cupid** | First night only: choose two lovers, yourself included. The lovers learn who each other are. If one lover dies, the other dies of a broken heart. If the lovers are the last two players standing, they win together, whatever their allegiances — even a Werewolf and a Villager. |
 | **Seer** | Each night, check one player and learn only whether they're a werewolf. |
 | **Soothsayer** | First night only: pick two players and learn whether they're on the same side — werewolf or not werewolf (Tanner, Minion, and Pied Piper count as not werewolf). |
