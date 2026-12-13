@@ -122,3 +122,81 @@ of the real problem. (canDeal itself counts masons correctly.)
   payload still carries it).
 - Toast overlay is click-capturing for 6s at top-center, eating
   header/tab taps (the UI playthrough's retry loop is the symptom).
+
+---
+
+## Found by code audit + verified by exact tests (second batch)
+
+### KI-18 · Pied Piper + one other player: night hangs (S1)
+Piper + werewolf (or any one other) remain; parity exception keeps the
+game going, nomination is impossible with 2 players, and at night the
+Piper step requires charming two distinct others with no Done/skip path.
+Host end/restart is the only rescue — and see KI-1 (unreachable at night).
+
+### KI-15 · Terrorist doesn't explode when shot by Hunter or broken-hearted (S2)
+Card says "dies by any means", but the Hunter-target and lover-partner
+death branches queue only Hunter, not Terrorist. Adjacent questions:
+explosion uses fixed seat neighbors (dead seat-neighbor shields the next
+living player; Bear/Fox use nearest living), and Hunter choices resolve
+before explosions/lover deaths in chain ordering.
+
+### KI-16 · Vampire drain: copy overwrites, drained Witch acts server-side (S2)
+Two Vampires (copy + original): single `drainedId` slot, second drain
+overwrites the first — first target's power works despite being told it
+won't. Bodyguard/Silencer/Raven were array-ified for copies; drain
+wasn't. Drained Witch kill/save is accepted server-side (UI hides the
+panel). Drained Piper charm also works — currently treated as intended
+(allegiance, not power); confirm. Drain also can't block Cupid/
+Vyshnanator (they act earlier) yet the message claims it will, and
+draining passive/daytime powers blocks nothing except Bear. Rules
+question: exactly what should drain stop?
+
+### KI-17 · Vyshnanator can re-copy on later nights (S2)
+Copying a powerless player (or skipping) night 1 leaves
+`power='vyshnanator'`, so the copy picker works again night 2+ until
+they hit a power. Card says first night only. Strictly stronger: lets
+them wait for information before choosing.
+
+### KI-19 · Sick wolves still wound the Tough Girl (S2)
+Wolves eat Diseased, next night pick Tough Girl: kill correctly doesn't
+land and Cursed correctly doesn't turn, but Tough Girl is wounded and
+dies a night later from an attack that never happened.
+
+### KI-20 · Silencer-copy death resurrects a cancelled silence (S2)
+Copy silences X, original silences Y, original dies that night: dawn
+cleanup removes the original's entry but stale `silencedId=Y` keeps Y
+silenced too. Related question: repeat-target bans (Bodyguard/Silencer)
+never expire — skip/drained nights don't reset "two nights in a row".
+
+### KI-21 · Raven mark leaks at night; zero-yes elimination (S2/S3)
+`ravenMark(s)` are sent to everyone ungated by phase, so the marked
+player (and every payload) knows during the night, before the dawn
+announcement; night deaths similarly broadcast before dawn. Math:
++2 bonus means 3 eligible voters all voting No still eliminates the
+marked player (0+2 > 1.5); card says votes "count double" (+1 per yes)
+while AGENTS.md says +2 bonus — specs disagree, confirm which.
+
+### KI-22 · Win precedence: Piper beats Lovers; Knight parity path illusory (S2)
+Lovers = Piper + villager, last two standing, villager charmed: code
+checks Piper before Lovers, contradicting the stated lovers precedence.
+Knight at parity: revenge fires dawn after the following night, but
+parity checkWin at the Knight's death dawn ends the game first, so the
+Knight exception only delays the loss; Witch save on the revenge night
+silently deletes the sword instead of postponing it.
+
+### KI-23 · Copies ignore allegiance restrictions (S2, rules question)
+Werewolf copies Shyamster and learns the Tanner's identity. Villager
+copies White Wolf: can kill wolves, and sole-survivor triggers "White
+Wolf wins" instead of Villagers. Villager copies Vytlingwolf: distorts
+parity both ways. Copy Cupid overwrites the original lovers pair.
+Copying once-per-game powers grants a second charge (two Witch saves
+possible) — consistent with "both act", confirm for Witch.
+
+### More minor observations
+- Restart/end during a narrator wake-pause can leak the stale night
+  loop into the lobby (prompts broadcast, stale step in view) — gen
+  guard is only checked after steps complete. (KI-1 family.)
+- Two Binillionaires (copy + original) bribing the same vote: second
+  overwrites first, first bribe consumed for nothing.
+- First-night no-kill stops only the wolf kill: Witch can kill night 1,
+  Angel can win off it. Confirm that's intended vs "information only".
