@@ -69,6 +69,12 @@ test('deaths', 'prince: first vote survived+revealed+slot spent, second kills', 
   await g.voteOut('P2');
   assert.ok(g.player('P2').alive);
   assert.equal(g.stateOf('P3').players.find(p => p.name === 'P2').prince, true);
+  // Public log + play-by-play use the pun name (vanilla conversion is
+  // client-side; see client suite).
+  assert.ok(g.stateOf('P3').log.some(l => /is Prince Naman and survives/.test(l.text)),
+    'Prince Naman survival not in public log');
+  assert.ok(g.saysOf('P1').some(t => /P2 is Prince Naman and survives the vote!/.test(t)),
+    'Prince Naman survival not announced by narrator');
   assert.equal(g.room.dayEliminations, 1);
   await g.voteOut('P2');
   assert.equal(g.player('P2').alive, false);
@@ -79,7 +85,7 @@ test('deaths', 'promised prince: nothing public until survival, then power+alleg
   const g = Game.create([seat('werewolf'), seat('villager', 'promisedprince'),
     seat('villager', 'prince'), ...villagers(5)],
     { phase: 'day', nightNumber: 1 });
-  // Pre-survival: identical to Prince — no public allegiance/power flag
+  // Pre-survival: identical to Prince Naman — no public allegiance/power flag
   // for anyone, in any player's view.
   for (const viewer of ['P1', 'P3', 'P4']) {
     const row = g.stateOf(viewer).players.find(p => p.name === 'P2');

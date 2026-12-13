@@ -10,6 +10,7 @@ export const VANILLA_NAMES = {
   knight: 'Knight with the Rusty Sword', villageidiot: 'Village Idiot',
   medium: 'Medium',
   guardianangel: 'Guardian Angel',
+  prince: 'Prince',
 };
 export const PUN_TEXT = [
   [/Seedhir/g, 'Double Seer'],
@@ -18,6 +19,7 @@ export const PUN_TEXT = [
   [/Shyamster/g, 'Tanner-Knower'], [/Vampire/g, 'Vampire'],
   [/Vytlingwolf/g, "Wolf in Sheep's Clothing"],
   [/Shovdog Millionaire/g, 'Knight with the Rusty Sword'], [/King Vraj/g, 'Village Idiot'],
+  [/Prince Naman/g, 'Prince'],
 ];
 
 export function roleNameFor(vanilla, id) {

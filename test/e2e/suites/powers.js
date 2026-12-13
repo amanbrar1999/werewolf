@@ -241,7 +241,7 @@ test('powers', 'passive powers are never narrated', async () => {
     seat('villager', 'prince'), seat('villager', 'bear'), ...villagers(3)]);
   await g.runNight({ wolfTarget: 'P6' });
   const says = g.saysOf('P2').join('\n');
-  assert.doesNotMatch(says, /Hunter, open|Prince, open|Bear, open/);
+  assert.doesNotMatch(says, /Hunter, open|Prince( Naman)?, open|Bear, open/);
   g.assertNoViolations();
 });
 
