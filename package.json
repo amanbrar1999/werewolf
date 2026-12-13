@@ -5,7 +5,9 @@
     "start": "node server.js",
     "test": "node test/simulated-games.js",
     "build": "vite build",
-    "dev": "vite"
+    "dev": "vite",
+    "test:e2e": "node test/e2e/index.js",
+    "test:e2e:fuzz": "FUZZ_GAMES=500 node test/e2e/index.js --suite fuzz"
   },
   "dependencies": {
     "express": "^4.21.0",

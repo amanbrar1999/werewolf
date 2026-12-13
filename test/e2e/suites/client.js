@@ -1,0 +1,77 @@
+'use strict';
+// Client contract tests (no browser): every server power/allegiance has a
+// card, caption, illustration, and correct vanilla naming; toast diffing.
+// Browser-click truth remains test/ui-playthrough.js.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { test } = require('../runner');
+const { POWERS } = require('../harness');
+
+const ALLEGIANCES = ['werewolf', 'villager', 'tanner', 'minion', 'piedpiper', 'mason'];
+const lib = name => import(pathToFileURL(
+  path.join(__dirname, '../../../client/src/lib', name)).href);
+
+test('client', 'every power and allegiance has card name, caption, illustration', async () => {
+  const { roleInfo, cardIllustration } = await lib('cards.js');
+  for (const id of [...Object.keys(POWERS), ...ALLEGIANCES]) {
+    assert.ok(roleInfo[id]?.name, `${id} missing card name`);
+    assert.ok(roleInfo[id]?.caption?.length > 10, `${id} missing caption`);
+    assert.match(cardIllustration(id), /<svg/, `${id} missing illustration`);
+  }
+  // Server display name and client card name agree (pun mode).
+  for (const [id, power] of Object.entries(POWERS))
+    assert.equal(roleInfo[id].name, power.name, `${id} name mismatch server/client`);
+});
+
+test('client', 'vanilla names replace every pun name in text', async () => {
+  const { VANILLA_NAMES, roleNameFor, applyVanillaText } = await lib('names.js');
+  const { roleInfo } = await lib('cards.js');
+  for (const [id, vanilla] of Object.entries(VANILLA_NAMES)) {
+    assert.equal(roleNameFor(true, id), vanilla);
+    assert.equal(roleNameFor(false, id), roleInfo[id].name);
+    const converted = applyVanillaText(`${roleInfo[id].name} did a thing.`);
+    assert.ok(!converted.includes(roleInfo[id].name) || roleInfo[id].name === vanilla,
+      `pun name ${roleInfo[id].name} survives vanilla conversion`);
+  }
+  assert.equal(applyVanillaText('The Vishvegas spun; King Vraj voted yes.'),
+    'The Roulette spun; Village Idiot voted yes.');
+  assert.equal(applyVanillaText('Shovdog Millionaire died.'), 'Knight with the Rusty Sword died.');
+});
+
+test('client', 'captions contain no unconverted pun names in vanilla mode', async () => {
+  const { roleInfo } = await lib('cards.js');
+  const { applyVanillaText, VANILLA_NAMES } = await lib('names.js');
+  const punNames = Object.keys(VANILLA_NAMES).map(id => roleInfo[id].name)
+    .filter(name => !Object.values(VANILLA_NAMES).includes(name));
+  for (const [id, info] of Object.entries(roleInfo)) {
+    const converted = applyVanillaText(info.caption);
+    for (const pun of punNames)
+      assert.ok(!converted.includes(pun), `${id} caption leaks "${pun}" in vanilla mode`);
+  }
+});
+
+test('client', 'toast diffing fires for readings/charmed/silenced/marked/lover/death', async () => {
+  const { diffToasts } = await lib('toasts.js');
+  const base = { code: 'ABCD', players: [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Bo' }],
+    me: { id: 'a', alive: true, readings: [] }, log: [] };
+  const cases = [
+    [{ ...base, me: { ...base.me, readings: [{ text: 'Bo is a werewolf.' }] } }, /werewolf/],
+    [{ ...base, me: { ...base.me, charmed: true } }, /charmed/],
+    [{ ...base, me: { ...base.me, silenced: true } }, /silenced/],
+    [{ ...base, ravenMark: 'a' }, /Raven marked you/],
+    [{ ...base, me: { ...base.me, lover: 'b' } }, /lovers/],
+    [{ ...base, me: { ...base.me, alive: false } }, /You died/],
+    [{ ...base, nomination: { target: 'a', by: 'b' } }, /nominated you/],
+  ];
+  for (const [next, pattern] of cases) {
+    const toasts = [];
+    diffToasts(structuredClone(base), next, (icon, text) => toasts.push(text));
+    assert.ok(toasts.some(t => pattern.test(t)), `no toast matching ${pattern}: ${toasts}`);
+  }
+  // No toasts across games / first state.
+  const toasts = [];
+  diffToasts(null, base, (i, t) => toasts.push(t));
+  diffToasts(base, { ...base, code: 'WXYZ' }, (i, t) => toasts.push(t));
+  assert.deepEqual(toasts, []);
+});

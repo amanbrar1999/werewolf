@@ -1,0 +1,138 @@
+'use strict';
+// Deal + lobby/settings permutations, through the REAL start handler.
+// The deal is crypto-shuffled (no seed), so restrictions are asserted over
+// many deals: a restriction that holds in 300/300 deals with every power in
+// the deck is not luck. Exact-assignment behavior lives in other suites.
+const assert = require('node:assert/strict');
+const { test } = require('../runner');
+const { Game, seat, villagers, POWERS } = require('../harness');
+
+const ALL_POWERS = Object.keys(POWERS);
+
+function lobbyGame(playerCount) {
+  const g = new Game();
+  const host = g.connect('P1');
+  for (let i = 2; i <= playerCount; i++) g.connect(`P${i}`, host.reply.code);
+  return g;
+}
+function setSettings(g, value) { g.act('P1', 'settings', { value }); }
+
+test('deal', 'restrictions hold over 300 full-deck deals', async () => {
+  // 30 powers + allegiance mix needs a big table; use every power once.
+  const n = Math.max(ALL_POWERS.length, 34);
+  let lycanOnMason = 0; let diseasedOnTanner = 0;
+  for (let deal = 0; deal < 300; deal++) {
+    const g = lobbyGame(n);
+    setSettings(g, {
+      werewolves: 6, tanners: 2, minions: 2, piedpiper: 1, masons: 2,
+      firstNightKill: true,
+      powers: Object.fromEntries(ALL_POWERS.map(id => [id, 1])),
+    });
+    const { reply } = g.act('P1', 'start');
+    assert.equal(reply(), undefined, `deal ${deal} rejected: ${reply()}`);
+    const players = g.room.players;
+    const byPower = id => players.find(p => p.power === id);
+    for (const id of ALL_POWERS)
+      assert.equal(players.filter(p => p.power === id).length, 1, `${id} dealt != 1 time`);
+    for (const id of ['whitewolf', 'kamikazewolf', 'vytlingwolf'])
+      assert.equal(byPower(id).allegiance, 'werewolf', `${id} not on werewolf`);
+    for (const id of ['lycan', 'cursed', 'shyamster'])
+      assert.ok(['villager', 'mason'].includes(byPower(id).allegiance),
+        `${id} on ${byPower(id).allegiance}`);
+    assert.notEqual(byPower('diseased').allegiance, 'werewolf', 'diseased on werewolf');
+    assert.equal(players.filter(p => p.allegiance === 'werewolf').length, 6);
+    assert.equal(players.filter(p => p.allegiance === 'tanner').length, 2);
+    assert.equal(players.filter(p => p.allegiance === 'minion').length, 2);
+    assert.equal(players.filter(p => p.allegiance === 'piedpiper').length, 1);
+    assert.equal(players.filter(p => p.allegiance === 'mason').length, 2);
+    if (byPower('lycan').allegiance === 'mason') lycanOnMason++;
+    if (byPower('diseased').allegiance === 'tanner') diseasedOnTanner++;
+    g.assertNoViolations();
+  }
+  // Sanity: restricted powers really do land on their allowed edge cases.
+  assert.ok(lycanOnMason > 0, 'lycan never landed on mason in 300 deals (suspicious)');
+  assert.ok(diseasedOnTanner > 0, 'diseased never landed on tanner in 300 deals (suspicious)');
+});
+
+test('deal', 'settings clamping: piper cap 1, masons 0-or-2, counts bounded', async () => {
+  const g = lobbyGame(8);
+  setSettings(g, { werewolves: 2, tanners: 0, minions: 0, piedpiper: 5, masons: 1,
+    firstNightKill: true, powers: {} });
+  assert.equal(g.room.settings.piedpiper, 1);
+  assert.equal(g.room.settings.masons, 0);
+  setSettings(g, { werewolves: 99, tanners: -3, minions: 0, piedpiper: 0, masons: 7,
+    firstNightKill: true, powers: {} });
+  assert.equal(g.room.settings.werewolves, 20);
+  assert.equal(g.room.settings.tanners, 0);
+  assert.equal(g.room.settings.masons, 2);
+});
+
+test('deal', 'start validation matrix', async () => {
+  const cases = [
+    ['fewer than 4 players', 3, { werewolves: 1 }, /at least 4/],
+    ['zero werewolves', 6, { werewolves: 0 }, /at least 1 werewolf/],
+    ['werewolves not minority (3 of 6)', 6, { werewolves: 3 }, /fewer than half/],
+    ['allegiance cards exceed players', 6,
+      { werewolves: 2, tanners: 2, minions: 2, piedpiper: 1 }, /at least 1 werewolf/],
+    ['more wolf-only powers than wolves', 8,
+      { werewolves: 1, powers: { whitewolf: 1, kamikazewolf: 1 } }, /wolf-only/],
+    ['more power cards than players', 5,
+      { werewolves: 1, powers: Object.fromEntries(ALL_POWERS.slice(0, 6).map(id => [id, 1])) },
+      /more power cards/],
+    ['villager-only power with no villager/mason', 6,
+      { werewolves: 2, tanners: 2, minions: 2, powers: { lycan: 1 } }, /eligible/],
+    ['diseased with only werewolves eligible', 4,
+      { werewolves: 1, tanners: 0, minions: 0, powers: { diseased: 1 } }, null], // legal: villagers exist
+  ];
+  for (const [label, count, settings, error] of cases) {
+    const g = lobbyGame(count);
+    setSettings(g, { tanners: 0, minions: 0, piedpiper: 0, masons: 0,
+      firstNightKill: true, powers: {}, ...settings });
+    const { reply } = g.act('P1', 'start');
+    if (error) assert.match(String(reply()), error, label);
+    else assert.equal(reply(), undefined, label);
+  }
+});
+
+test('deal', 'non-host cannot change settings, start, or move seats', async () => {
+  const g = lobbyGame(6);
+  setSettings(g, { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0,
+    firstNightKill: true, powers: { seer: 1 } });
+  g.act('P2', 'settings', { value: { werewolves: 2, powers: {} } });
+  assert.equal(g.room.settings.werewolves, 1);
+  g.act('P2', 'start');
+  assert.equal(g.room.phase, 'lobby');
+  const seatBefore = g.player('P3').seat;
+  g.act('P2', 'moveSeat', { targetName: 'P3', value: 1 });
+  assert.equal(g.player('P3').seat, seatBefore);
+  g.act('P1', 'moveSeat', { targetName: 'P3', value: 1 });
+  assert.notEqual(g.player('P3').seat, seatBefore);
+});
+
+test('deal', 'join validation: bad code, taken name, started game, empty name', async () => {
+  const g = lobbyGame(4);
+  assert.match(g.connect('PX', 'ZZZZ').reply.error, /No lobby/);
+  // Same name in lobby = reconnect to that seat (by design), not an error.
+  const again = g.connect('p2', g.room.code);
+  assert.equal(again.reply.error, undefined);
+  setSettings(g, { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0,
+    firstNightKill: true, powers: {} });
+  g.act('P1', 'start');
+  assert.match(g.connect('Newcomer', g.room.code).reply.error, /already started/);
+  const g2 = new Game();
+  assert.match(g2.connect('').reply.error, /Enter your name/);
+});
+
+test('deal', 'every power id is selectable in settings and survives round-trip', async () => {
+  const g = lobbyGame(6);
+  for (const id of ALL_POWERS) {
+    setSettings(g, { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0,
+      firstNightKill: false, powers: { [id]: 1 } });
+    assert.equal(g.room.settings.powers[id], 1, id);
+    assert.equal(Object.values(g.room.settings.powers).filter(Boolean).length, 1, id);
+  }
+  // Unknown power ids in settings are dropped, not stored.
+  setSettings(g, { werewolves: 1, powers: { notapower: 1, seer: 1 } });
+  assert.equal(g.room.settings.powers.notapower, undefined);
+  assert.equal(g.room.settings.powers.seer, 1);
+});
