@@ -353,10 +353,8 @@ test('powers', 'medium: drained medium receives nothing that night', async () =>
 
 test('powers', 'guardian angel: ward assigned secretly, heal negates wolf kill once', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'guardianangel'),
-    seat('mason'), seat('mason'), ...villagers(2), seat('tanner')]);
+    seat('mason'), seat('mason'), ...villagers(3)]);
   // Exact deal bypasses the deal-time assignment; night 1 assigns.
-  // P7 is a Tanner so the random ward can never be the night-1 victim
-  // (which would spend the heal before the test's ward attack).
   await g.runNight({ wolfTarget: 'P7' });
   const wardId = g.stateOf('P2').me.guardianWardId;
   assert.ok(wardId && wardId !== g.player('P2').id, 'no ward assigned');

@@ -100,10 +100,7 @@ export function Tv({ g }) {
           {n.started ? (
             <p className="tv-status-line">
               {n.cast}/{n.eligible} ballots cast
-              {n.bribeActive ? ' · a bribed ballot counts as three votes' : ''}
-              {S.players.some(p => p.hasVoted === false)
-                ? ` · waiting on ${S.players.filter(p => p.hasVoted === false).map(p => p.name).join(', ')}`
-                : ''}</p>
+              {n.bribeActive ? ' · a bribed ballot counts as three votes' : ''}</p>
           ) : (
             <p className="tv-status-line">Defense first — ballots are still locked.</p>
           )}

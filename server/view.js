@@ -70,14 +70,6 @@ module.exports = function createView(io) {
       wolf: isWolf && p.allegiance === 'werewolf',
       pick: isWolf && room.step === 'wolves' ? room.picks[p.id] : undefined,
       silenced: (room.silences?.some(s => s.id === p.id) || room.silencedId === p.id) && ['day', 'vote'].includes(room.phase),
-      // While ballots are open, WHO has voted is public (so the table can
-      // see who it is waiting on); the choice, its weight, and any briber
-      // stay secret until resolution. Only eligible voters (living, not
-      // silenced) carry the flag, and only once voting has started — the
-      // defense phase (started=false) shows nothing.
-      hasVoted: room.phase === 'vote' && room.nomination?.started &&
-        p.alive && !isSilenced(room, p)
-        ? p.id in room.nomination.votes : undefined,
       prince: p.princeRevealed || undefined,
       promisedPrince: p.promisedPrinceRevealed || undefined,
       // Public only once the Prince that was Promised survives a vote;
@@ -128,9 +120,6 @@ function spectatorView(room) {
       seat: p.seat, name: p.name, alive: p.alive, ready: !!p.ready,
       leader: p === room.players[0],
       silenced: silenced(p),
-      // Who has voted is public while ballots are open (choice secret).
-      hasVoted: room.phase === 'vote' && n?.started && p.alive && !silenced(p)
-        ? p.id in n.votes : undefined,
       prince: p.princeRevealed || undefined,
       // Revealed only after surviving a vote — public from then on.
       promisedPrince: p.promisedPrinceRevealed || undefined,
