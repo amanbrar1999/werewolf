@@ -84,7 +84,7 @@ export function Lobby({ g }) {
         {deckItem('piedpiper', piedpiper, <QtyControls id="piedpiper" amount={piedpiper} onChange={changeRole} />)}
         {deckItem('mason', masons, <QtyControls id="mason" amount={masons} onChange={changeRole} />)}
         {deckItem('villager', villagers,
-          <div className="auto-count">{count >= wolves + tanners + minions + piedpiper
+          <div className="auto-count">{count >= wolves + tanners + minions + piedpiper + masons
             ? 'Fills the remaining seats' : 'Need more seats for this deck'}</div>)}
       </div>
       <div className="rule-line" />
@@ -120,7 +120,7 @@ export function Lobby({ g }) {
         <Notice icon="!" style={{ marginTop: 14 }}>
           {count < 4 ? 'Invite at least four players to begin.'
             : wolves < 1 ? 'Choose at least one werewolf.'
-            : wolves + tanners + minions + piedpiper > count ? 'There are more allegiance cards than players.'
+            : wolves + tanners + minions + piedpiper + masons > count ? 'There are more allegiance cards than players.'
             : wolfOnlyNeedsWerewolves ? 'Add one Werewolf for each wolf-only power.'
             : powerCardCount > count ? 'There are more power cards than players.'
             : 'Werewolves must start outnumbered by everyone else.'}

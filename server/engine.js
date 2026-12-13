@@ -89,7 +89,7 @@ module.exports = function createEngine({ io, update }) {
       cards: room.players.map(player => ({
         player: player.name,
         allegiance: player.allegiance,
-        power: player.power ? POWERS[player.power]?.name || player.power : null,
+        power: player.power ? (POWERS[player.power]?.name || player.power) + (player.isVyshnanator ? ' (Vyshnanator)' : '') : null,
       })),
       events: compactEvents(room.playByPlay),
     };
