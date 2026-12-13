@@ -25,6 +25,8 @@ function checkStateInvariants(room, state, violations) {
   if (state.protectedId !== undefined || state.protectedIds !== undefined)
     bad('bodyguard protection leaked');
   if (state.drainedId !== undefined) bad('drainedId leaked');
+  if (state.distractions !== undefined || state.distractedId !== undefined)
+    bad('distraction state leaked');
   if (state.charmed !== undefined) bad('charmed list leaked');
   if (state.lovers !== undefined) bad('lovers list leaked');
   if (state.playByPlay !== undefined) bad('playByPlay leaked');
@@ -40,6 +42,7 @@ function checkStateInvariants(room, state, violations) {
     ['witchUsed', me.power === 'witch'],
     ['lastProtected', me.power === 'bodyguard'],
     ['lastSilenced', me.power === 'silencer'],
+    ['lastDistracted', me.power === 'distractor'],
     ['cutthroatUsed', me.power === 'cutthroat'],
     ['binibroUsed', me.power === 'binibro'],
     ['binillionaireUsed', me.power === 'binillionaire'],
@@ -81,7 +84,7 @@ function checkStateInvariants(room, state, violations) {
   // public; who protected/checked/drained/charmed whom is not.)
   for (const entry of state.log || []) {
     const line = entry.text ?? entry;
-    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|Soothsayer .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village/i.test(line))
+    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|distracted|redirected|Soothsayer .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village/i.test(line))
       bad(`secret action in public log: "${line}"`);
   }
 }

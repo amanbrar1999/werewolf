@@ -62,7 +62,7 @@ export function NightActions({ g, alive, others, findName }) {
       );
     }
     if (S.step === 'vyshnanator' && me.vyshnanated &&
-        (me.power === 'vyshnanator' || !['vishvampire','seer','whitewolf','fox','raven','cupid','soothsayer','nightsoothsayer','witch','bodyguard','silencer'].includes(me.power))) {
+        (me.power === 'vyshnanator' || !['distractor','vishvampire','seer','whitewolf','fox','raven','cupid','soothsayer','nightsoothsayer','witch','bodyguard','silencer'].includes(me.power))) {
       // Copied a passive power (or nothing): nothing to do at this step.
       return <SeenPanel g={g} eyebrow={g.roleName('vyshnanator')} title="Copy complete." seen={me.seen} />;
     }
@@ -76,6 +76,26 @@ export function NightActions({ g, alive, others, findName }) {
           <div className="choice-grid">
             {others.map(p => <ActionChoice key={p.id} player={p} onPick={powerPick} />)}
           </div>
+        </Panel>
+      );
+    }
+    if (step === 'distractor' && me.power === 'distractor') {
+      const legal = others.filter(p => p.id !== me.lastDistracted);
+      return (
+        <Panel eyebrow="Distractor awake · first each night" title="Choose someone to distract."
+          lede="If they use a targeted night action tonight, it affects you instead — and they won't be told. Never the same person two nights in a row. The wolf pack kill, the White Wolf hunt, and Cupid's lovers cannot be distracted.">
+          <div className="choice-grid">
+            {others.map(player => player.id === me.lastDistracted
+              ? <Choice key={player.id} player={player} glyph="🎭" disabled mark=""
+                  note="distracted last night" />
+              : <ActionChoice key={player.id} player={player} onPick={powerPick} />)}
+          </div>
+          {!legal.length ? (
+            <div className="actions">
+              <button className="button primary full" onClick={() => act('done')}>
+                No one new to distract — close your eyes</button>
+            </div>
+          ) : null}
         </Panel>
       );
     }

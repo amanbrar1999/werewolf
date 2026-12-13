@@ -129,7 +129,7 @@ class Game {
       binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
       foxLost: false, princeRevealed: false, shyamsterUsed: false,
       isVyshnanator: false, vyshnanated: null, lastProtectedId: null,
-      lastSilencedId: null, lastPiperNight: null,
+      lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
       ...(opts.playerFields?.[p.name] || {}),
     }));
     room.masons = room.players.filter(p => p.allegiance === 'mason').map(p => p.id);
@@ -140,7 +140,7 @@ class Game {
       silences: [], protectedId: null, protectedIds: [], lastProtectedId: null,
       lovers: null, knightRevenge: null, charmed: [], ravenMark: null,
       ravenMarks: [], wolvesSickDue: null, playByPlay: [], gameSummary: null,
-      nomination: null, step: null, drainedId: null, nightDeaths: [],
+      nomination: null, step: null, drainedId: null, distractions: [], nightDeaths: [],
       nightSave: false, picks: {},
       ...(opts.room || {}),
     });
@@ -327,6 +327,11 @@ class Game {
         if (plan.skipSilencer) { done(); return; }
         const target = planned || choose(actor, p => p.id !== actor.lastSilencedId);
         this.act(actor.name, 'power', { targetName: target }); return;
+      }
+      case 'distractor': {
+        const target = planned || choose(actor, p => p !== actor && p.id !== actor.lastDistractedId);
+        if (!target || target === actor.name) { done(); return; }
+        this.act(actor.name, 'power', { targetName: target }); return; // auto-done
       }
       case 'raven': {
         const target = planned || choose(actor, p => p !== actor);

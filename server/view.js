@@ -34,6 +34,7 @@ module.exports = function createView(io) {
       witchUsed: me.power === 'witch' ? !!me.witchUsed : undefined,
       lastProtected: me.power === 'bodyguard' ? me.lastProtectedId : undefined,
       lastSilenced: me.power === 'silencer' ? me.lastSilencedId : undefined,
+      lastDistracted: me.power === 'distractor' ? me.lastDistractedId : undefined,
       cutthroatUsed: me.power === 'cutthroat' ? !!me.cutthroatUsed : undefined,
       binibroUsed: me.power === 'binibro' ? !!me.binibroUsed : undefined,
       binillionaireUsed: me.power === 'binillionaire' ? !!me.binillionaireUsed : undefined,
