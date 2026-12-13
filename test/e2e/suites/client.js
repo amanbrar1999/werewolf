@@ -114,3 +114,29 @@ test('client', 'hide-my-card persists across refresh via sessionStorage', async 
   assert.match(src, /sessionStorage\.getItem\('ww_hide_card'\) === '1'/);
   assert.match(src, /sessionStorage\.setItem\('ww_hide_card'/);
 });
+
+test('client', 'narrator clips cover every wake/sleep line in both name modes', async () => {
+  const fs = require('node:fs');
+  const { NARRATOR_CLIPS } = await lib('narratorClips.js');
+  const { narratorSegments } = await lib('narrator.js');
+  const { applyVanillaText } = await lib('names.js');
+  const pack = JSON.parse(fs.readFileSync(
+    path.join(__dirname, '../../../client/public/narrator-clips.json'), 'utf8'));
+  for (const [id, power] of Object.entries(POWERS)) {
+    if (!power.wake) continue;
+    for (const line of [power.wake, power.sleep,
+        applyVanillaText(power.wake), applyVanillaText(power.sleep)]) {
+      const file = NARRATOR_CLIPS[line];
+      assert.ok(file, `${id}: no narrator clip for "${line}"`);
+      const bytes = Buffer.from(pack[file] || '', 'base64');
+      assert.ok(bytes.length > 1000 && (bytes[0] === 0xff || bytes.toString('latin1',0,3) === 'ID3'),
+        `${id}: clip ${file} missing/trivial in pack`);
+    }
+  }
+  // Fixed announcements resolve to clips; dynamic name sentences fall
+  // back to TTS while fixed dawn segments still use clips.
+  assert.ok(narratorSegments('Night falls. Everyone, close your eyes.')[0].clip);
+  const dawn = narratorSegments(
+    'Everyone, open your eyes. Ana was killed in the night. The Bear growls. Villagers win');
+  assert.deepEqual(dawn.map(s => !!s.clip), [true, false, true, true]);
+});

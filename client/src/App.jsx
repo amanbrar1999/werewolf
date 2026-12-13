@@ -3,6 +3,7 @@ import { socket, act } from './lib/socket.js';
 import { roleNameFor, vanillaTextFor, applyVanillaText } from './lib/names.js';
 import { soundOn, setSound, playSound } from './lib/audio.js';
 import { diffToasts } from './lib/toasts.js';
+import { speakNarrator, cancelNarrator, preloadNarratorClips } from './lib/narrator.js';
 import { Home } from './components/Home.jsx';
 import { Lobby } from './components/Lobby.jsx';
 import { Game } from './components/Game.jsx';
@@ -71,8 +72,8 @@ export default function App() {
         // Two-tap arms never carry across a phase change.
         setArmedNomination(null); setArmedCutthroat(null);
         setArmedVishvegas(false); setArmedMasonReport(null);
-        if (['lobby', 'over'].includes(state.phase) && 'speechSynthesis' in window)
-          speechSynthesis.cancel();
+        if (['lobby', 'over'].includes(state.phase)) cancelNarrator();
+        if (state.phase === 'reveal' && narratorRef.current) preloadNarratorClips();
       }
       diffToasts(prev, state, (icon, text) => toast(icon, vanillaTextFor(state.settings?.vanillaNames, text)));
       prevRef.current = state;
@@ -82,10 +83,10 @@ export default function App() {
     const onSound = name => playSound(name);
     const onSay = rawText => {
       const text = vanillaRef.current ? applyVanillaText(rawText) : rawText;
-      if (!('speechSynthesis' in window) || !narratorRef.current) return;
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 0.9;
-      speechSynthesis.speak(utterance);
+      if (!narratorRef.current) return;
+      // Fixed lines play pre-generated voice clips; dynamic sentences
+      // (player names) fall back to device text-to-speech.
+      speakNarrator(text);
     };
     const onConnect = () => {
       const saved = JSON.parse(sessionStorage.getItem('ww') || 'null');
@@ -118,10 +119,8 @@ export default function App() {
       const next = !narratorOn;
       sessionStorage.setItem('ww_narrator', next ? '1' : '0');
       setNarratorPref(next ? '1' : '0');
-      if ('speechSynthesis' in window) {
-        speechSynthesis.cancel();
-        if (next) speechSynthesis.speak(new SpeechSynthesisUtterance('Narrator on.'));
-      }
+      cancelNarrator();
+      if (next) { preloadNarratorClips(); speakNarrator('Narrator on.'); }
     },
     toggleSound() {
       const next = !sound;
