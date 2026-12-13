@@ -10,7 +10,8 @@
 //   * minion: wolf identities; masons: each other after night-1 reveal
 //   * shyamster: tanner identity; lovers: each other; charmed: own charm
 //   * dead players: full spectator information; everyone at game over
-//   * public: seats, alive, ready, silenced (day), prince reveal, raven
+//   * public: seats, alive, ready, silenced (day), prince reveal,
+//     promised-prince power+allegiance (only after vote survival), raven
 //     marks, settings/deck composition, public log, dayEliminations,
 //     bribeActive (anonymous), nomination target/by/cast count
 function checkStateInvariants(room, state, violations) {
@@ -67,6 +68,14 @@ function checkStateInvariants(room, state, violations) {
     if (!truth) { bad('unknown player in roster'); continue; }
     if (!over && !spectating && p.cards !== undefined) bad(`cards of ${p.name} leaked`);
     if (p.allegiance !== undefined && !over) bad(`allegiance of ${p.name} leaked`);
+    // Prince that was Promised: allegiance public ONLY after survival.
+    if (p.publicAllegiance !== undefined &&
+        !(truth.power === 'promisedprince' && truth.promisedPrinceRevealed))
+      bad(`publicAllegiance of ${p.name} leaked before promised-prince survival`);
+    if (p.publicAllegiance !== undefined && p.publicAllegiance !== truth.allegiance)
+      bad(`publicAllegiance of ${p.name} is wrong`);
+    if (p.promisedPrince && !(truth.power === 'promisedprince' && truth.promisedPrinceRevealed))
+      bad(`promisedPrince flag for ${p.name} leaked before survival`);
     if (p.power !== undefined && !over) bad(`power of ${p.name} leaked`);
     if (p.readings !== undefined || p.seen !== undefined) bad(`readings of ${p.name} leaked`);
     if (p.toughGirlWounded !== undefined) bad(`toughGirlWounded of ${p.name} leaked`);

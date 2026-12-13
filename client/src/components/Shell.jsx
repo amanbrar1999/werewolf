@@ -50,6 +50,7 @@ function RoleReference({ g }) {
             ['First night', 'Werewolves recognize their pack and do not kill (unless the lobby toggle allows it). The Witch may still kill on night one.'],
             ['Detectors', 'Every check is binary: werewolf or not. Lycan reads as werewolf; ' + g.roleName('vytlingwolf') + ', Minion, Tanner, Piper, and Masons read as not.'],
             ['Masons', 'You cannot claim to be a Mason. Nobody may say "Mason" out loud during the day or a vote — the party leader reports whoever does. A Mason who says it dooms all Masons; anyone else dies alone.'],
+            ['Prince that was Promised', 'Identical to the Prince until the first vote that would eliminate them: they survive, and both the power and their allegiance are publicly revealed (the Prince reveals only the power). Nothing is public before that survival. The second successful vote eliminates them.'],
             ['Leader recovery', 'The party leader can restart or end the game in any phase, even mid-night.'],
           ].map(([title, text]) => (
             <div className="role-entry" key={title}>

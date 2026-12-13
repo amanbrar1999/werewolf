@@ -127,7 +127,7 @@ class Game {
       alive: seats[i].alive !== false, ready: false, seen: null, readings: [],
       lastPowerActionNight: null, witchUsed: false, cutthroatUsed: false,
       binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
-      foxLost: false, princeRevealed: false, shyamsterUsed: false,
+      foxLost: false, princeRevealed: false, promisedPrinceRevealed: false, shyamsterUsed: false,
       isVyshnanator: false, vyshnanated: null, lastProtectedId: null,
       lastSilencedId: null, lastPiperNight: null,
       ...(opts.playerFields?.[p.name] || {}),

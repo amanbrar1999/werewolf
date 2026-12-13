@@ -58,6 +58,10 @@ module.exports = function createView(io) {
       pick: isWolf && room.step === 'wolves' ? room.picks[p.id] : undefined,
       silenced: (room.silences?.some(s => s.id === p.id) || room.silencedId === p.id) && ['day', 'vote'].includes(room.phase),
       prince: p.princeRevealed || undefined,
+      promisedPrince: p.promisedPrinceRevealed || undefined,
+      // Public only once the Prince that was Promised survives a vote;
+      // nothing about the holder is public before that.
+      publicAllegiance: p.promisedPrinceRevealed ? p.allegiance : undefined,
       cards: over ? [p.allegiance, p.power] : undefined,
     })),
   };

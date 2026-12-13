@@ -230,6 +230,14 @@ const POWERS = {
   prince: {
     name: 'Prince', passive: true,
   },
+  promisedprince: {
+    // Like the Prince, but surviving the first vote publicly reveals
+    // BOTH the power and the holder's allegiance. Identical to the
+    // Prince (nothing public) until that survival. Any allegiance.
+    name: 'Prince that was Promised', nightOrder: 95, passive: true,
+    wake: 'Prince that was Promised, open your eyes.',
+    sleep: 'Prince that was Promised, close your eyes.',
+  },
   diseased: {
     name: 'Diseased', passive: true, notWerewolf: true,
   },

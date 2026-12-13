@@ -468,7 +468,9 @@ module.exports = function createEngine({ io, update }) {
     recordSecret(room, `Day ${room.nightNumber}: Vote on ${target.name}: Yes — ${yes.map(p => p.name).join(', ') || 'nobody'}; No — ${no.map(p => p.name).join(', ') || 'nobody'}; ${eligibleVoters.length} eligible voters.`);
     recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} Yes${ravenBonus ? ` + ${ravenBonus} Raven votes` : ''}${bribeBonus ? ' + 2 bribed votes' : ''} of ${eligibleVoters.length + bribeExtra} weighted votes).`);
     emitSound(room, passed ? 'vote-out' : 'vote-survived');
-    const princeSurvived = passed && target.power === 'prince' && !target.princeRevealed;
+    const princeSurvived = passed &&
+      ((target.power === 'prince' && !target.princeRevealed) ||
+       (target.power === 'promisedprince' && !target.promisedPrinceRevealed));
     const voteRecord = { day: room.nightNumber, target: target.name,
       targetAllegiance: target.allegiance, targetPower: target.power,
       nominatedBy: room.players.find(p => p.id === n.by)?.name,
@@ -487,13 +489,20 @@ module.exports = function createEngine({ io, update }) {
     room.nominations = [];
     room.phase = 'day';
     if (!passed) { update(room); return; }
-    if (target.power === 'prince' && !target.princeRevealed) {
-      // No death, but the Prince's survival spends an elimination slot.
+    if (princeSurvived) {
+      // No death, but the survival spends an elimination slot.
       room.dayEliminations = (room.dayEliminations || 0) + 1;
-      target.princeRevealed = true;
       emitSound(room, 'prince');
-      pushLog(room, `${target.name} is the Prince and survives the vote!`);
-      recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} revealed as the Prince and survived the vote.`);
+      if (target.power === 'promisedprince') {
+        // Survival publicly reveals power AND allegiance (unlike Prince).
+        target.promisedPrinceRevealed = true;
+        pushLog(room, `${target.name} is the Prince that was Promised and survives the vote! Their allegiance is ${target.allegiance === 'piedpiper' ? 'Pied Piper' : target.allegiance[0].toUpperCase() + target.allegiance.slice(1)}.`);
+        recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} revealed as the Prince that was Promised (${target.allegiance}) and survived the vote.`);
+      } else {
+        target.princeRevealed = true;
+        pushLog(room, `${target.name} is the Prince and survives the vote!`);
+        recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} revealed as the Prince and survived the vote.`);
+      }
       update(room);
       if (room.dayEliminations >= 2) return night(room);
       return;
