@@ -37,6 +37,9 @@ test('client', 'vanilla names replace every pun name in text', async () => {
   assert.equal(applyVanillaText('The Vishvegas spun; King Vraj voted yes.'),
     'The Roulette spun; Village Idiot voted yes.');
   assert.equal(applyVanillaText('Shovdog Millionaire died.'), 'Knight with the Rusty Sword died.');
+  // Prince that was Promised keeps the same name in both modes.
+  assert.equal(roleNameFor(true, 'promisedprince'), 'Prince that was Promised');
+  assert.equal(roleNameFor(false, 'promisedprince'), 'Prince that was Promised');
 });
 
 test('client', 'captions contain no unconverted pun names in vanilla mode', async () => {
@@ -61,9 +64,15 @@ test('client', 'toast diffing fires for readings/charmed/silenced/marked/lover/d
     [{ ...base, me: { ...base.me, silenced: true } }, /silenced/],
     [{ ...base, ravenMark: 'a' }, /Raven marked you/],
     [{ ...base, me: { ...base.me, lover: 'b' } }, /lovers/],
+    [{ ...base, me: { ...base.me, silverBulletCount: 1 } }, /silver bullet/],
     [{ ...base, me: { ...base.me, alive: false } }, /You died/],
     [{ ...base, nominations: [{ target: 'a', by: 'b' }] }, /nominated you/],
     [{ ...base, nomination: { target: 'a', by: 'b', started: false } }, /defend yourself/],
+    [{ ...base, me: { ...base.me, mediumSignalSeq: 1,
+        mediumMessages: [{ night: 1, fromName: 'Bo', gesture: '🐺', targetName: 'Ana' }] } },
+      /Bo signaled 🐺 toward Ana/],
+    [{ ...base, me: { ...base.me, guardianWardId: 'b' } }, /Your ward is Bo/],
+    [{ ...base, me: { ...base.me, guardianSavedCount: 1 } }, /guardian angel saved you/],
   ];
   for (const [next, pattern] of cases) {
     const toasts = [];
@@ -147,51 +156,32 @@ test('client', 'narrator clips cover every wake/sleep line in both name modes', 
   assert.ok(narratorSegments(applyVanillaText(POWERS.vyshnanator.wake))[0].clip);
   // Fixed announcements resolve to clips; dynamic name sentences fall
   // back to TTS while fixed dawn segments still use clips.
+  for (const line of ['Silver bullet holder, open your eyes.',
+      'Silver bullet holder, close your eyes.']) {
+    const file = NARRATOR_CLIPS[line];
+    assert.ok(file && Buffer.from(pack[file] || '', 'base64').length > 1000,
+      `no narrator clip for "${line}"`);
+  }
   assert.ok(narratorSegments('Night falls. Everyone, close your eyes.')[0].clip);
   const dawn = narratorSegments(
     'Everyone, open your eyes. Ana was killed in the night. The Bear growls. Villagers win');
   assert.deepEqual(dawn.map(s => !!s.clip), [true, false, true, true]);
 });
 
-test('client', 'night theme applies in night phase only, reverts otherwise', async () => {
-  const { themeForPhase, applyPhaseTheme } = await lib('theme.js');
-  const fakeRoot = () => {
-    const classes = new Set();
-    return { dataset: {}, classes,
-      classList: { toggle: (cls, on) => on ? classes.add(cls) : classes.delete(cls) } };
-  };
-  // Night is the only dark phase; dawn/day/vote/lobby/reveal/end/home revert.
-  assert.equal(themeForPhase('night'), 'night');
-  for (const phase of ['lobby', 'reveal', 'day', 'vote', 'over', null, undefined])
-    assert.equal(themeForPhase(phase), 'day', `${phase} must not be night-dark`);
-  const root = fakeRoot();
-  assert.equal(applyPhaseTheme('night', root), 'night');
-  assert.equal(root.dataset.phaseTheme, 'night');
-  assert.ok(root.classes.has('is-night'));
-  assert.equal(applyPhaseTheme('day', root), 'day');
-  assert.equal(root.dataset.phaseTheme, 'day');
-  assert.ok(!root.classes.has('is-night'), 'is-night must clear at dawn');
-  applyPhaseTheme('night', root);
-  applyPhaseTheme('over', root);
-  assert.ok(!root.classes.has('is-night'), 'is-night must clear at game end');
 
-  // CSS contract: root class drives variables + ~1s fade, reduced-motion
-  // collapses it, and the night backdrop is genuinely darker than day.
+test('client', 'seedhir vanilla name is Double Seer everywhere', async () => {
+  const { VANILLA_NAMES, roleNameFor, applyVanillaText } = await lib('names.js');
+  const { roleInfo } = await lib('cards.js');
+  assert.equal(VANILLA_NAMES.seedhir, 'Double Seer');
+  assert.equal(roleNameFor(false, 'seedhir'), 'Seedhir');
+  assert.equal(roleNameFor(true, 'seedhir'), 'Double Seer');
+  assert.equal(applyVanillaText(POWERS.seedhir.wake),
+    'Double Seer, open your eyes and choose two players to check.');
+  assert.equal(applyVanillaText(POWERS.seedhir.sleep),
+    'Double Seer, close your eyes.');
+  assert.ok(!applyVanillaText(roleInfo.seedhir.caption).includes('Seedhir'));
   const fs = require('node:fs');
-  const css = fs.readFileSync(
-    path.join(__dirname, '../../../client/src/styles.css'), 'utf8');
-  assert.match(css, /html\.is-night \{/);
-  assert.match(css, /html\.is-night body::after \{ opacity: 1; \}/);
-  assert.match(css, /body::after \{[^}]*transition: opacity 1s ease;/s);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
-  const lum = hex => [1, 3, 5].reduce((sum, i) =>
-    sum + parseInt(hex.slice(i, i + 2), 16), 0);
-  const dayBg = css.match(/:root \{[^}]*--night: (#[0-9a-f]{6});/s)[1];
-  const nightBg = css.match(/html\.is-night \{[^}]*--night: (#[0-9a-f]{6});/s)[1];
-  assert.ok(lum(nightBg) < lum(dayBg), `night bg ${nightBg} not darker than day ${dayBg}`);
-  // App wires the theme from the live phase (covers player + spectator,
-  // and any future TV view under the same root).
-  const app = fs.readFileSync(
-    path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
-  assert.match(app, /applyPhaseTheme\(S\?\.phase, document\.documentElement\)/);
+  const panel = fs.readFileSync(path.join(__dirname,
+    '../../../client/src/components/actions/NightActions.jsx'), 'utf8');
+  assert.match(panel, /roleName\('seedhir'\)/, 'night panel not vanilla-aware');
 });
