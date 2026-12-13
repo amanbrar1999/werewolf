@@ -15,6 +15,7 @@ require('./suites/interactions');
 require('./suites/session');
 require('./suites/client');
 require('./suites/fuzz');
+require('./suites/logs');
 require('./suites/known-issues');
 
 const { run } = require('./runner');

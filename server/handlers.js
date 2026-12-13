@@ -76,7 +76,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           const tanner = room.players.find(p => p.allegiance === 'tanner');
           room.winner = tanner ? `${tanner.name} the Tanner wins` : 'Tanner wins';
           room.phase = 'over'; room.step = null; room.pendingHunter = null;
-          recordPublicEvent(room, 'The Shyamster explicitly revealed the Tanner. The Tanner wins.');
+          recordPublicEvent(room, 'Key moment: The Shyamster explicitly revealed the Tanner. The Tanner wins.', { key: true });
           revealGameSummary(room);
         } else if (type === 'endGame') {
           room.winner = 'Game ended by the party leader';
@@ -108,7 +108,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           me.binibroUsed = true;
           const pool = room.players.filter(p => p.alive);
           const victim = pool[randomInt(pool.length)];
-          recordPublicEvent(room, `Day ${room.nightNumber}: The Vishvegas spun the wheel and it landed on ${victim.name}.`);
+          recordPublicEvent(room, `Day ${room.nightNumber}: Key moment: The Vishvegas spun the wheel and it landed on ${victim.name}.`, { key: true });
           pushLog(room, `🎰 The Vishvegas spun the wheel… it landed on ${victim.name}.`);
           room.nomination = null; room.nominations = [];
           room.phase = 'day';
@@ -130,7 +130,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             ['day', 'vote'].includes(room.phase) && areAdjacent(room, me, t) && (room.dayEliminations || 0) < 2) {
           me.cutthroatUsed = true;
           {
-            recordSecret(room, `Day ${room.nightNumber}: Cutthroat ${me.name} killed adjacent player ${t.name}.`);
+            recordSecret(room, `Day ${room.nightNumber}: Key moment: Cutthroat ${me.name} killed adjacent player ${t.name}.`, { key: true });
             room.nomination = null;
             room.phase = 'day';
             await resolveDeaths(room, [{ id: t.id, cause: 'Cutthroat', message: `${t.name} was killed by the Cutthroat.` }], async killed => {
@@ -160,8 +160,8 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           const doomed = isMason ? masons : [sayer];
           const me2 = sayer;
           recordPublicEvent(room, isMason
-            ? `Day ${room.nightNumber}: ${me2.name} said "Mason" — both Masons die.`
-            : `Day ${room.nightNumber}: ${me2.name} said "Mason" and died.`);
+            ? `Day ${room.nightNumber}: Key moment: ${me2.name} said "Mason" — both Masons die.`
+            : `Day ${room.nightNumber}: Key moment: ${me2.name} said "Mason" and died.`, { key: true });
           pushLog(room, isMason
             ? `${me2.name} said "Mason" — both Masons die.`
             : `${me2.name} said "Mason" and died.`);
@@ -300,12 +300,13 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           if (value === 'save') {
             me.witchUsed = true;
             room.nightSave = true;
-            recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} chose to save everyone from tonight's deaths.`);
+            room.witchSaverId = me.id;
+            recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} used the blanket save.`, { key: true });
             room.done?.();
           } else if (value === 'kill' && t && t !== me) {
             me.witchUsed = true;
             room.nightDeaths.push({ id: t.id, cause: 'Witch' });
-            recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} chose to kill ${t.name}.`);
+            recordSecret(room, `Night ${room.nightNumber}: Key moment: Witch ${me.name} killed ${t.name} with the potion.`, { key: true });
             room.done?.();
           }
         } else if (type === 'done' &&
@@ -367,7 +368,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           me.power === 'binillionaire' && !isSilenced(room, me) && !me.binillionaireUsed && !n.bribedBy && !(me.id in n.votes)) {
         me.binillionaireUsed = true;
         n.bribedBy = me.id;
-        recordSecret(room, `Day ${room.nightNumber}: Binillionaire ${me.name} bribed the village; their ballot counts as three votes.`);
+        recordSecret(room, `Day ${room.nightNumber}: Key moment: Binillionaire ${me.name} bribed the village; their ballot counts as three votes.`, { key: true });
       } else if (type === 'vote' && room.phase === 'vote' && n?.started && me.alive && !isSilenced(room, me)) {
         // A ballot is final once cast, even if a client sends another event.
         if (me.id in n.votes) return;

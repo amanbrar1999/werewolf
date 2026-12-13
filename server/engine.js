@@ -197,7 +197,7 @@ module.exports = function createEngine({ io, update }) {
           killed.push(neighbor.name);
           recordDeath(room, neighbor, `Terrorist explosion (${bomber.name})`);
           pushLog(room, `${neighbor.name} was caught in ${bomber.name}'s explosion.`);
-          recordSecret(room, `${neighbor.name} died in Terrorist ${bomber.name}'s explosion.`);
+          recordSecret(room, `Key moment: ${neighbor.name} died in Terrorist ${bomber.name}'s explosion.`, { key: true });
           if (neighbor.power === 'hunter') hunterQueue.push(neighbor.id);
           if (neighbor.power === 'terrorist') terroristQueue.push(neighbor.id);
         }
@@ -212,7 +212,7 @@ module.exports = function createEngine({ io, update }) {
         killed.push(partner.name);
         recordDeath(room, partner, 'Broken heart (lover died)');
         pushLog(room, `${partner.name} died of a broken heart.`);
-        recordSecret(room, `${partner.name} died of a broken heart after their lover died.`);
+        recordSecret(room, `Key moment: ${partner.name} died of a broken heart after their lover died.`, { key: true });
         if (partner.power === 'hunter') hunterQueue.push(partner.id);
         if (partner.power === 'terrorist') terroristQueue.push(partner.id);
         update(room);
@@ -239,8 +239,7 @@ module.exports = function createEngine({ io, update }) {
       recordDeath(room, target, `Hunter shot (${hunter.name})`);
       emitSound(room, 'shot');
       pushLog(room, room.phase === 'night' ? `${target.name} was killed in the night.` : `${target.name} was taken by the Hunter.`);
-      recordSecret(room, `${hunter.name} the Hunter took ${target.name} with them.`);
-      recordSecret(room, `${target.name} died from the Hunter's shot.`);
+recordSecret(room, `Key moment: ${hunter.name} the Hunter took ${target.name} with them.`, { key: true });
       if (target.power === 'hunter') hunterQueue.push(target.id);
       if (target.power === 'terrorist') terroristQueue.push(target.id);
       update(room);
@@ -251,7 +250,7 @@ module.exports = function createEngine({ io, update }) {
     const angel = room.players.find(p => p.power === 'angel' && !p.alive);
     if (angel && room.nightNumber === 1 && killed.includes(angel.name) && !room.winner) {
       room.winner = `${angel.name} the Angel wins`;
-      recordPublicEvent(room, `${angel.name} was the Angel and wins by dying in the first round.`);
+      recordPublicEvent(room, `Key moment: ${angel.name} was the Angel and wins by dying in the first round.`, { key: true });
     }
     if (stale()) return killed;
     await afterDeaths(killed);
@@ -267,7 +266,7 @@ module.exports = function createEngine({ io, update }) {
     const gen = room.gen || 0;
     const stale = () => (room.gen || 0) !== gen;
     Object.assign(room, { phase: 'night', step: null, nomination: null, nominations: [], lastVote: null, picks: {},
-      nightDeaths: [], nightSave: false, silencedId: null, silences: [], drainedId: null, drainedIds: [], protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
+      nightDeaths: [], nightSave: false, kamikazeTrigger: null, witchSaverId: null, silencedId: null, silences: [], drainedId: null, drainedIds: [], protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
       nightNumber: (room.nightNumber || 0) + 1 });
     recordPublicEvent(room, `Night ${room.nightNumber} begins.`);
     update(room);
@@ -332,23 +331,43 @@ module.exports = function createEngine({ io, update }) {
     const extraNightDeaths = room.nightDeaths || [];
     const protectedFromWolves = !!victim && (room.protectedIds?.includes(victim.id) || room.protectedId === victim.id);
     if (protectedFromWolves)
-      recordSecret(room, `Night ${room.nightNumber}: The Bodyguard's protection saved ${victim.name} from the werewolf attack.`);
+      recordSecret(room, `Night ${room.nightNumber}: Key moment: The Bodyguard's protection saved ${victim.name} from the werewolf attack.`, { key: true });
     const toughGirlsDue = living(room).filter(p => p.power === 'toughgirl' && p.toughGirlWounded);
     const wolvesSickEarly = room.wolvesSickDue === room.nightNumber;
     const newlyWounded = !wolvesSickEarly && !room.nightSave && !protectedFromWolves && victim?.power === 'toughgirl' && !victim.toughGirlWounded &&
       !extraNightDeaths.some(death => death.id === victim.id);
     if (newlyWounded) {
       victim.toughGirlWounded = true;
-      recordSecret(room, `Night ${room.nightNumber}: The wolves attacked Tough Girl ${victim.name}; the delayed death was scheduled for the following night.`);
+      recordSecret(room, `Night ${room.nightNumber}: Key moment: The wolves attacked Tough Girl ${victim.name}; she survives tonight and dies at dawn after the following night.`, { key: true });
     }
     if (room.nightSave) {
-      recordSecret(room, `Night ${room.nightNumber}: The Witch used the blanket save${extraNightDeaths.length ? `; it prevented ${extraNightDeaths.map(d => room.players.find(p => p.id === d.id)?.name).filter(Boolean).join(', ')} from dying` : ''}.`);
       // The blanket save does not stop a Tough Girl's delayed death:
       // she was wounded last night and dies tonight regardless.
+      const saver = room.players.find(p => p.id === room.witchSaverId);
+      const prevented = [...new Map([
+        ...(victim && room.wolvesSickDue !== room.nightNumber ? [victim] : []),
+        ...extraNightDeaths.map(d => room.players.find(p => p.id === d.id)).filter(Boolean),
+      ].map(p => [p.id, p])).values()];
+      const kami = room.kamikazeTrigger;
+      if (kami) {
+        const seer = room.players.find(p => p.id === kami.seerId);
+        const kamikaze = room.players.find(p => p.id === kami.kamikazeId);
+        recordSecret(room, `Night ${room.nightNumber}: Key moment: ${saver ? `Witch ${saver.name}'s` : "The Witch's"} blanket save prevented the Seer <> Kamikaze Wolf double death — Seer ${seer?.name} had checked Kamikaze Wolf ${kamikaze?.name}, and both survived.`, { key: true });
+      } else if (prevented.length) {
+        recordSecret(room, `Night ${room.nightNumber}: Key moment: ${saver ? `Witch ${saver.name}'s` : "The Witch's"} blanket save prevented ${prevented.map(p => p.name).join(', ')} from dying.`, { key: true });
+      }
+      if (prevented.length) {
+        // Public dawn callout stays anonymous: naming who was saved (or
+        // the Seer/Kamikaze pair) would identify living players' roles.
+        pushLog(room, '🛡 A blanket save prevented deaths in the night.');
+        recordPublicEvent(room, `Night ${room.nightNumber}: A blanket save prevented deaths in the night.`, { key: true });
+      }
     }
+    if (room.kamikazeTrigger && !room.nightSave && victim?.id === room.kamikazeTrigger.seerId)
+      recordSecret(room, `Night ${room.nightNumber}: The werewolves also targeted Seer ${victim.name}; the kill was redundant — the Kamikaze trigger had already doomed them.`, { key: true });
     const wolvesSick = room.wolvesSickDue === room.nightNumber;
     if (wolvesSick) {
-      recordSecret(room, `Night ${room.nightNumber}: The werewolves were too sick to kill ${victim?.name}.`);
+      recordSecret(room, `Night ${room.nightNumber}: Key moment: The werewolves were too sick (Diseased) to kill ${victim?.name}.`, { key: true });
       room.wolvesSickDue = null;
     }
     const cursedTurns = !room.nightSave && !protectedFromWolves && !wolvesSick && victim?.power === 'cursed' &&
@@ -356,26 +375,27 @@ module.exports = function createEngine({ io, update }) {
       !extraNightDeaths.some(death => death.id === victim.id);
     if (cursedTurns) {
       victim.allegiance = 'werewolf';
-      recordSecret(room, `Night ${room.nightNumber}: The wolves attacked Cursed ${victim.name}, who turned into a werewolf instead of dying.`);
+      recordSecret(room, `Night ${room.nightNumber}: Key moment: The wolves attacked Cursed ${victim.name}, who turned into a werewolf instead of dying.`, { key: true });
     }
     const nightDeaths = [
       ...(room.nightSave ? [] : [
         ...(newlyWounded || protectedFromWolves || cursedTurns || wolvesSick || !victim ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
         ...extraNightDeaths,
       ]),
-      ...toughGirlsDue.map(p => ({ id: p.id, cause: 'Delayed Tough Girl death' })),
+      ...toughGirlsDue.map(p => ({ id: p.id, cause: 'Delayed Tough Girl death',
+        message: `${p.name} died from the wounds of an earlier werewolf attack.` })),
     ];
     if (room.nightSave && room.knightRevenge?.dueNight === room.nightNumber) {
       // Blanket save postpones the rusty sword, it does not delete it.
       room.knightRevenge.dueNight = room.nightNumber + 1;
-      recordSecret(room, `Night ${room.nightNumber}: The Witch's save postponed the Knight's rusty sword.`);
+      recordSecret(room, `Night ${room.nightNumber}: Key moment: The Witch's blanket save postponed the Shovdog Millionaire's rusty sword by a night.`, { key: true });
     }
     if (!room.nightSave && room.knightRevenge?.dueNight === room.nightNumber) {
       const target = room.players.find(p => p.id === room.knightRevenge.targetId && p.alive);
       if (target) {
         nightDeaths.push({ id: target.id, cause: 'Shovdog Millionaire',
           message: `${target.name} died from the Shovdog Millionaire's rusty sword.` });
-        recordSecret(room, `Night ${room.nightNumber}: The Knight's rusty sword claimed ${target.name}.`);
+        recordSecret(room, `Night ${room.nightNumber}: Key moment: The Shovdog Millionaire's rusty sword claimed ${target.name}.`, { key: true });
       }
       room.knightRevenge = null;
     }
@@ -392,21 +412,29 @@ module.exports = function createEngine({ io, update }) {
       }
       if (revengeTarget) {
         room.knightRevenge = { targetId: revengeTarget.id, dueNight: room.nightNumber + 1 };
-        recordSecret(room, `Night ${room.nightNumber}: Shovdog Millionaire ${victim.name} was killed by the werewolves; the rusty sword will claim ${revengeTarget.name} after the following night.`);
+        recordSecret(room, `Night ${room.nightNumber}: Key moment: Shovdog Millionaire ${victim.name} was killed by the werewolves; the rusty sword will claim ${revengeTarget.name} after the following night.`, { key: true });
       }
     }
     if (!room.nightSave && victim?.power === 'diseased' &&
         nightDeaths.some(death => death.id === victim.id && death.cause === 'Werewolf attack')) {
       room.wolvesSickDue = room.nightNumber + 1;
-      recordSecret(room, `Night ${room.nightNumber}: The wolves ate Diseased ${victim.name} and will be too sick to kill the following night.`);
+      recordSecret(room, `Night ${room.nightNumber}: Key moment: The wolves ate Diseased ${victim.name} and will be too sick to kill the following night.`, { key: true });
     }
     const uniqueDeaths = [...new Map(nightDeaths.map(death => [death.id, death])).values()];
     await resolveDeaths(room, uniqueDeaths, async killed => {
       for (const silencer of room.players.filter(p => p.power === 'silencer')) {
         if (killed.includes(silencer.name) && room.silences?.some(s => s.by === silencer.id)) {
-          recordSecret(room, `Night ${room.nightNumber}: The Silencer died in the night, so the silence did not go through.`);
+          recordSecret(room, `Night ${room.nightNumber}: Key moment: The Silencer died in the night, so the silence did not go through.`, { key: true });
           room.silences = room.silences.filter(s => s.by !== silencer.id);
           room.silencedId = room.silences[0]?.id || null;
+        }
+      }
+      if (room.kamikazeTrigger && !room.nightSave) {
+        const seer = room.players.find(p => p.id === room.kamikazeTrigger.seerId);
+        const kamikaze = room.players.find(p => p.id === room.kamikazeTrigger.kamikazeId);
+        if (seer && kamikaze && !seer.alive && !kamikaze.alive) {
+          pushLog(room, `💥 Key moment: ${seer.name} checked ${kamikaze.name}, the Kamikaze Wolf — both died in the night.`);
+          recordPublicEvent(room, `Night ${room.nightNumber}: Key moment: Seer ${seer.name} checked ${kamikaze.name}, the Kamikaze Wolf — both died.`, { key: true });
         }
       }
       const growl = bearDetectsWolf(room);
@@ -485,7 +513,7 @@ module.exports = function createEngine({ io, update }) {
       target.princeRevealed = true;
       emitSound(room, 'prince');
       pushLog(room, `${target.name} is the Prince and survives the vote!`);
-      recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} revealed as the Prince and survived the vote.`);
+      recordPublicEvent(room, `Day ${room.nightNumber}: Key moment: ${target.name} revealed as the Prince and survived the vote.`, { key: true });
       update(room);
       if (room.dayEliminations >= 2) return night(room);
       return;
@@ -499,7 +527,7 @@ module.exports = function createEngine({ io, update }) {
       if (tannerVotedOut) {
         room.winner = `${target.name} the Tanner wins`;
         room.phase = 'over';
-        recordPublicEvent(room, `${target.name} was the Tanner and wins by being voted out.`);
+        recordPublicEvent(room, `Key moment: ${target.name} was the Tanner and wins by being voted out.`, { key: true });
         revealGameSummary(room);
       } else if (!checkWin(room)) {
         room.phase = 'day';
