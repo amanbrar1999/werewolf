@@ -18,8 +18,7 @@
 // information invariants (invariants.js) at emit time.
 process.env.PROMPT_PAUSE_MS = '0';
 process.env.CLOSE_PROMPT_PAUSE_MS = '0';
-process.env.DEAD_ROLE_PAUSE_MS = '0';
-process.env.DEAD_ROLE_JITTER_MS = '1';
+process.env.ROLE_STEP_PAUSE_MS = '0';
 
 const assert = require('node:assert/strict');
 const createView = require('../../server/view');
