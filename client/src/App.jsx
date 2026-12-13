@@ -60,6 +60,13 @@ export default function App() {
       if (prev && (prev.step !== state.step || prev.phase !== state.phase ||
           prev.nightNumber !== state.nightNumber))
         setFirstPick(null);
+      // New deal or back to the lobby: reset tabs so the leader lands on
+      // Game (hand + ready button) and dead players on Your hand.
+      if (prev && prev.phase !== state.phase &&
+          ['lobby', 'reveal'].includes(state.phase)) {
+        setLeaderTab('game');
+        setDeadTab('hand');
+      }
       diffToasts(prev, state, toast);
       prevRef.current = state;
       stateRef.current = state;

@@ -592,10 +592,12 @@ async function game2(browser) {
     await sleep(600);
     await clickButton(host, 'Shuffle & deal');
     await sleep(600);
-    // Workaround (flagged for Aman): leaderTab persists across restart,
-    // so the host lands on Leader actions instead of the reveal panel.
-    if (await hasText(host, 'Leader actions')) {
-      try { await clickButton(host, 'Game', 3000); } catch { /* no tabs yet */ }
+    // Ruling (Dec 12): tabs reset on new deal — host must land on Game,
+    // not still on Leader actions from the restart.
+    if (attempt > 1) {
+      if (await hasText(host, 'Tap again to restart') || await hasText(host, 'Restart game'))
+        bug('leader tab did not reset to Game after restart/redeal');
+      else cover('leader tab reset to Game after restart/redeal');
     }
     try { await waitText(host, 'Read your cards', 8000); }
     catch { await shot(host, 'debug-redeal'); throw new Error('deal after restart failed'); }
@@ -609,8 +611,10 @@ async function game2(browser) {
       !neighbors.includes(t.holder('toughgirl')) &&
       !neighbors.includes(names[0]) &&
       t.holder('terrorist') !== names[0] &&
-      t.hands[t.holder('terrorist')].allegiance !== 'tanner';
-    if (ok || attempt >= 16) { if (!ok) observe('game2 constraints unmet after redeals'); break; }
+      t.hands[t.holder('terrorist')].allegiance !== 'tanner' &&
+      neighbors.every(n => t.hands[n].allegiance !== 'werewolf') &&
+      t.hands[t.holder('terrorist')].allegiance !== 'werewolf';
+    if (ok || attempt >= 40) { if (!ok) observe('game2 constraints unmet after redeals'); break; }
     console.log(`  redeal ${attempt}: constraints unmet`);
     await clickButton(host, 'Leader actions');
     await clickButton(host, 'Restart game');
@@ -678,9 +682,12 @@ async function game2(browser) {
 
   // Night 2: wolves attack someone else; Witch blanket-saves. Per #52 the
   // save must stop tonight's wolf kill but NOT Tough Girl's delayed death.
-  if (await hasText(host, 'Call the next night'))
-    await clickButton(host, 'Call the next night');
-  else if (await hasText(host, 'Call night')) await clickButton(host, 'Call night');
+  if (dayDeaths < 2) {
+    if (await hasText(host, 'Call the next night'))
+      await clickButton(host, 'Call the next night');
+    else if (await hasText(host, 'Call night')) await clickButton(host, 'Call night');
+  }
+  await waitText(host, 'Night has fallen');
   const wolfVictim2 = alive.find(n => !wolves.includes(n) &&
     ![toughgirl, witch, names[0]].includes(n));
   for (const w of wolves.filter(w => alive.includes(w))) {
