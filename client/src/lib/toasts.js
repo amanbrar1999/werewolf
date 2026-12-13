@@ -15,15 +15,19 @@ export function diffToasts(prev, next, toast) {
     toast('💘', `You and ${name(next.me.lover)} are lovers.`);
   if ((next.me.masons || []).length && !(prev.me.masons || []).length)
     toast('◈', `Your fellow Mason is ${next.me.masons.map(name).join(', ')}.`);
+  for (const x of next.nominations || [])
+    if (x.target === next.me.id &&
+        !(prev.nominations || []).some(y => y.by === x.by && y.target === x.target))
+      toast('⚠', `${name(x.by)} nominated you.`);
   if (next.nomination?.target === next.me.id && prev.nomination?.target !== next.me.id)
-    toast('⚠', `${name(next.nomination.by)} nominated you.`);
+    toast('⚖', 'Your nomination was seconded — defend yourself. The leader opens the vote.');
   if (prev.me.alive && !next.me.alive)
     toast('💀', 'You died. You can now see all information in the spectator tab.');
   // Multiset diff: a repeated identical line (second dawn, same news)
   // still toasts.
   const prevCounts = {};
-  for (const line of prev.log || []) prevCounts[line] = (prevCounts[line] || 0) + 1;
-  const newLog = (next.log || []).filter(line => {
+  for (const e of prev.log || []) { const line = e.text ?? e; prevCounts[line] = (prevCounts[line] || 0) + 1; }
+  const newLog = (next.log || []).map(e => e.text ?? e).filter(line => {
     if (prevCounts[line]) { prevCounts[line]--; return false; }
     return true;
   });

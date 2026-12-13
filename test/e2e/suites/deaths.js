@@ -41,7 +41,7 @@ test('deaths', 'hunter: night shot anonymous, day shot named, hunter chain', asy
   await g.runNight({ wolfTarget: 'P2', hunterTarget: 'P3' });
   // P2 hunter shoots P3, P3 hunter shoots first living (P1) -> villagers win.
   assert.deepEqual(g.deadNames().sort(), ['P1', 'P2', 'P3']);
-  assert.ok(!g.stateOf('P4').log.some(l => /taken by the Hunter/.test(l)),
+  assert.ok(!g.stateOf('P4').log.some(l => /taken by the Hunter/.test(l.text)),
     'night hunter shot named the hunter');
   g.assertNoViolations();
 
@@ -49,7 +49,7 @@ test('deaths', 'hunter: night shot anonymous, day shot named, hunter chain', asy
     { phase: 'day', nightNumber: 1 });
   g2.room.pendingHunter = null;
   await g2.voteOut('P2');
-  assert.ok(g2.stateOf('P4').log.some(l => /taken by the Hunter/.test(l)),
+  assert.ok(g2.stateOf('P4').log.some(l => /taken by the Hunter/.test(l.text)),
     'day hunter shot not named');
   g2.assertNoViolations();
 });
@@ -184,6 +184,7 @@ test('deaths', 'cutthroat: adjacent only, once, day only, counts to cap, interru
   g.act('P3', 'nominate', { targetName: 'P6' });
   g.act('P4', 'second');
   await g.waitPhase('vote');
+  g.act('P1', 'startVote');
   g.act('P2', 'cutthroat', { targetName: 'P3' }); // adjacent, interrupts vote
   await g.waitFor(x => !x.player('P3').alive, 'cutthroat kill');
   assert.equal(g.room.nomination, null);

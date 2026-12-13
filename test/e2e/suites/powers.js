@@ -115,6 +115,7 @@ test('powers', 'silencer: skip, self, repeat ban, day restrictions, death cancel
   assert.equal(g.room.phase, 'day', 'silenced player seconded');
   g.act('P4', 'second');
   await g.waitPhase('vote');
+  g.act('P1', 'startVote');
   g.act('P2', 'vote', { value: true });
   assert.equal(g.room.nomination.votes[g.player('P2').id], undefined);
   for (const n of ['P1', 'P3', 'P4', 'P5', 'P8']) g.act(n, 'vote', { value: n !== 'P1' });

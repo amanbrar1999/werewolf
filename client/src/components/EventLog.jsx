@@ -1,3 +1,5 @@
+import { BallotRows } from './VoteResult.jsx';
+
 export function EventLog({ g }) {
   const { S } = g;
   return (
@@ -6,13 +8,19 @@ export function EventLog({ g }) {
         <p className="eyebrow">From the village</p><h3 className="panel-title">Night &amp; day</h3></div></div>
       {S.log.length ? (
         <div className="log-list">
-          {S.log.map((line, i) => (
-            <div className="log-item" key={i}>
-              <span className="log-mark">
-                {line.startsWith('The Bear growled') || line.startsWith('No Bear growl') ? '🐻' : '✦'}</span>
-              <span>{g.vanillaText(line)}</span>
-            </div>
-          ))}
+          {S.log.map((entry, i) => {
+            const line = typeof entry === 'string' ? entry : entry.text;
+            return (
+              <div className="log-item" key={i}>
+                <span className="log-mark">
+                  {line.startsWith('The Bear growled') || line.startsWith('No Bear growl') ? '🐻' : '✦'}</span>
+                <span className="log-copy">{g.vanillaText(entry.vote
+                    ? line.replace(/ Yes: .*$/, '.') : line)}
+                  {entry.vote ? <span className="log-vote"><BallotRows vote={entry.vote} /></span> : null}
+                </span>
+              </div>
+            );
+          })}
         </div>
       ) : <div className="empty-state">No events yet.</div>}
     </section>

@@ -6,6 +6,33 @@ export function VotePanel({ g, alive, findName }) {
   const { S } = g;
   const { me, nomination: n } = S;
     const target = S.players.find(p => p.id === n.target);
+    if (!n.started) {
+      // Defense: seconded, but ballots stay locked until the party
+      // leader opens the vote.
+      return (
+        <Panel eyebrow="Day · defense"
+          title={`${findName(n.target)}, defend yourself.`}
+          lede={`${findName(n.by)} nominated ${findName(n.target)}, seconded by ${findName(n.secondedBy)}. Voting has not started — the village hears the defense first.`}>
+          <div className="end-banner">
+            <p style={{ margin: 0, color: 'var(--cream)' }}>
+              <strong>{findName(n.target)}</strong> is up for the vote.
+              {me.id === n.target ? ' Make your case to the village.' : ' Listen before you decide.'}
+            </p>
+          </div>
+          {me.host ? (
+            <div className="actions">
+              <button className="button primary full" onClick={() => act('startVote')}>
+                ⚖ Start the vote</button>
+              <button className="button full" onClick={() => act('dismissVote')}>
+                Dismiss — back to discussion</button>
+            </div>
+          ) : (
+            <Notice icon="⏳" style={{ marginTop: 12 }}>
+              Waiting for the party leader to start the vote.</Notice>
+          )}
+        </Panel>
+      );
+    }
     const voted = Number(n.cast || 0);
     const eligibleTotal = alive.filter(p => !p.silenced).length;
     // Weighted tally, matching the server pass condition exactly. Raven
@@ -40,7 +67,7 @@ export function VotePanel({ g, alive, findName }) {
           <Notice icon="🤪" style={{ marginTop: 16 }}>
             You’re {g.roleName('villageidiot')} — you always vote yes.</Notice>
           <div className="vote-buttons">
-            <button className="button danger" onClick={() => act('vote', { value: true })}>
+            <button className="button vote-yes" onClick={() => act('vote', { value: true })}>
               Yes, vote out {target?.name || 'player'}</button>
           </div>
         </>;
@@ -48,23 +75,27 @@ export function VotePanel({ g, alive, findName }) {
         ballot = <>
           <Notice icon="🕊️" style={{ marginTop: 16 }}>You’re the Pacifist — you always vote no.</Notice>
           <div className="vote-buttons">
-            <button className="button" onClick={() => act('vote', { value: false })}>
+            <button className="button vote-no" onClick={() => act('vote', { value: false })}>
               No, let them stay</button>
           </div>
         </>;
       } else {
         ballot = (
           <div className="vote-buttons">
-            <button className="button danger" onClick={() => act('vote', { value: true })}>
+            <button className="button vote-yes" onClick={() => act('vote', { value: true })}>
               Yes, vote out {target?.name || 'player'}</button>
-            <button className="button" onClick={() => act('vote', { value: false })}>
+            <button className="button vote-no" onClick={() => act('vote', { value: false })}>
               No, let them stay</button>
           </div>
         );
       }
     } else {
-      ballot = <Notice icon="✓" style={{ marginTop: 16 }}>
-        Your ballot is locked in. Keep it private until the village is done.</Notice>;
+      ballot = (
+        <div className={`ballot-locked ${me.vote ? 'yes' : 'no'}`}>
+          {me.vote ? '✓ You voted YES' : '✗ You voted NO'} — locked in.
+          Everyone's ballots are revealed when the village is done.
+        </div>
+      );
     }
     return (
       <Panel eyebrow={`Village vote · ${Math.max(0, 2 - Number(S.dayEliminations || 0))} deaths remaining today`}

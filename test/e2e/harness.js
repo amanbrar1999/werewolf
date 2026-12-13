@@ -352,8 +352,9 @@ class Game {
     const seconder = living.find(p => p.name !== targetName && p !== nominator &&
       !this.stateOf(p.name).me.silenced);
     this.act(nominator.name, 'nominate', { targetName });
-    this.act(seconder.name, 'second');
+    this.act(seconder.name, 'second', { targetName });
     await this.waitPhase('vote');
+    this.act(this.room.players[0].name, 'startVote'); // leader opens ballots after defense
     for (const p of living) {
       if (this.stateOf(p.name).me.silenced) continue;
       this.act(p.name, 'vote', { value: yesNames ? yesNames.includes(p.name) : true });

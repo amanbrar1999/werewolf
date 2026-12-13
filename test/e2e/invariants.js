@@ -76,7 +76,8 @@ function checkStateInvariants(room, state, violations) {
 
   // Public log must never name a secret action. (Deaths/votes/marks are
   // public; who protected/checked/drained/charmed whom is not.)
-  for (const line of state.log || []) {
+  for (const entry of state.log || []) {
+    const line = entry.text ?? entry;
     if (/Bodyguard .* protected|Seer .* checked|drained|charmed|Soothsayer .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village/i.test(line))
       bad(`secret action in public log: "${line}"`);
   }

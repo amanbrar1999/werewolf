@@ -72,6 +72,7 @@ test('interactions', 'silenced: nominate/second/vote/bribe/cutthroat/vishvegas/m
   assert.equal(g.room.phase, 'day');
   g.act('P8', 'second');
   await g.waitPhase('vote');
+  g.act('P1', 'startVote');
   g.act('P2', 'bribe');
   await tick(3);
   assert.equal(g.room.nomination.bribedBy, undefined, 'silenced binillionaire bribed');

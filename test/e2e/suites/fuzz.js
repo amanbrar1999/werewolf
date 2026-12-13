@@ -59,10 +59,11 @@ async function fuzzDay(g, rand) {
       g.act(actor.name, 'nominate', { targetName: target.name });
       const seconder = living.find(p => p !== actor && p !== target &&
         !g.stateOf(p.name).me.silenced);
-      if (seconder && g.room.nomination) {
-        g.act(seconder.name, 'second');
+      if (seconder && (g.room.nominations || []).length) {
+        g.act(seconder.name, 'second', { targetName: target.name });
         await tick(2);
         if (g.room.phase === 'vote') {
+          g.act(g.room.players[0].name, 'startVote');
           const briber = living.find(p => p.power === 'binillionaire' && !p.binillionaireUsed);
           if (briber && rand() < 0.7) g.act(briber.name, 'bribe');
           for (const p of living) {
@@ -74,7 +75,7 @@ async function fuzzDay(g, rand) {
           await tick(5);
           while (g.room.pendingHunter) { g.hunterAct({ random: rand }); await tick(); }
         }
-      } else if (g.room.nomination) g.act(actor.name, 'withdraw');
+      } else if ((g.room.nominations || []).length) g.act(actor.name, 'withdraw', { targetName: target.name });
     } else if (roll < 0.7) {
       const cut = living.find(p => p.power === 'cutthroat' && !p.cutthroatUsed);
       if (cut) {

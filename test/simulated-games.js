@@ -190,9 +190,11 @@ async function callVote(room, targetId, yesIds) {
     p.state.me.id !== targetId && p.state.me.id !== proposer.state.me.id);
   assert.ok(proposer && seconder, 'not enough eligible players to nominate and second');
   act(proposer, 'nominate', { target: targetId });
-  await waitUntil(() => room.players.every(p => p.state.nomination?.target === targetId), 'nomination');
+  await waitUntil(() => room.players.every(p => p.state.nominations?.some(x => x.target === targetId)), 'nomination');
   act(seconder, 'second');
-  await waitUntil(() => room.players.every(p => p.state.phase === 'vote'), 'vote starts');
+  await waitUntil(() => room.players.every(p => p.state.phase === 'vote'), 'defense starts');
+  act(room.players[0], 'startVote');
+  await waitUntil(() => room.players.every(p => p.state.nomination?.started), 'leader opens vote');
   assertNoLeaks(room);
   const first = room.players.find(p => aliveIds.includes(p.state.me.id) && !p.state.me.silenced);
   act(first, 'vote', { value: yesIds.has(first.state.me.id) });
@@ -366,7 +368,7 @@ async function bearAdjacency() {
   const others = room.players.filter(p => p !== bear && p.state.me.allegiance !== 'werewolf');
   const victim = others[0];
   await finishNightWithoutSeer(room, victim.state.me.id);
-  assert.ok(room.players[0].state.log.some(line => line.startsWith('The Bear growled')),
+  assert.ok(room.players[0].state.log.some(line => line.text.startsWith('The Bear growled')),
     'an adjacent living werewolf should trigger a Bear growl');
   assert.ok(room.players[0].says.some(line => line.includes('The Bear growls.')),
     'the party leader should hear the Bear growl announcement');
@@ -399,7 +401,7 @@ async function bearAdjacency() {
       .find((p, i) => seats[(bearSeat + (i === 0 ? 2 : -2) + seats.length * 2) % seats.length] === wolf.state.me.id);
     assert.ok(between, 'no player seated between Bear and werewolf');
     await finishNightWithoutSeer(gapRoom, between.state.me.id);
-    assert.ok(gapRoom.players[0].state.log.some(line => line.startsWith('The Bear growled')),
+    assert.ok(gapRoom.players[0].state.log.some(line => line.text.startsWith('The Bear growled')),
       'a night death between Bear and werewolf should leave the werewolf beside the Bear at daybreak');
   }
 
@@ -436,7 +438,7 @@ async function bearAdjacency() {
     await finishNightWithPowers(wolfRoom, victim.state.me.id,
       { witchChoice: 'kill', witchTarget: nearWolf.state.me.id });
     assert.equal(nearWolf.state.me.alive, false, 'Witch should have killed the werewolf beside the Bear');
-    assert.ok(wolfRoom.players[0].state.log.some(line => line.startsWith('The Bear growled')),
+    assert.ok(wolfRoom.players[0].state.log.some(line => line.text.startsWith('The Bear growled')),
       'the next living werewolf on that side should be beside the Bear at daybreak');
   }
 }
@@ -468,11 +470,11 @@ async function roleNeutralNightCalls() {
   const bear = bearRoom.players.find(p => p.state.me.power === 'bear');
   await finishNightWithPowers(bearRoom, bear.state.me.id);
   assert.equal(bear.state.me.alive, false, 'Bear should be dead for the quiet-signal check');
-  assert.ok(bearRoom.players[0].state.log.some(line => line === 'No Bear growl was heard today.'),
+  assert.ok(bearRoom.players[0].state.log.some(line => line.text === 'No Bear growl was heard today.'),
     'a dead Bear should produce the same visible quiet signal');
   assert.ok(bearRoom.players[0].says.some(line => line.includes('No Bear growl is heard.')),
     'the party leader should speak the quiet Bear signal');
-  assert.ok(!bearRoom.players[0].state.log.some(line => /Bear.{0,20}(dead|died|eliminated)/i.test(line)),
+  assert.ok(!bearRoom.players[0].state.log.some(line => /Bear.{0,20}(dead|died|eliminated)/i.test(line.text)),
     'the quiet signal must not reveal that the Bear died');
 }
 
@@ -640,9 +642,11 @@ async function newPowerRules() {
   assert.equal(eligibleVillagers.length, 2, 'test setup should leave two eligible Villager voters');
   const [proposer, seconder] = eligibleVillagers;
   act(proposer, 'nominate', { target: wolfId });
-  await waitUntil(() => room.players.every(p => p.state.nomination?.target === wolfId), 'silencer test nomination');
+  await waitUntil(() => room.players.every(p => p.state.nominations?.some(x => x.target === wolfId)), 'silencer test nomination');
   act(seconder, 'second');
-  await waitUntil(() => room.players.every(p => p.state.phase === 'vote'), 'silencer test vote');
+  await waitUntil(() => room.players.every(p => p.state.phase === 'vote'), 'silencer test defense');
+  act(room.players[0], 'startVote');
+  await waitUntil(() => room.players.every(p => p.state.nomination?.started), 'silencer test vote opens');
   act(silentTarget, 'vote', { value: true });
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(silentTarget.state.me.vote, undefined, 'Silenced player cast a ballot');
@@ -651,7 +655,7 @@ async function newPowerRules() {
   act(room.players.find(p => p.state.me.id === wolfId), 'vote', { value: false });
   await waitUntil(() => room.players.every(p => p.state.phase === 'over'), 'two of three eligible voters eliminate the wolf');
   assert.match(room.players[0].state.winner, /Villagers win/);
-  assert.match(room.players[0].state.log[0], /2 of 3 weighted votes/,
+  assert.match(room.players[0].state.log[0].text, /2 of 3 weighted votes/,
     'vote result did not use the weighted-vote count');
 
   // Bodyguard protection cancels the werewolf kill for that night. The
@@ -776,17 +780,19 @@ async function wolfWinAndStrictMajority() {
   const aliveIds = living(room);
   const proposer = room.players.find(p => aliveIds.includes(p.state.me.id) && p.state.me.id !== target);
   act(proposer, 'nominate', { target });
-  await waitUntil(() => room.players.every(p => p.state.nomination?.target === target), 'nomination');
+  await waitUntil(() => room.players.every(p => p.state.nominations?.some(x => x.target === target)), 'nomination');
   const seconder = room.players.find(p => aliveIds.includes(p.state.me.id) &&
     p.state.me.id !== target && p.state.me.id !== proposer.state.me.id);
   act(seconder, 'second');
-  await waitUntil(() => room.players.every(p => p.state.phase === 'vote'), 'vote starts');
+  await waitUntil(() => room.players.every(p => p.state.phase === 'vote'), 'defense starts');
+  act(room.players[0], 'startVote');
+  await waitUntil(() => room.players.every(p => p.state.nomination?.started), 'leader opens vote');
   const yes = new Set([proposer.state.me.id, seconder.state.me.id]);
   for (const player of room.players) {
     if (aliveIds.includes(player.state.me.id)) act(player, 'vote', { value: yes.has(player.state.me.id) });
   }
   await waitUntil(() => room.players.every(p => p.state.phase === 'day'), 'two of four votes fail');
-  assert.equal(room.players[0].state.log[0].includes('survived the vote'), true);
+  assert.equal(room.players[0].state.log[0].text.includes('survived the vote'), true);
   await endDay(room);
   const nightTwo = await finishNight(room, pickVictim(room));
   assert.equal(nightTwo.seerWake.me.alive, false, 'dead Seer was not called on the later night');
@@ -845,7 +851,7 @@ async function cupidLovers() {
     { cupidPair: lovers.map(p => p.state.me.id) });
   assert.equal(lovers[0].state.me.alive, false);
   assert.equal(lovers[1].state.me.alive, false, 'lover survived their partner\'s death');
-  assert.ok(room.players[0].state.log.some(line => line.includes('died of a broken heart')));
+  assert.ok(room.players[0].state.log.some(line => line.text.includes('died of a broken heart')));
 
   // Lovers win as the last two standing.
   room = await createPowerRoom('CL', 'cupid', 4);
@@ -927,7 +933,7 @@ async function knightRevenge() {
     p.state.me.alive && p.state.me.allegiance === 'villager');
   await finishNightWithPowers(room, victim2.state.me.id);
   assert.equal(wolf.state.me.alive, false, 'rusty sword did not claim the werewolf');
-  assert.ok(room.players[0].state.log.some(line => line.includes("rusty sword")),
+  assert.ok(room.players[0].state.log.some(line => line.text.includes("rusty sword")),
     'village was not told about the rusty sword');
 }
 
@@ -1018,7 +1024,7 @@ async function princeSurvivesVote() {
   let status = await callVote(room, prince.state.me.id, everyone);
   assert.equal(prince.state.me.alive, true, 'Prince died to the first vote');
   assert.equal(status, 'day');
-  assert.ok(room.players[0].state.log.some(line => line.includes('is the Prince')),
+  assert.ok(room.players[0].state.log.some(line => line.text.includes('is the Prince')),
     'Prince was not publicly revealed');
   assert.equal(room.players[0].state.players.find(p => p.id === prince.state.me.id).prince, true);
   // The second vote the same day eliminates them for real.

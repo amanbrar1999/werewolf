@@ -3,6 +3,75 @@ import { Shell } from './Shell.jsx';
 import { OwnHand } from './OwnHand.jsx';
 import { PlayerList } from './PlayerList.jsx';
 import { EventLog, PlayByPlay } from './EventLog.jsx';
+import { VoteResult } from './VoteResult.jsx';
+
+// Structured recap: who the wolves were and how each fell, then a
+// round-by-round timeline of deaths and votes.
+function GameSummary({ g }) {
+  const summary = g.S.gameSummary;
+  if (!summary) return null;
+  const timeline = summary.timeline || [];
+  const votes = summary.votes || [];
+  const wolves = (summary.cards || []).filter(c => c.allegiance === 'werewolf');
+  const fateOf = name => {
+    const death = timeline.find(d => d.player === name);
+    if (!death) return 'survived to the end';
+    const when = death.phase === 'night' ? `Night ${death.round}` : `Day ${death.round}`;
+    return death.cause === 'Village vote'
+      ? `voted out on ${when}` : `died ${when} (${g.vanillaText(death.cause)})`;
+  };
+  const rounds = [...new Set([
+    ...timeline.map(d => d.round), ...votes.map(v => v.day),
+  ])].sort((a, b) => a - b);
+  return (
+    <section className="panel">
+      <div className="panel-head"><div>
+        <p className="eyebrow">Game summary</p>
+        <h3 className="panel-title">How it went down</h3></div></div>
+      {wolves.length ? (
+        <div className="wolf-summary">
+          <p className="hand-label">🐺 The werewolves</p>
+          {wolves.map(w => (
+            <p key={w.player} className="wolf-row">
+              <strong>{w.player}</strong>
+              {w.power ? ` (${g.roleName(w.power)})` : ''} — {fateOf(w.player)}
+            </p>
+          ))}
+        </div>
+      ) : null}
+      {rounds.map(round => (
+        <div className="summary-round" key={round}>
+          <p className="hand-label">Round {round}</p>
+          {timeline.filter(d => d.round === round && d.phase === 'night').map((d, i) => (
+            <p key={`n${i}`} className={`summary-death${d.allegiance === 'werewolf' ? ' wolf' : ''}`}>
+              ☾ Night {round}: <strong>{d.player}</strong> ({g.roleName(d.allegiance)}
+              {d.power ? ` · ${g.roleName(d.power)}` : ''}) — {g.vanillaText(d.cause)}
+            </p>
+          ))}
+          {votes.filter(v => v.day === round).map((v, i) => (
+            <div key={`v${i}`}>
+              <p className={`summary-death${v.targetAllegiance === 'werewolf' && v.passed && !v.princeSurvived ? ' wolf' : ''}`}>
+                ☀ Day {round}: <strong>{v.target}</strong> ({g.roleName(v.targetAllegiance)}
+                {v.targetPower ? ` · ${g.roleName(v.targetPower)}` : ''}) nominated by {v.nominatedBy},
+                seconded by {v.secondedBy}
+                {v.passed && !v.princeSurvived && v.targetAllegiance === 'werewolf'
+                  ? ' — 🐺 a wolf was voted out!' : ''}
+              </p>
+              <VoteResult vote={v} compact />
+            </div>
+          ))}
+          {timeline.filter(d => d.round === round && d.phase === 'day' && d.cause !== 'Village vote').map((d, i) => (
+            <p key={`d${i}`} className={`summary-death${d.allegiance === 'werewolf' ? ' wolf' : ''}`}>
+              ☀ Day {round}: <strong>{d.player}</strong> ({g.roleName(d.allegiance)}
+              {d.power ? ` · ${g.roleName(d.power)}` : ''}) — {g.vanillaText(d.cause)}
+            </p>
+          ))}
+        </div>
+      ))}
+      {!rounds.length ? <p className="footnote">No deaths or votes were recorded.</p> : null}
+    </section>
+  );
+}
 
 export function EndGame({ g }) {
   const { S } = g;
@@ -27,6 +96,7 @@ export function EndGame({ g }) {
               </div>
             ) : <p className="footnote">The party leader can reset back to Set the table for another game.</p>}
           </section>
+          <GameSummary g={g} />
           <PlayByPlay g={g} />
           <section className="panel">
             <div className="panel-head"><div>

@@ -399,14 +399,35 @@ async function game1(browser) {
   await waitText(t.pages[nominator], 'Who should face the vote');
   await shot(t.pages[nominator], '40-playthrough-day1');
   cover('day1 dawn (silence + raven mark in log)');
+  // Hide-your-card privacy cover.
+  await clickButton(t.pages[nominator], 'Hide my card');
+  await waitText(t.pages[nominator], 'Your card is hidden');
+  await shot(t.pages[nominator], '62-hide-my-card');
+  cover('hide-my-card cover shown');
+  await clickButton(t.pages[nominator], 'Show my card');
+  cover('show-my-card restores hand');
   await clickChoice(t.pages[nominator], voteTarget);
   await waitText(t.pages[nominator], 'tap again to nominate');
   cover('day1 nomination armed (two-tap)');
   await clickChoice(t.pages[nominator], voteTarget);
+  // A second simultaneous nomination opens alongside the first.
+  const otherNominator = names.find(n => ![nominator, voteTarget, silenced].includes(n));
+  const otherTarget = names.find(n => ![nominator, otherNominator, voteTarget, silenced].includes(n));
+  await clickChoice(t.pages[otherNominator], otherTarget);
+  await clickChoice(t.pages[otherNominator], otherTarget);
+  await waitText(t.pages[nominator], `nominated ${otherTarget}`);
+  await shot(t.pages[nominator], '60-multiple-nominations');
+  cover('multiple simultaneous nominations listed');
   const seconder = names.find(n => ![nominator, voteTarget, silenced].includes(n));
-  await waitText(t.pages[seconder], 'Second this nomination');
-  await clickButton(t.pages[seconder], 'Second this nomination');
-  cover('day1 nomination seconded');
+  await waitText(t.pages[seconder], 'Second');
+  await clickButton(t.pages[seconder], 'Second');
+  cover('day1 first-seconded nomination goes to defense');
+  // Defense: ballots locked until the leader starts the vote.
+  await waitText(t.pages[voteTarget], 'defend yourself');
+  await shot(t.pages[names[0]], '61-defense-leader-start');
+  cover('defense phase shown, leader must start vote');
+  await clickButton(t.pages[names[0]], 'Start the vote');
+  cover('leader started the vote');
   const binillionaire = t.holder('binillionaire');
   await waitText(t.pages[binillionaire], 'Bribe the village');
   await shot(t.pages[binillionaire], '41-playthrough-binillionaire-bribe');
@@ -434,6 +455,25 @@ async function game1(browser) {
   let alive = await aliveNames(host);
   if (alive.includes(voteTarget)) bug(`vote target ${voteTarget} survived a passed vote`);
   else cover(`day1 ${voteTarget} voted out (raven mark + bribe in tally)`);
+  // Village log ("From the village") labels who voted yes/no, color-coded.
+  await t.pages[observer].waitForSelector('.log-vote', { timeout: 20000 });
+  const logVote = await t.pages[observer].evaluate(() => {
+    const el = document.querySelector('.log-vote');
+    if (!el) return null;
+    el.scrollIntoView({ block: 'center' });
+    return {
+      yesLabel: el.querySelector('.ballot-label.yes')?.textContent.trim(),
+      noLabel: el.querySelector('.ballot-label.no')?.textContent.trim(),
+      yes: [...el.querySelectorAll('.ballot-chip.yes')].map(c => c.textContent.trim()),
+      no: [...el.querySelectorAll('.ballot-chip.no')].map(c => c.textContent.trim()),
+    };
+  });
+  if (!logVote || !/Yes/.test(logVote.yesLabel || '') || !/No/.test(logVote.noLabel || '') ||
+      !logVote.yes.length || !logVote.no.length)
+    bug(`village log vote summary missing labeled yes/no lists: ${JSON.stringify(logVote)}`);
+  else cover('village log vote summary labels yes/no voters color-coded');
+  await sleep(400);
+  await shot(t.pages[observer], '64-village-log-vote-summary');
   // Dead-player tabs on the voted-out player's page.
   const deadPage = t.pages[voteTarget];
   await waitText(deadPage, 'All information');
@@ -572,6 +612,10 @@ async function game1(browser) {
   await clickButton(host, 'Game');
   cover('leader Game tab back');
   await leaderEndGame(host);
+  await waitText(host, 'How it went down');
+  await waitText(host, 'The werewolves');
+  await shot(host, '63-end-game-summary');
+  cover('end-game summary (wolves + timeline + color ballots)');
   await shot(host, '50-playthrough-end-screen');
   cover('leader end game (two-tap) + end screen with play-by-play');
   await clickButton(host, 'Back to Set the table');
@@ -670,8 +714,10 @@ async function game2(browser) {
   await clickChoice(t.pages[nominator], terrorist);
   await clickChoice(t.pages[nominator], terrorist);
   const seconder = names.find(n => ![nominator, terrorist].includes(n) && alive.includes(n));
-  await waitText(t.pages[seconder], 'Second this nomination');
-  await clickButton(t.pages[seconder], 'Second this nomination');
+  await waitText(t.pages[seconder], 'Second');
+  await clickButton(t.pages[seconder], 'Second');
+  await waitText(t.pages[names[0]], 'Start the vote');
+  await clickButton(t.pages[names[0]], 'Start the vote');
   const pacifist = t.holder('pacifist');
   if (alive.includes(pacifist) && pacifist !== terrorist) {
     await waitText(t.pages[pacifist], 'always vote no');
