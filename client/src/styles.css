@@ -129,6 +129,7 @@ h3 { margin-bottom: 7px; font-size: 20px; }
 .playing-card.cutthroat { background: linear-gradient(145deg, #eedbd5, #d9b7ad); }
 .playing-card.toughgirl { background: linear-gradient(145deg, #f0dfcd, #d8b89d); }
 .playing-card.kamikazewolf { background: linear-gradient(145deg, #e0b2a6, #a8463e); }
+.playing-card.medium { background: linear-gradient(145deg, #e2ecec, #a9c2c2); }
 .playing-card.guardianangel { background: linear-gradient(145deg, #f7efda, #e3cf9e); }
 .card-topline { display: flex; align-items: center; justify-content: space-between; color: #526050; font-size: 8px; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; }
 .card-number { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid rgba(24,36,29,.22); border-radius: 50%; font-family: Georgia, serif; font-size: 11px; }
@@ -166,6 +167,7 @@ h3 { margin-bottom: 7px; font-size: 20px; }
 .card-illustration.cutthroat-art .ink { fill: #693e3b; }
 .card-illustration.toughgirl-art .ink { fill: #644b3e; }
 .card-illustration.kamikazewolf-art .ink { fill: #633632; }
+.card-illustration.medium-art .ink { fill: #3d5a5e; }
 .card-illustration.guardianangel-art .ink { fill: #96762e; }
 .card-name { margin: 0; font-family: Georgia, serif; font-size: clamp(15px, 2vw, 19px); font-weight: 700; letter-spacing: -.01em; }
 .card-rule { width: 100%; height: 1px; margin: 7px 0; background: rgba(24,36,29,.22); }

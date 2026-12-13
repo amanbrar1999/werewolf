@@ -41,6 +41,12 @@ module.exports = function createView(io) {
       bribed: room.nomination?.bribedBy === me.id || undefined,
       masons: me.allegiance === 'mason' && room.masonsRevealed ? room.masons.filter(id => id !== me.id) : undefined,
       tannerId: me.power === 'shyamster' ? room.players.find(p => p.allegiance === 'tanner')?.id : undefined,
+      mediumMessages: me.power === 'medium' ? me.mediumMessages || [] : undefined,
+      mediumSignalSeq: me.power === 'medium' ? me.mediumSignalSeq || 0 : undefined,
+      mediumSubmission: !me.alive && room.phase === 'night' && room.step === 'medium'
+        ? (room.mediumSubmissions || []).find(
+            x => x.night === room.nightNumber && x.fromId === me.id) || undefined
+        : undefined,
       guardianWardId: me.power === 'guardianangel' ? me.guardianWardId || undefined : undefined,
       guardianHealUsed: me.power === 'guardianangel' ? !!me.guardianHealUsed : undefined,
       guardianSavedCount: me.guardianSavedCount || undefined,

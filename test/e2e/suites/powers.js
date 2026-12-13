@@ -264,6 +264,93 @@ test('powers', 'minion knows wolves from deal; wolves do not know minion', async
   g.assertNoViolations();
 });
 
+test('powers', 'medium: dead signal live with name, revise, secrecy, history', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'medium'),
+    seat('villager'), seat('villager'), ...villagers(3)],
+    { playerFields: { P3: { alive: false } } });
+  let liveSeen = null;
+  await g.runNight({ wolfTarget: 'P7', onStep: async step => {
+    if (step !== 'medium') return false;
+    // Living players cannot signal; invalid gestures are rejected.
+    g.act('P4', 'mediumSignal', { value: '🐺', targetName: 'P1' });
+    g.act('P3', 'mediumSignal', { value: 'hello', targetName: 'P1' });
+    g.act('P3', 'mediumSignal', { value: '👉', targetName: 'P1' });
+    await new Promise(r => setTimeout(r, 10));
+    liveSeen = structuredClone(g.stateOf('P2').me.mediumMessages);
+    // Revise: one signal per dead player per night, last one counts.
+    g.act('P3', 'mediumSignal', { value: '🐺', targetName: 'P1' });
+    await new Promise(r => setTimeout(r, 10));
+    assert.equal(g.stateOf('P2').me.mediumMessages.length, 1, 'revision duplicated signal');
+    g.act('P2', 'done');
+    return true;
+  } });
+  assert.deepEqual(liveSeen, [{ night: 1, fromId: g.player('P3').id, fromName: 'P3',
+    gesture: '👉', targetId: g.player('P1').id, targetName: 'P1' }],
+    'medium did not see the signal live with the dead player name');
+  const messages = g.stateOf('P2').me.mediumMessages;
+  assert.equal(messages[0].gesture, '🐺', 'revised gesture not kept');
+  assert.equal(g.stateOf('P4').me.mediumMessages, undefined, 'signals leaked to a living player');
+  assert.equal(g.stateOf('P3').me.mediumSubmission, undefined,
+    'dead panel state persisted outside the medium step');
+  // History survives into the day (hand), and signaling outside the step fails.
+  assert.equal(g.room.phase, 'day');
+  g.act('P3', 'mediumSignal', { value: '👍' });
+  assert.equal(g.stateOf('P2').me.mediumMessages.length, 1, 'daytime signal accepted');
+  assert.equal(g.stateOf('P2').me.mediumMessages[0].fromName, 'P3');
+  g.assertNoViolations();
+});
+
+test('powers', 'medium: still called when dead; dead may signal during the step', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'medium'),
+    ...villagers(5)]);
+  await g.runNight({ wolfTarget: 'P2' }); // Medium dies night 1
+  assert.equal(g.player('P2').alive, false);
+  // Night 2 manually: wolves kill P7, then the Medium step must still run.
+  g.act('P1', 'endDay');
+  await g.waitStep('wolves');
+  g.act('P1', 'pick', { targetName: 'P7' });
+  // Test pauses are pinned to 0, so poll tightly to catch the step open.
+  for (let i = 0; i < 10000 && g.room.step !== 'medium' && g.room.phase === 'night'; i++)
+    await new Promise(r => setImmediate(r));
+  assert.equal(g.room.step, 'medium', 'medium step never opened with dead medium');
+  g.act('P2', 'mediumSignal', { value: '⚠️', targetName: 'P1' });
+  await g.waitPhase('day');
+  assert.ok(g.saysOf('P3').filter(s => /Medium, open your eyes/.test(s)).length >= 2,
+    'dead medium not called on night 2');
+  assert.equal(g.stateOf('P2').me.mediumMessages.length, 1,
+    'dead medium did not receive the signal');
+  assert.equal(g.stateOf('P3').me.mediumMessages, undefined);
+  g.assertNoViolations();
+});
+
+test('powers', 'medium: drained medium receives nothing that night', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'vishvampire'),
+    seat('villager', 'medium'), seat('villager'), ...villagers(3)],
+    { playerFields: { P4: { alive: false } } });
+  await g.runNight({ wolfTarget: 'P7', targets: { vishvampire: 'P3' },
+    onStep: async step => {
+      if (step !== 'medium') return false;
+      g.act('P4', 'mediumSignal', { value: '👎', targetName: 'P1' });
+      g.act('P3', 'done');
+      return true;
+    } });
+  assert.deepEqual(g.stateOf('P3').me.mediumMessages, [],
+    'drained medium received a signal');
+  // Next night undrained: signals arrive again; the drained night is lost.
+  await g.runNight({ wolfTarget: 'P6', targets: { vishvampire: 'P5' },
+    onStep: async step => {
+      if (step !== 'medium') return false;
+      g.act('P4', 'mediumSignal', { value: '❤️' });
+      g.act('P3', 'done');
+      return true;
+    } });
+  const messages = g.stateOf('P3').me.mediumMessages;
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].night, 2);
+  assert.equal(messages[0].gesture, '❤️');
+  assert.equal(messages[0].targetName, null);
+});
+
 test('powers', 'guardian angel: ward assigned secretly, heal negates wolf kill once', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'guardianangel'),
     seat('mason'), seat('mason'), ...villagers(3)]);
