@@ -50,6 +50,7 @@ function RoleReference({ g }) {
             ['First night', 'Werewolves recognize their pack and do not kill (unless the lobby toggle allows it). The Witch may still kill on night one.'],
             ['Detectors', 'Every check is binary: werewolf or not. Lycan reads as werewolf; ' + g.roleName('vytlingwolf') + ', Minion, Tanner, Piper, and Masons read as not.'],
             ['Masons', 'You cannot claim to be a Mason. Nobody may say "Mason" out loud during the day or a vote — the party leader reports whoever does. A Mason who says it dooms all Masons; anyone else dies alone.'],
+            ['Village Drunk', 'Villager-only. The Drunk may only gesture and make noises during the day — no talking. The party leader reports whoever talked (Leader actions, two taps): if that player is the Village Drunk, they die the following night, announced at dawn; a report on anyone else does nothing, and the report itself never reveals who the Drunk is. The Witch save and the Bodyguard do not prevent the penalty.'],
             ['Leader recovery', 'The party leader can restart or end the game in any phase, even mid-night.'],
           ].map(([title, text]) => (
             <div className="role-entry" key={title}>

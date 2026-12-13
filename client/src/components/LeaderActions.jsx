@@ -5,6 +5,7 @@ export function LeaderActions({ g }) {
   const { S } = g;
   if (!S.me.host || g.leaderTab !== 'leader') return null;
   const masonReport = S.settings.masons && ['day', 'vote'].includes(S.phase) && S.step !== 'hunter';
+  const drunkReport = S.settings.powers.villagedrunk && ['day', 'vote'].includes(S.phase) && S.step !== 'hunter';
   return (
     <section className="panel">
       <p className="eyebrow">Leader actions</p>
@@ -44,6 +45,24 @@ export function LeaderActions({ g }) {
                 note={g.armedMasonReport === player.id ? 'tap again to report' : ''}
                 mark={g.armedMasonReport === player.id ? '⚠' : '→'}
                 onClick={() => g.masonReportTap(player.id)} />
+            ))}
+          </div>
+        </>
+      ) : null}
+      {drunkReport ? (
+        <>
+          <div className="rule-line" />
+          <p className="eyebrow">Village Drunk talked</p>
+          <p className="lede">The Village Drunk may only gesture and make noises during the day.
+            Report whoever talked: if they are the Village Drunk, they die tonight;
+            a report on anyone else does nothing. Two taps to confirm.</p>
+          <div className="choice-grid">
+            {S.players.filter(p => p.alive).map(player => (
+              <Choice key={player.id} player={player} glyph="🍺"
+                selected={g.armedDrunkReport === player.id}
+                note={g.armedDrunkReport === player.id ? 'tap again to report' : ''}
+                mark={g.armedDrunkReport === player.id ? '⚠' : '→'}
+                onClick={() => g.drunkReportTap(player.id)} />
             ))}
           </div>
         </>
