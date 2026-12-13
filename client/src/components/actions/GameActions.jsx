@@ -1,6 +1,6 @@
 import { act } from '../../lib/socket.js';
 import { Choice, Notice, Panel } from '../primitives.jsx';
-import { NightActions } from './NightActions.jsx';
+import { NightActions, MediumDeadPanel } from './NightActions.jsx';
 import { DayActions } from './DayActions.jsx';
 import { VotePanel } from './VotePanel.jsx';
 
@@ -16,7 +16,7 @@ export function GameActions({ g }) {
   if (phase === 'reveal') {
     return (
       <Panel eyebrow="First night is near" title="Read your cards."
-        lede="Your cards stay visible on this phone. When you’re ready, tap below and turn your attention to the table.">
+        lede="Your hand starts hidden — tap “Show my card” above to read it. When you’re ready, tap below and turn your attention to the table.">
         {me.ready
           ? <Notice icon="✓">You’re ready. Waiting on {S.players.filter(p => !p.ready).map(p => p.name).join(', ') || 'everyone else'}.</Notice>
           : <button className="button primary full" onClick={() => act('ready')}>
@@ -45,6 +45,8 @@ export function GameActions({ g }) {
     return <Panel eyebrow="A final shot" title="The Hunter is choosing."
       lede="The village waits for their choice." />;
   }
+  if (!me.alive && phase === 'night' && step === 'medium')
+    return <MediumDeadPanel g={g} alive={alive} />;
   if (!me.alive) {
     // Death ends your game, not the party leader's moderator job: a dead
     // leader still opens/dismisses the vote after a defense, withdraws
