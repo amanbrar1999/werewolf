@@ -191,6 +191,10 @@ test('client', 'narrator clips cover every wake/sleep line in both name modes', 
       `no narrator clip for "${line}"`);
   }
   assert.ok(narratorSegments('Night falls. Everyone, close your eyes.')[0].clip);
+  // Vote-stall reminder: fixed prefix is a clip, count sentence is TTS.
+  const voteReminder = narratorSegments('Awaiting votes. 3 ballots still to cast.');
+  assert.deepEqual(voteReminder.map(s => !!s.clip), [true, false]);
+  assert.ok(Buffer.from(pack[NARRATOR_CLIPS['Awaiting votes.']] || '', 'base64').length > 1000);
   const dawn = narratorSegments(
     'Everyone, open your eyes. Ana was killed in the night. The Bear growls. Villagers win');
   assert.deepEqual(dawn.map(s => !!s.clip), [true, false, true, true]);

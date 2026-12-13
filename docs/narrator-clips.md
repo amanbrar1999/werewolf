@@ -13,7 +13,10 @@ text-to-speech, sentence by sentence (`client/src/lib/narrator.js`).
   modes, wolves/Masons/Pied Piper steps, night-falls, Hunter prompt,
   dawn segments, win announcements, and the night-step reminder lines
   spoken every 30s while a step is still open (`reminder` in
-  `server/powers.js` + `STEP_REMINDERS`; `REMINDER_MS` overrides).
+  `server/powers.js` + `STEP_REMINDERS`; `REMINDER_MS` overrides),
+  and the "Awaiting votes." prefix of the vote-stall reminder (the
+  outstanding-ballot count sentence is device TTS, like daytime kill
+  announcements with player names).
 - Playback never governs game timing: the server's randomized step
   pauses advance the night, and the same clip plays for living or dead
   role holders.

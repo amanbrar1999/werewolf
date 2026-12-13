@@ -139,3 +139,57 @@ test('timing', 'medium step pause is longer but still sampled', () => {
     `medium pause outside 8-15s: ${Math.min(...samples)}-${Math.max(...samples)}`);
   assert.ok(new Set(samples).size > 1000, 'medium durations look fixed');
 });
+
+test('timing', 'vote reminder: ballots open only, count only, resets and stops', async () => {
+  await withReminderMs(30, async () => {
+    const g = Game.create([seat('werewolf'), ...villagers(6)],
+      { phase: 'day', nightNumber: 1 });
+    const reminders = () => g.saysOf('P1').filter(s => /^Awaiting votes\./.test(s));
+    // P6 silenced: excluded from the outstanding count and from voting.
+    g.room.silences = [{ id: g.player('P6').id, by: 'silencer' }];
+    g.act('P2', 'nominate', { targetName: 'P7' });
+    g.act('P3', 'second', { targetName: 'P7' });
+    await g.waitPhase('vote');
+    await wait(90);
+    assert.deepEqual(reminders(), [], 'reminder fired during defense (ballots locked)');
+    g.act('P1', 'startVote');
+    await wait(115);
+    assert.ok(reminders().length >= 2, `vote reminder did not repeat: ${JSON.stringify(g.saysOf('P1'))}`);
+    assert.ok(reminders().every(s => s === 'Awaiting votes. 6 ballots still to cast.'),
+      `wrong outstanding count (silenced voter counted?): ${JSON.stringify(reminders())}`);
+    assert.ok(reminders().every(s => !/P\d/.test(s)), 'reminder named a voter');
+    // Count drops as ballots land.
+    for (const name of ['P1', 'P2', 'P3', 'P4']) g.act(name, 'vote', { value: true });
+    const before = reminders().length;
+    await wait(115);
+    const fresh = reminders().slice(before);
+    assert.ok(fresh.length >= 1 &&
+      fresh.every(s => s === 'Awaiting votes. 2 ballots still to cast.'),
+      `count did not update: ${JSON.stringify(fresh)}`);
+    // Resolution stops it; the outcome is announced instead.
+    g.act('P5', 'vote', { value: true });
+    g.act('P7', 'vote', { value: false });
+    await g.waitFor(x => !x.player('P7').alive, 'vote resolution');
+    assert.match(g.saysOf('P1').join('\n'), /P7 was voted out\./);
+    const total = reminders().length;
+    await wait(100);
+    assert.equal(reminders().length, total, 'reminder kept firing after resolution');
+    // A new vote arms a fresh reminder with the new outstanding count.
+    g.room.silences = [];
+    g.act('P2', 'nominate', { targetName: 'P5' });
+    g.act('P3', 'second', { targetName: 'P5' });
+    await g.waitPhase('vote');
+    g.act('P1', 'startVote');
+    await wait(115);
+    const second = reminders().slice(total);
+    assert.ok(second.length >= 1 &&
+      second.every(s => s === 'Awaiting votes. 6 ballots still to cast.'),
+      `new vote did not re-arm reminder: ${JSON.stringify(second)}`);
+    for (const name of g.aliveNames()) g.act(name, 'vote', { value: false });
+    await g.waitFor(x => x.room.phase !== 'vote', 'second vote resolution');
+    const total2 = reminders().length;
+    await wait(100);
+    assert.equal(reminders().length, total2, 'reminder fired after second resolution');
+    g.assertNoViolations();
+  });
+});
