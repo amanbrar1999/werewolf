@@ -49,6 +49,8 @@ function checkStateInvariants(room, state, violations) {
     ['foxLost', me.power === 'fox'],
     ['shyamsterUsed', me.power === 'nightsoothsayer'],
     ['tannerId', me.power === 'shyamster'],
+    ['silversmithGiven', me.power === 'silversmith'],
+    ['silverBulletCount', !!room.silverBullets?.some(b => b.holderId === me.id)],
     ['wolves', me.allegiance === 'minion'],
     ['masons', me.allegiance === 'mason' && room.masonsRevealed],
     ['lover', !!room.lovers?.includes(me.id)],
@@ -84,7 +86,7 @@ function checkStateInvariants(room, state, violations) {
   // public; who protected/checked/drained/charmed whom is not.)
   for (const entry of state.log || []) {
     const line = entry.text ?? entry;
-    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|distracted|redirected|Soothsayer .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village/i.test(line))
+    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|distracted|redirected|Soothsayer .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village|silver bullet to|fired the silver bullet/i.test(line))
       bad(`secret action in public log: "${line}"`);
   }
 }

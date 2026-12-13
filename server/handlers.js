@@ -76,7 +76,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           room = { code, players: [], phase: 'lobby', log: [], picks: {},
             settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, powers: {
               seer: 1, bear: 0, soothsayer: 0, nightsoothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
-              silencer: 0, hunter: 0, distractor: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, villagedrunk: 0,
+              silencer: 0, hunter: 0, distractor: 0, silversmith: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, villagedrunk: 0,
             } } };
           rooms.set(code, room);
         }
@@ -130,10 +130,10 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           Object.assign(room, { phase: 'lobby', winner: null, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [], log: [],
             dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
             protectedId: null, protectedIds: [], silences: [], drainedId: null, drainedIds: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null,
-            playByPlay: [], gameSummary: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0 });
+            playByPlay: [], gameSummary: null, silverBullets: [], charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0 });
           room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
-            foxLost: false, princeRevealed: false, shyamsterUsed: false, isVyshnanator: false, vyshnanated: null,
+            foxLost: false, princeRevealed: false, shyamsterUsed: false, silversmithGiven: false, isVyshnanator: false, vyshnanated: null,
             seen: null, readings: [], lastPowerActionNight: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null }));
         }
         update(room);
@@ -319,7 +319,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         room.players.forEach((p, i) => Object.assign(p,
           { allegiance: sides[i], power: null, alive: true, ready: false, seen: null,
             readings: [], lastPowerActionNight: null,
-            witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, shyamsterUsed: false,
+            witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, shyamsterUsed: false, silversmithGiven: false,
             isVyshnanator: false, vyshnanated: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null }));
         const powerRecipients = shuffle(room.players.filter(p => p.allegiance !== 'piedpiper'));
         const selectedPowerIds = Object.keys(powers).filter(id => powers[id])
@@ -339,7 +339,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         room.masons = room.players.filter(p => p.allegiance === 'mason').map(p => p.id);
         emitSound(room, 'deal');
         Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
-          dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null,
+          dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null, silverBullets: [],
           protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null });
       } else if (type === 'ready' && room.phase === 'reveal') {
         me.ready = true;
@@ -398,6 +398,23 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             me.lastPiperNight = room.nightNumber;
             room.done?.();
           }
+        } else if (type === 'silverbullet' && room.step === 'silverbullet' && t && t !== me &&
+            !isDrained(room, me) &&
+            room.silverBullets?.some(b => !b.spent && b.holderId === me.id)) {
+          // One shot per night: spending closes the step even if the
+          // holder somehow holds a second bullet (copied Silversmith).
+          // A distracted holder's shot lands on the Distractor, like
+          // every other targeted night action.
+          const r = redirectTarget(room, me, t);
+          room.silverBullets.find(b => !b.spent && b.holderId === me.id).spent = true;
+          room.nightDeaths.push({ id: r.effective.id, cause: 'Silver bullet' });
+          recordSecret(room, `Night ${room.nightNumber}: Key moment: ${me.name} fired the silver bullet at ${r.effective.name}.`, { key: true });
+          logRedirects(room, me, 'silver bullet shot', [r]);
+          room.done?.();
+        } else if (type === 'done' && room.step === 'silverbullet' &&
+            room.silverBullets?.some(b => !b.spent && b.holderId === me.id)) {
+          recordSecret(room, `Night ${room.nightNumber}: ${me.name} held the silver bullet.`);
+          room.done?.();
         } else if (type === 'witch' && me.power === 'witch' && !me.witchUsed && !isDrained(room, me) &&
             (me.isVyshnanator ? room.step === 'vyshnanator' : room.step === 'witch')) {
           if (value === 'save') {
@@ -420,7 +437,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             (me.isVyshnanator || me.power === 'vyshnanator'
               ? room.step === 'vyshnanator'
               : room.step === me.power) &&
-            (room.step === 'vyshnanator' || me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' || me.power === 'nightsoothsayer' || isDrained(room, me) ||
+            (room.step === 'vyshnanator' || me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' || me.power === 'nightsoothsayer' || me.power === 'silversmith' || isDrained(room, me) ||
             (me.power === 'fox' && me.foxLost) ||
             // Distractor with nobody new to distract (only last night's
             // target remains) may close their eyes instead of stalling.
