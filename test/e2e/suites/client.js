@@ -76,3 +76,34 @@ test('client', 'toast diffing fires for readings/charmed/silenced/marked/lover/d
   diffToasts(base, { ...base, code: 'WXYZ' }, (i, t) => toasts.push(t));
   assert.deepEqual(toasts, []);
 });
+
+test('client', 'silenced daytime power controls render disabled with notice', async () => {
+  const fs = require('node:fs');
+  const read = rel => fs.readFileSync(path.join(__dirname, '../../../', rel), 'utf8');
+  const panels = read('client/src/components/PowerPanels.jsx');
+  // Vishvegas spin + Cutthroat choices disabled while silenced, explained.
+  assert.match(panels, /disabled=\{me\.silenced\} onClick=\{g\.binibroTap\}/);
+  assert.match(panels, /disabled=\{me\.silenced\}/);
+  assert.match(panels, /silence blocks daytime powers, so you cannot spin/);
+  assert.match(panels, /silence blocks daytime powers, so you cannot strike/);
+  const vote = read('client/src/components/actions/VotePanel.jsx');
+  assert.match(vote, /disabled=\{me\.silenced\}/);
+  assert.match(vote, /silence blocks daytime powers, so you cannot bribe/);
+});
+
+test('client', 'mason description says you cannot claim Mason', async () => {
+  const { roleInfo } = await lib('cards.js');
+  assert.match(roleInfo.mason.caption, /cannot claim to be a Mason/);
+  const fs = require('node:fs');
+  const shell = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/components/Shell.jsx'), 'utf8');
+  assert.match(shell, /You cannot claim to be a Mason/);
+});
+
+test('client', 'hide-my-card persists across refresh via sessionStorage', async () => {
+  const fs = require('node:fs');
+  const src = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/components/OwnHand.jsx'), 'utf8');
+  assert.match(src, /sessionStorage\.getItem\('ww_hide_card'\) === '1'/);
+  assert.match(src, /sessionStorage\.setItem\('ww_hide_card'/);
+});
