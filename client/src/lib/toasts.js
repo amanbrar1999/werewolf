@@ -5,8 +5,12 @@ export function diffToasts(prev, next, toast) {
   const readings = next.me.readings || [];
   if (readings.length > (prev.me.readings || []).length)
     toast('🔮', readings[readings.length - 1].text);
-  if (next.me.charmed && !prev.me.charmed)
-    toast('🎵', 'You have been charmed by the Pied Piper.');
+  const charmCount = next.me.charmCount || (next.me.charmed ? 1 : 0);
+  const prevCharmCount = prev.me.charmCount || (prev.me.charmed ? 1 : 0);
+  if (charmCount > prevCharmCount)
+    toast('🎵', prevCharmCount
+      ? `You have been charmed AGAIN by the Pied Piper (charmed ${charmCount} times).`
+      : 'You have been charmed by the Pied Piper.');
   if (next.me.silenced && !prev.me.silenced)
     toast('⊘', 'You are silenced today — no speaking or voting.');
   if (next.ravenMark === next.me.id && prev.ravenMark !== next.me.id)

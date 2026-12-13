@@ -186,6 +186,24 @@ test('powers', 'pied piper: charm two/night, charmed know, charm+power same nigh
   g.assertNoViolations();
 });
 
+test('powers', 'pied piper re-charm: target explicitly told they were charmed again', async () => {
+  const g = Game.create([seat('werewolf'), seat('piedpiper'), ...villagers(6)]);
+  await g.runNight({ wolfTarget: 'P7', targets: { piedpiper: ['P3', 'P4'] } });
+  assert.equal(g.stateOf('P3').me.charmCount, 1);
+  assert.equal(g.stateOf('P3').me.lastCharmNight, 1);
+  assert.equal(g.stateOf('P5').me.charmCount, undefined, 'charm count leaked to uncharmed');
+  // Night 2: Piper re-charms P3 (already charmed) plus P5.
+  await g.runNight({ wolfTarget: 'P8', targets: { piedpiper: ['P3', 'P5'] } });
+  assert.equal(g.stateOf('P3').me.charmed, true);
+  assert.equal(g.stateOf('P3').me.charmCount, 2, 're-charm not counted for target notice');
+  assert.equal(g.stateOf('P3').me.lastCharmNight, 2);
+  assert.equal(g.stateOf('P5').me.charmCount, 1);
+  assert.equal(g.stateOf('P4').me.charmCount, 1, 'non-recharmed count changed');
+  assert.ok(g.room.playByPlay.some(e => /charmed P3 \(again\) and P5/.test(e.text ?? e)),
+    'secret log does not call out the re-charm');
+  g.assertNoViolations();
+});
+
 test('powers', 'shyamster knows tanner (or that there is none); leader reveal ends game', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'shyamster'),
     seat('tanner'), ...villagers(4)]);
