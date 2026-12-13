@@ -8,7 +8,7 @@ import { CutthroatPanel, BinibroPanel } from './PowerPanels.jsx';
 import { GameActions } from './actions/GameActions.jsx';
 
 const phaseCopy = {
-  reveal: ['Cards are dealt', 'Look over your hand. When everyone is ready, the first night begins.'],
+  reveal: ['Cards are dealt', 'Your hand starts hidden — tap “Show my card” to look it over. When everyone is ready, the first night begins.'],
   night: ['Night has fallen', 'Listen to the leader’s prompts and keep the village quiet.'],
   day: ['The village wakes', 'Talk it over, then nominate someone. At most two deaths today — chains can exceed that, then night falls.'],
   vote: ['Make your choice', 'A majority means more than half of the living players who are not silenced.'],

@@ -68,6 +68,16 @@ function GameSummary({ g }) {
           ))}
         </div>
       ))}
+      {(summary.guardianAngelWins || []).length ? (
+        <div className="wolf-summary">
+          <p className="hand-label">🪽 Guardian Angel additionally wins</p>
+          {summary.guardianAngelWins.map((win, i) => (
+            <p key={i} className="wolf-row">
+              <strong>{win.guardian}</strong> guarded <strong>{win.ward}</strong>, who survived to the end.
+            </p>
+          ))}
+        </div>
+      ) : null}
       {!rounds.length ? <p className="footnote">No deaths or votes were recorded.</p> : null}
     </section>
   );
@@ -89,6 +99,9 @@ export function EndGame({ g }) {
           <section className="end-banner">
             <p className="eyebrow">The outcome</p>
             <h2>{g.vanillaText(S.winner || 'The village is quiet.')}</h2>
+            {(S.gameSummary?.guardianAngelWins || []).map((win, i) => (
+              <p key={i} className="lede">🪽 {win.guardian} the Guardian Angel additionally wins — their ward {win.ward} survived.</p>
+            ))}
             {S.me.host ? (
               <div className="actions">
                 <button className="button primary full" onClick={() => act('again')}>
