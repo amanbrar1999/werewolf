@@ -30,12 +30,25 @@ module.exports = function createEngine({ io, update }) {
     room.narratorPrompt = text;
     for (const player of room.players)
       if (player.socket) io.to(player.socket).emit('say', text);
+    // Spoken to the whole room, so the TV spectator hears it too (its
+    // narrator toggle defaults off to avoid double-speaking).
+    for (const socketId of room.spectators || [])
+      io.to(socketId).emit('say', text);
+  }
+
+  // Queue one public narrator announcement (Guardian save, vote
+  // outcome, vote-stall reminder) without pausing game flow: the client
+  // playback queue speaks lines in order. Rides the same 'say'
+  // broadcast, so the per-device narrator toggle and vanilla-name
+  // conversion apply, and dynamic name sentences fall back to TTS.
+  function announce(room, text) {
+    if (!text) return;
+    emitSay(room, text);
+    update(room);
   }
 
   async function say(room, text, pause = promptPause) {
     emitSay(room, text);
-    for (const socketId of room.spectators || [])
-      io.to(socketId).emit('say', text);
     update(room);
     // A zero pause (death stories) must not yield to the event loop:
     // the next state transition (e.g. nightfall at the two-death cap)
@@ -72,8 +85,8 @@ module.exports = function createEngine({ io, update }) {
   // reminder can only fire when the step has already been publicly open
   // (wake line spoken, step in every client's state) for 30s. That
   // elapsed time is observable by the whole table anyway; the reminder
-  // adds no information beyond it. Night steps only — the Hunter prompt
-  // and day votes get no reminders.
+  // adds no information beyond it. The Hunter prompt gets no reminder;
+  // open ballots have their own reminder below.
   function reminderMs() {
     const ms = Number(process.env.REMINDER_MS ?? 30000);
     return Number.isFinite(ms) ? ms : 30000;
@@ -92,6 +105,46 @@ module.exports = function createEngine({ io, update }) {
     }, ms);
     timer.unref?.();
     return () => clearInterval(timer);
+  }
+
+  // Vote-stall reminder: while ballots are open (defense phase excluded —
+  // ballots are not castable yet) and some eligible voter has not cast,
+  // the narrator repeats every REMINDER_MS how many ballots are still
+  // outstanding. Count only: never names (the vote panel's public
+  // "Waiting on" list already shows those) and never choices, weights,
+  // or the briber. Outstanding is recomputed at fire time over living
+  // non-silenced voters, so a mid-vote Cutthroat strike or a cast ballot
+  // is reflected in the next reminder; the timer is keyed to the
+  // nomination object + generation, so resolution, dismissal, a
+  // cancelled vote, nightfall, or a restart all stop it (resolveVote and
+  // night() also clear it explicitly), and a new vote re-arms it.
+  // "Awaiting votes." has a voice clip; the count sentence is TTS.
+  function stopVoteReminder(room) {
+    if (room.voteReminderTimer) clearInterval(room.voteReminderTimer);
+    room.voteReminderTimer = null;
+  }
+
+  function startVoteReminder(room) {
+    stopVoteReminder(room);
+    const ms = reminderMs();
+    const nomination = room.nomination;
+    if (!(ms > 0) || !nomination?.started) return;
+    const gen = room.gen || 0;
+    const timer = setInterval(() => {
+      if ((room.gen || 0) !== gen || room.phase !== 'vote' ||
+          room.nomination !== nomination || !nomination.started) {
+        clearInterval(timer);
+        if (room.voteReminderTimer === timer) room.voteReminderTimer = null;
+        return;
+      }
+      const outstanding = living(room)
+        .filter(p => !isSilenced(room, p) && !(p.id in nomination.votes)).length;
+      if (!outstanding) return; // ballot box full; resolution is imminent
+      announce(room,
+        `Awaiting votes. ${outstanding} ballot${outstanding === 1 ? '' : 's'} still to cast.`);
+    }, ms);
+    timer.unref?.();
+    room.voteReminderTimer = timer;
   }
 
   function checkWin(room) {
@@ -298,6 +351,9 @@ module.exports = function createEngine({ io, update }) {
       savedThisResolution.add(player.id);
       room.lastGuardianSaves.push({ guardianId: guardian.id, wardId: player.id, wardName: player.name });
       pushLog(room, `A guardian angel saved ${player.name}.`);
+      // Daytime saves are announced aloud (no death, so no death story
+      // lead-in covers them); night saves are named in the dawn news.
+      if (room.phase !== 'night') announce(room, `A guardian angel saved ${player.name}.`);
       recordPublicEvent(room, `A guardian angel saved ${player.name}.`);
       recordSecret(room,
         `Key moment: Guardian Angel ${guardian.name}'s heal saved their ward ${player.name} from ${cause || 'death'}.`,
@@ -433,6 +489,7 @@ module.exports = function createEngine({ io, update }) {
   }
 
   async function night(room) {
+    stopVoteReminder(room);
     const gen = room.gen || 0;
     const stale = () => (room.gen || 0) !== gen;
     Object.assign(room, { phase: 'night', step: null, nomination: null, nominations: [], lastVote: null, picks: {},
@@ -651,6 +708,14 @@ module.exports = function createEngine({ io, update }) {
       const news = killed.length
         ? `${killed.join(' and ')} ${killed.length === 1 ? 'was' : 'were'} killed in the night.`
         : 'No one died in the night.';
+      // Publicly known night causes are named aloud at dawn, matching
+      // the public log: the Village Drunk penalty and the rusty sword.
+      // Anonymous night kills (wolves, Witch, silver bullet, Hunter,
+      // explosion, broken heart) stay anonymous; stories follow.
+      const causeNews = uniqueDeaths
+        .filter(d => d.message && killed.includes(
+          room.players.find(p => p.id === d.id)?.name))
+        .map(d => d.message).join(' ');
       const guardianNews = (room.lastGuardianSaves || [])
         .map(save => `A guardian angel saved ${save.wardName}.`).join(' ');
       emitSound(room, 'dawn');
@@ -658,7 +723,7 @@ module.exports = function createEngine({ io, update }) {
       const bearNews = bearInGame ? (growl ? 'The Bear growls.' : 'No Bear growl is heard.') : '';
       const silencedNews = silencedPlayers.map(s => `${s.name} is silenced and cannot speak or vote today.`).join(' ');
       const markedNews = markedPlayers.map(m => `The Raven marked ${m.name}. Votes against them count double today.`).join(' ');
-      await say(room, `Everyone, open your eyes. ${news} ${guardianNews} ${bearNews} ${silencedNews} ${markedNews} ${room.winner || ''}`);
+      await say(room, `Everyone, open your eyes. ${news} ${causeNews} ${guardianNews} ${bearNews} ${silencedNews} ${markedNews} ${room.winner || ''}`);
       announceDeathStories(room, stories);
     });
   }
@@ -668,6 +733,7 @@ module.exports = function createEngine({ io, update }) {
     const alive = living(room);
     const eligibleVoters = alive.filter(p => !isSilenced(room, p));
     if (!eligibleVoters.every(p => p.id in n.votes)) return;
+    stopVoteReminder(room);
     const target = room.players.find(p => p.id === n.target);
     const yes = alive.filter(p => n.votes[p.id]);
     const no = alive.filter(p => p.id in n.votes && !n.votes[p.id]);
@@ -699,7 +765,10 @@ module.exports = function createEngine({ io, update }) {
     room.nomination = null;
     room.nominations = [];
     room.phase = 'day';
-    if (!passed) { update(room); return; }
+    if (!passed) {
+      announce(room, `${target.name} survived the vote.`);
+      update(room); return;
+    }
     if (princeSurvived) {
       // No death, but the survival spends an elimination slot.
       room.dayEliminations = (room.dayEliminations || 0) + 1;
@@ -714,6 +783,9 @@ module.exports = function createEngine({ io, update }) {
         pushLog(room, `${target.name} is the Prince and survives the vote!`);
         recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} revealed as the Prince and survived the vote.`);
       }
+      announce(room, target.power === 'promisedprince'
+        ? `${target.name} is the Prince that was Promised and survives the vote!`
+        : `${target.name} is the Prince and survives the vote!`);
       update(room);
       if (room.dayEliminations >= 2) return night(room);
       return;
@@ -752,5 +824,5 @@ module.exports = function createEngine({ io, update }) {
     });
   }
 
-  return { say, emitSound, checkWin, revealGameSummary, resolveDeaths, announceDeathStories, night, resolveVote, reminderMs };
+  return { say, announce, emitSound, checkWin, revealGameSummary, resolveDeaths, announceDeathStories, night, resolveVote, reminderMs, startVoteReminder, stopVoteReminder };
 };
