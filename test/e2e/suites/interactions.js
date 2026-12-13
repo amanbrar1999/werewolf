@@ -89,7 +89,7 @@ for (const power of Object.keys(POWERS).filter(id => id !== 'vyshnanator')) {
   test('interactions', `vyshnanator copies ${power}`, async () => {
     const holderAllegiance = POWERS[power].allegiance === 'werewolf' ? 'werewolf'
       : POWERS[power].allegiance === 'villager' ? 'villager' : 'villager';
-    const seats = [seat('werewolf'), seat('villager', 'vyshnanator'),
+    const seats = [seat('werewolf'), seat(holderAllegiance, 'vyshnanator'),
       seat(holderAllegiance, power), ...villagers(7)];
     const g = Game.create(seats);
     await g.runNight({
@@ -115,7 +115,7 @@ test('interactions', 'vyshnanator copies powerless player; both seers act same n
   const g2 = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'), ...villagers(5)]);
   await g2.runNight({ wolfTarget: 'P6', copyTarget: 'P4' });
   assert.equal(g2.player('P2').power, 'vyshnanator');
-  assert.match(g2.player('P2').seen, /no power/);
+  assert.match(g2.player('P2').seen, /copied nothing/);
   await g2.runNight({ wolfTarget: 'P7' }); // still called, closes eyes
   assert.equal(g2.room.phase, 'day');
   g.assertNoViolations(); g2.assertNoViolations();

@@ -32,7 +32,10 @@ function isSilenced(room, player) {
   return (room.silences?.some(s => s.id === player.id) || room.silencedId === player.id) && ['day', 'vote'].includes(room.phase);
 }
 
-module.exports = { readsWerewolf,
+const isDrained = (room, player) =>
+  (room.drainedIds?.includes(player.id) || room.drainedId === player.id);
+
+module.exports = { readsWerewolf, isDrained,
   sleep, promptPause, closePromptPause, deadRolePause, deadRoleJitter,
   shuffle, living, wolves, areAdjacent, isSilenced,
 };

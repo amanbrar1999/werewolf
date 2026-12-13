@@ -7,7 +7,7 @@ export function NightActions({ g, alive, others, findName }) {
   const { me } = S;
   // At the Vyshnanator step, the Vyshnanator performs the stolen power's
   // action; the original holder acts later at their own step.
-  const step = S.step === 'vyshnanator' && me.vyshnanated && me.power !== 'vyshnanator'
+  const step = S.step === 'vyshnanator' && me.vyshnanated && me.power !== 'vyshnanator' && !me.drained
     ? me.power : S.step;
   const powerPick = id => act('power', { target: id });
     if (step === 'masons' && me.allegiance === 'mason') {
@@ -66,6 +66,9 @@ export function NightActions({ g, alive, others, findName }) {
       // Copied a passive power (or nothing): nothing to do at this step.
       return <SeenPanel g={g} eyebrow={g.roleName('vyshnanator')} title="Copy complete." seen={me.seen} />;
     }
+    if (step === 'vyshnanator' && me.power === 'vyshnanator' && S.nightNumber > 1) {
+      return <SeenPanel g={g} eyebrow={g.roleName('vyshnanator')} title="Nothing to copy." seen={me.seen} />;
+    }
     if (step === 'vyshnanator' && me.power === 'vyshnanator') {
       return (
         <Panel eyebrow={`${g.roleName('vyshnanator')} · first night`} title="Choose someone to copy."
@@ -88,7 +91,7 @@ export function NightActions({ g, alive, others, findName }) {
         </Panel>
       );
     }
-    if (me.drained && step === me.power && !me.powerActed) {
+    if (me.drained && (step === me.power || step === 'vyshnanator') && !me.powerActed) {
       return (
         <Panel eyebrow="Drained" title="Your power fails tonight."
           lede="Something fed on you in the dark. Rest until dawn.">

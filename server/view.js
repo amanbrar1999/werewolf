@@ -47,7 +47,7 @@ module.exports = function createView(io) {
       wolves: me.allegiance === 'minion'
         ? room.players.filter(p => p.allegiance === 'werewolf').map(p => p.id) : undefined,
       wolfReady: room.wolfReady?.[me.id] || undefined,
-      drained: room.drainedId === me.id || undefined,
+      drained: (room.drainedIds?.includes(me.id) || room.drainedId === me.id) || undefined,
       vote: room.nomination?.votes?.[me.id] },
     players: room.players.map(p => ({
       id: p.id, name: p.name, seat: p.seat, alive: p.alive, ready: p.ready,

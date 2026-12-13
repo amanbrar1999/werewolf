@@ -3,7 +3,7 @@ const { POWERS } = require('./powers');
 const { recordSecret, recordPublicEvent, compactEvents } = require('./log');
 const {
   sleep, promptPause, closePromptPause, deadRolePause, deadRoleJitter,
-  living, wolves, readsWerewolf, areAdjacent, isSilenced,
+  living, wolves, readsWerewolf, areAdjacent, isSilenced, isDrained,
 } = require('./util');
 
 // The game engine: night sequence, deaths, votes, and win checks.
@@ -102,7 +102,7 @@ module.exports = function createEngine({ io, update }) {
     const seats = [...room.players].filter(p => p.alive).sort((a, b) => a.seat - b.seat);
     if (seats.length < 2) return false;
     return seats.some((player, index) => {
-      if (player.power !== 'bear' || (room.silences?.some(s => s.id === player.id) || room.silencedId === player.id) || room.drainedId === player.id) return false;
+      if (player.power !== 'bear' || (room.silences?.some(s => s.id === player.id) || room.silencedId === player.id) || isDrained(room, player)) return false;
       const left = seats[(index - 1 + seats.length) % seats.length];
       const right = seats[(index + 1) % seats.length];
       return [left, right].some(readsWerewolf);
@@ -170,10 +170,13 @@ module.exports = function createEngine({ io, update }) {
       if (!hunterQueue.length && terroristQueue.length) {
         const bomberId = terroristQueue.shift();
         const bomber = room.players.find(p => p.id === bomberId);
-        const seats = [...room.players].sort((a, b) => a.seat - b.seat);
+        // Nearest living neighbors on each side (circle closes over
+        // empty seats, like Bear/Fox).
+        const seats = [...room.players].filter(p => p.alive || p === bomber)
+          .sort((a, b) => a.seat - b.seat);
         const index = seats.indexOf(bomber);
-        const neighbors = [seats[(index - 1 + seats.length) % seats.length],
-          seats[(index + 1) % seats.length]].filter(p => p.alive && p !== bomber);
+        const neighbors = [...new Set([seats[(index - 1 + seats.length) % seats.length],
+          seats[(index + 1) % seats.length]])].filter(p => p.alive && p !== bomber);
         for (const neighbor of neighbors) {
           neighbor.alive = false;
           neighbor.toughGirlWounded = false;
@@ -195,6 +198,7 @@ module.exports = function createEngine({ io, update }) {
         room.log.unshift(`${partner.name} died of a broken heart.`);
         recordSecret(room, `${partner.name} died of a broken heart after their lover died.`);
         if (partner.power === 'hunter') hunterQueue.push(partner.id);
+        if (partner.power === 'terrorist') terroristQueue.push(partner.id);
         update(room);
         continue;
       }
@@ -221,6 +225,7 @@ module.exports = function createEngine({ io, update }) {
       recordSecret(room, `${hunter.name} the Hunter took ${target.name} with them.`);
       recordSecret(room, `${target.name} died from the Hunter's shot.`);
       if (target.power === 'hunter') hunterQueue.push(target.id);
+      if (target.power === 'terrorist') terroristQueue.push(target.id);
       update(room);
     }
 
@@ -245,7 +250,7 @@ module.exports = function createEngine({ io, update }) {
     const gen = room.gen || 0;
     const stale = () => (room.gen || 0) !== gen;
     Object.assign(room, { phase: 'night', step: null, nomination: null, picks: {},
-      nightDeaths: [], nightSave: false, silencedId: null, silences: [], drainedId: null, protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
+      nightDeaths: [], nightSave: false, silencedId: null, silences: [], drainedId: null, drainedIds: [], protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
       nightNumber: (room.nightNumber || 0) + 1 });
     recordPublicEvent(room, `Night ${room.nightNumber} begins.`);
     update(room);
@@ -256,13 +261,13 @@ module.exports = function createEngine({ io, update }) {
       room.wolfReady = {};
       await runStep(room, 'wolves',
         'Werewolves, open your eyes and recognize your pack. There is no kill on the first night. Tap ready when you know your pack.',
-        'Werewolves, close your eyes.', true);
+        'Werewolves, close your eyes.', wolves(room).length > 0);
     } else {
       await runStep(room, 'wolves', 'Werewolves, open your eyes and choose a victim.',
-        'Werewolves, close your eyes.', true);
+        'Werewolves, close your eyes.', wolves(room).length > 0);
     }
     if (stale()) return;
-    const victim = firstNightNoKill ? null
+    const victim = firstNightNoKill || !wolves(room).length ? null
       : room.players.find(p => p.id === room.picks[wolves(room)[0].id]);
     if (victim) recordSecret(room, `Night ${room.nightNumber}: Werewolves agreed to kill ${victim.name}.`);
     else recordSecret(room, `Night ${room.nightNumber}: No werewolf kill on the first night.`);
@@ -312,7 +317,8 @@ module.exports = function createEngine({ io, update }) {
     if (protectedFromWolves)
       recordSecret(room, `Night ${room.nightNumber}: The Bodyguard's protection saved ${victim.name} from the werewolf attack.`);
     const toughGirlsDue = living(room).filter(p => p.power === 'toughgirl' && p.toughGirlWounded);
-    const newlyWounded = !room.nightSave && !protectedFromWolves && victim?.power === 'toughgirl' && !victim.toughGirlWounded &&
+    const wolvesSickEarly = room.wolvesSickDue === room.nightNumber;
+    const newlyWounded = !wolvesSickEarly && !room.nightSave && !protectedFromWolves && victim?.power === 'toughgirl' && !victim.toughGirlWounded &&
       !extraNightDeaths.some(death => death.id === victim.id);
     if (newlyWounded) {
       victim.toughGirlWounded = true;
@@ -383,7 +389,7 @@ module.exports = function createEngine({ io, update }) {
         if (killed.includes(silencer.name) && room.silences?.some(s => s.by === silencer.id)) {
           recordSecret(room, `Night ${room.nightNumber}: The Silencer died in the night, so the silence did not go through.`);
           room.silences = room.silences.filter(s => s.by !== silencer.id);
-          if (!room.silences.length) room.silencedId = null;
+          room.silencedId = room.silences[0]?.id || null;
         }
       }
       const growl = bearDetectsWolf(room);

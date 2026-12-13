@@ -1,7 +1,7 @@
 const { randomUUID, randomInt } = require('crypto');
 const { POWERS } = require('./powers');
 const { recordSecret, recordPublicEvent } = require('./log');
-const { shuffle, living, wolves, isSilenced, areAdjacent } = require('./util');
+const { shuffle, living, wolves, isSilenced, areAdjacent, isDrained } = require('./util');
 
 // Socket handlers: joining/reconnecting and every player action.
 module.exports = function registerHandlers({ io, rooms, update, engine }) {
@@ -251,7 +251,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           room.picks[me.id] = t.id;
           recordSecret(room, `Night ${room.nightNumber}: Werewolf ${me.name} chose ${t.name}.`);
           if (wolves(room).every(p => room.picks[p.id] === t.id)) room.done?.();
-        } else if (type === 'power' && typeof POWERS[me.power]?.act === 'function' && t && me.lastPowerActionNight !== room.nightNumber && room.drainedId !== me.id &&
+        } else if (type === 'power' && typeof POWERS[me.power]?.act === 'function' && t && me.lastPowerActionNight !== room.nightNumber && !isDrained(room, me) &&
             // The Vyshnanator acts at the Vyshnanator step with the stolen
             // power; the original holder acts at their own step. Both act.
             (me.isVyshnanator ? room.step === 'vyshnanator'
@@ -275,7 +275,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             me.lastPiperNight = room.nightNumber;
             room.done?.();
           }
-        } else if (type === 'witch' && me.power === 'witch' && !me.witchUsed &&
+        } else if (type === 'witch' && me.power === 'witch' && !me.witchUsed && !isDrained(room, me) &&
             (me.isVyshnanator ? room.step === 'vyshnanator' : room.step === 'witch')) {
           if (value === 'save') {
             me.witchUsed = true;
@@ -292,7 +292,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             (me.isVyshnanator || me.power === 'vyshnanator'
               ? room.step === 'vyshnanator'
               : room.step === me.power) &&
-            (room.step === 'vyshnanator' || me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' || me.power === 'nightsoothsayer' || room.drainedId === me.id ||
+            (room.step === 'vyshnanator' || me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' || me.power === 'nightsoothsayer' || isDrained(room, me) ||
             (me.power === 'fox' && me.foxLost) ||
             me.power === 'whitewolf')) {
           if (me.power === 'witch' && !me.witchUsed)
