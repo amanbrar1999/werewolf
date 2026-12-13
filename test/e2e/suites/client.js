@@ -187,6 +187,61 @@ test('client', 'narrator clips cover every wake/sleep line in both name modes', 
   assert.deepEqual(dawn.map(s => !!s.clip), [true, false, true, true]);
 });
 
+test('client', 'narrator voices: pack key parity, Southern default, per-device persistence', async () => {
+  const fs = require('node:fs');
+  const narrator = await lib('narrator.js');
+  const { NARRATOR_CLIPS } = await lib('narratorClips.js');
+  assert.deepEqual(narrator.NARRATOR_VOICES.map(v => v.id), ['southern', 'indian']);
+  assert.equal(narrator.DEFAULT_NARRATOR_VOICE, 'southern');
+  // Both packs carry exactly the manifest's clip keys — every fixed
+  // line exists in both voices, and no clip is a copy of the other
+  // voice's recording.
+  const packs = {};
+  for (const voice of narrator.NARRATOR_VOICES) {
+    packs[voice.id] = JSON.parse(fs.readFileSync(path.join(
+      __dirname, '../../../client/public', voice.pack.replace(/^\//, '')), 'utf8'));
+    assert.deepEqual(Object.keys(packs[voice.id]).sort(),
+      [...new Set(Object.values(NARRATOR_CLIPS))].sort(),
+      `${voice.id} pack keys differ from the clip manifest`);
+    for (const [file, b64] of Object.entries(packs[voice.id])) {
+      const bytes = Buffer.from(b64, 'base64');
+      assert.ok(bytes.length > 1000 && (bytes[0] === 0xff || bytes.toString('latin1', 0, 3) === 'ID3'),
+        `${voice.id} clip ${file} missing/trivial in pack`);
+    }
+  }
+  for (const file of Object.keys(packs.southern))
+    assert.notEqual(packs.indian[file], packs.southern[file],
+      `${file} is identical in both voice packs`);
+  // Default + persistence: unset or junk storage means Southern; a
+  // stored choice round-trips through ww_narrator_voice.
+  const fake = () => {
+    const map = new Map();
+    return { map, getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, v) };
+  };
+  const storage = fake();
+  assert.equal(narrator.loadNarratorVoice(storage), 'southern');
+  assert.equal(narrator.storeNarratorVoice('indian', storage), 'indian');
+  assert.equal(storage.map.get('ww_narrator_voice'), 'indian');
+  assert.equal(narrator.loadNarratorVoice(storage), 'indian');
+  assert.equal(narrator.storeNarratorVoice('bogus', storage), 'southern');
+  assert.equal(narrator.loadNarratorVoice(storage), 'southern');
+  assert.equal(narrator.loadNarratorVoice(null), 'southern');
+  // Lazy loading: packs are fetched per selected voice only, and the
+  // picker sits beside the narrator toggle on player and TV screens.
+  const src = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/lib/narrator.js'), 'utf8');
+  assert.match(src, /packPromises/);
+  assert.match(src, /loadPack\(normalizeNarratorVoice\(voice\)\)/);
+  for (const file of ['client/src/components/Shell.jsx', 'client/src/components/Tv.jsx']) {
+    const ui = fs.readFileSync(path.join(__dirname, '../../..', file), 'utf8');
+    assert.match(ui, /<NarratorVoicePicker g=\{g\} \/>/, `${file} lacks the voice picker`);
+  }
+  const app = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
+  assert.match(app, /loadNarratorVoice\(\)/);
+  assert.match(app, /storeNarratorVoice\(voice\)/);
+});
+
 test('client', 'wake lock held in game phases, released lobby/over, reacquires on visible', async () => {
   const { wakeLockWantedForPhase, createWakeLockController } = await lib('wakeLock.js');
   // Phase mapping: live game holds the lock; lobby/over/no-state release.
