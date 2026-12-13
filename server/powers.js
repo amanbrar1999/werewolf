@@ -1,15 +1,48 @@
+const { randomInt } = require('crypto');
 const { recordSecret } = require('./log');
 const { living, readsWerewolf } = require('./util');
 
 // Add new powers here. nightOrder decides when they wake.
+//
+// Distractor redirect: handlers resolve a distracted actor's chosen
+// target(s) to the Distractor before act() runs and pass
+// ctx = { display: [chosenTarget, chosenTarget2], redirected }.
+// act() logic always uses the EFFECTIVE target; anything the actor is
+// shown (seen/readings) names the CHOSEN target, so the actor is never
+// told their action was redirected. Repeat restrictions
+// (Bodyguard/Silencer/Distractor) also track the chosen target.
+const shown = (ctx, target, index = 0) => ctx?.display?.[index]?.name || target.name;
+const chosenId = (ctx, target, index = 0) => ctx?.display?.[index]?.id || target.id;
+
 const POWERS = {
+  distractor: {
+    // Villager-only. Called FIRST each night — before the werewolves,
+    // Cupid, and the Vyshnanator (engine runs this step ahead of the
+    // pack; nightOrder 1 is also the lowest in the registry). The
+    // distracted player's targeted night action that night affects the
+    // Distractor instead (see handlers.js for the generic redirect and
+    // its exceptions: pack kill, White Wolf hunt, Cupid's lovers).
+    name: 'Distractor', nightOrder: 1, allegiance: 'villager',
+    wake: 'Distractor, open your eyes and choose someone to distract.',
+    sleep: 'Distractor, close your eyes.',
+    act(room, actor, target, second, ctx) {
+      if (!target || target === actor) return false;
+      if (chosenId(ctx, target) === actor.lastDistractedId) return false;
+      room.distractions = [...(room.distractions || []).filter(d => d.by !== actor.id),
+        { by: actor.id, id: target.id }];
+      actor.lastDistractedId = chosenId(ctx, target);
+      actor.seen = `You distracted ${shown(ctx, target)}. If they use a targeted night action tonight, it will affect you instead.`;
+      recordSecret(room, `Night ${room.nightNumber}: Distractor ${actor.name} distracted ${target.name}.`);
+      return true;
+    },
+  },
   seer: {
     name: 'Seer', nightOrder: 20,
     wake: 'Seer, open your eyes and choose someone to check.',
     sleep: 'Seer, close your eyes.',
-    act(room, actor, target) {
+    act(room, actor, target, second, ctx) {
       if (target === actor) return false;
-      actor.seen = `${target.name} is ${readsWerewolf(target) ? '' : 'not '}a werewolf.`;
+      actor.seen = `${shown(ctx, target)} is ${readsWerewolf(target) ? '' : 'not '}a werewolf.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Seer ${actor.name} checked ${target.name}: ${actor.seen}`);
       if (target.allegiance === 'werewolf' && target.power === 'kamikazewolf') {
@@ -25,15 +58,48 @@ const POWERS = {
       return true; // night continues once the Seer taps Done
     },
   },
+  seedhir: {
+    // A Seer who checks two players each night and is told both
+    // readings — but exactly one of the two is guaranteed incorrect,
+    // and the Seedhir does not know which. Same rules as the Seer
+    // otherwise: any allegiance may hold it, targets are two distinct
+    // living players other than the Seedhir, repeats across nights are
+    // allowed, and readings are binary via readsWerewolf (Lycan reads
+    // werewolf, Vytlingwolf/Minion/Tanner/Piper/Mason read not).
+    // Checking a Kamikaze Wolf does NOT trigger it — that card names
+    // the Seer only.
+    name: 'Seedhir', nightOrder: 21,
+    wake: 'Seedhir, open your eyes and choose two players to check.',
+    sleep: 'Seedhir, close your eyes.',
+    act(room, actor, first, second, ctx) {
+      // A distracted Seedhir's two picks both land on the Distractor:
+      // both readings are about the Distractor (exactly one incorrect),
+      // shown under the chosen names so the redirect stays secret.
+      if (!first || !second || first === actor || second === actor ||
+          (first === second && !ctx?.redirected)) return false;
+      const targets = [first, second];
+      const inverted = randomInt(2);
+      const shown = targets.map((target, i) =>
+        readsWerewolf(target) !== (i === inverted));
+      actor.seen = targets.map((target, i) =>
+        `${ctx?.display?.[i]?.name || target.name} is ${shown[i] ? '' : 'not '}a werewolf.`).join(' ') +
+        ' Exactly one of these readings is incorrect.';
+      actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
+      recordSecret(room, `Night ${room.nightNumber}: Seedhir ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen} (the ${targets[inverted].name} reading was the incorrect one.)`);
+      return true; // night continues once the Seedhir taps Done
+    },
+  },
   vyshnanator: {
     // Called every night: night one they copy, then at this same step
     // (and every later night) they perform the stolen power's action.
     // The narrator never names the stolen power. The original holder
     // still acts at their own step — both get to act.
     name: 'Vyshnanator', nightOrder: 6,
-    wake: 'Vyshnanator, open your eyes.',
+    // Same line every night — copy night and stolen-ability nights alike —
+    // so the table cannot tell whether they are copying or using the power.
+    wake: 'Vyshnanator, choose someone to copy or use your ability.',
     sleep: 'Vyshnanator, close your eyes.',
-    act(room, actor, target) {
+    act(room, actor, target, second, ctx) {
       if (!target || target === actor || room.nightNumber !== 1) return false;
       let copied = target.power;
       // Copies respect allegiance restrictions: a restricted power will
@@ -47,11 +113,12 @@ const POWERS = {
         if (!eligible) copied = null;
       }
       actor.vyshnanated = copied || 'none';
+      if (copied === 'guardianangel') assignGuardianWard(room, actor);
       actor.isVyshnanator = true;
       if (copied) actor.power = copied;
       actor.seen = copied
-        ? `You copied ${target.name} and gained their power. Check your hand.`
-        : `${target.name}'s power would not take hold on you. You copied nothing.`;
+        ? `You copied ${shown(ctx, target)} and gained their power. Check your hand.`
+        : `${shown(ctx, target)}'s power would not take hold on you. You copied nothing.`;
       actor.readings.push({ power: 'vyshnanator', night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Key moment: Vyshnanator ${actor.name} copied ${target.name}${copied ? ` and gained ${copied}` : ', who had no power'}.`, { key: true });
       return true;
@@ -69,14 +136,14 @@ const POWERS = {
     name: 'Vampire', nightOrder: 7,
     wake: 'Vampire, open your eyes and choose someone to drain.',
     sleep: 'Vampire, close your eyes.',
-    act(room, actor, target) {
+    act(room, actor, target, second, ctx) {
       if (!target || target === actor) return false;
       room.drainedIds = [...new Set([...(room.drainedIds || []), target.id])];
       room.drainedId = room.drainedIds[0];
       const powerName = target.power ? POWERS[target.power]?.name || target.power : null;
       actor.seen = powerName
-        ? `You drained ${target.name}. Their power is ${powerName} — it will not work tonight.`
-        : `You drained ${target.name}. They have no power card.`;
+        ? `You drained ${shown(ctx, target)}. Their power is ${powerName} — it will not work tonight.`
+        : `You drained ${shown(ctx, target)}. They have no power card.`;
       actor.readings.push({ power: 'vishvampire', night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Vampire ${actor.name} drained ${target.name}${powerName ? ` (${powerName}, blocked tonight)` : ' (no power)'}.`);
       return true;
@@ -121,11 +188,15 @@ const POWERS = {
     name: 'Soothsayer', nightOrder: 15, firstNightOnly: true,
     wake: 'Soothsayer, open your eyes and choose two players.',
     sleep: 'Soothsayer, close your eyes.',
-    act(room, actor, first, second) {
-      if (!first || !second || first === actor || second === actor || first === second) return false;
+    act(room, actor, first, second, ctx) {
+      // A distracted Soothsayer's two picks both land on the Distractor:
+      // the reading compares the Distractor with themselves (always
+      // "share"), while the text still names the two chosen players.
+      if (!first || !second || first === actor || second === actor ||
+          (first === second && !ctx?.redirected)) return false;
       // Binary, like every other detector: werewolf (or Lycan) vs not.
       const group = player => readsWerewolf(player) ? 'werewolf' : 'villager';
-      actor.seen = `${first.name} and ${second.name} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
+      actor.seen = `${shown(ctx, first)} and ${shown(ctx, second, 1)} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Soothsayer ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
       return true;
@@ -135,12 +206,13 @@ const POWERS = {
     name: 'Night Soothsayer', nightOrder: 16,
     wake: 'Night Soothsayer, open your eyes and choose two players.',
     sleep: 'Night Soothsayer, close your eyes.',
-    act(room, actor, first, second) {
+    act(room, actor, first, second, ctx) {
       if (actor.shyamsterUsed) return false;
-      if (!first || !second || first === actor || second === actor || first === second) return false;
+      if (!first || !second || first === actor || second === actor ||
+          (first === second && !ctx?.redirected)) return false;
       actor.shyamsterUsed = true;
       const group = player => readsWerewolf(player) ? 'werewolf' : 'villager';
-      actor.seen = `${first.name} and ${second.name} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
+      actor.seen = `${shown(ctx, first)} and ${shown(ctx, second, 1)} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Night Soothsayer ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
       return true;
@@ -150,7 +222,7 @@ const POWERS = {
     name: 'Fox', nightOrder: 22,
     wake: 'Fox, open your eyes and choose someone to sniff out.',
     sleep: 'Fox, close your eyes.',
-    act(room, actor, target) {
+    act(room, actor, target, second, ctx) {
       if (!target || target === actor || actor.foxLost) return false;
       const circle = living(room).sort((a, b) => a.seat - b.seat);
       const index = circle.indexOf(target);
@@ -158,8 +230,8 @@ const POWERS = {
         circle[(index + 1) % circle.length]];
       const found = trio.some(readsWerewolf);
       actor.seen = found
-        ? `A werewolf is ${target.name} or sitting beside them.`
-        : `No werewolf is ${target.name} or sitting beside them. Your nose goes quiet — the power is spent.`;
+        ? `A werewolf is ${shown(ctx, target)} or sitting beside them.`
+        : `No werewolf is ${shown(ctx, target)} or sitting beside them. Your nose goes quiet — the power is spent.`;
       if (!found) actor.foxLost = true;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Fox ${actor.name} sniffed ${target.name}: ${actor.seen}`);
@@ -170,11 +242,11 @@ const POWERS = {
     name: 'Bodyguard', nightOrder: 25,
     wake: 'Bodyguard, open your eyes and choose someone to protect.',
     sleep: 'Bodyguard, close your eyes.',
-    act(room, actor, target) {
-      if (!target || target.id === actor.lastProtectedId) return false;
+    act(room, actor, target, second, ctx) {
+      if (!target || chosenId(ctx, target) === actor.lastProtectedId) return false;
       room.protectedIds = [...new Set([...(room.protectedIds || []), target.id])];
       room.protectedId = target.id;
-      actor.lastProtectedId = target.id;
+      actor.lastProtectedId = chosenId(ctx, target);
       room.lastProtectedId = target.id;
       recordSecret(room, `Night ${room.nightNumber}: Bodyguard ${actor.name} protected ${target.name} from the werewolves.`);
       return true;
@@ -189,12 +261,12 @@ const POWERS = {
     name: 'Silencer', nightOrder: 40,
     wake: 'Silencer, open your eyes and choose someone to silence.',
     sleep: 'Silencer, close your eyes.',
-    act(room, actor, target) {
-      if (!target || target.id === actor.lastSilencedId) return false;
+    act(room, actor, target, second, ctx) {
+      if (!target || chosenId(ctx, target) === actor.lastSilencedId) return false;
       room.silences = [...(room.silences || []).filter(s => s.by !== actor.id),
         { by: actor.id, id: target.id }];
       room.silencedId = room.silences[0].id;
-      actor.lastSilencedId = target.id;
+      actor.lastSilencedId = chosenId(ctx, target);
       room.lastSilencedId = target.id;
       recordSecret(room, `Night ${room.nightNumber}: Silencer ${actor.name} silenced ${target.name} for the day.`);
       return true;
@@ -251,6 +323,78 @@ const POWERS = {
   cursed: {
     name: 'Cursed', passive: true, allegiance: 'villager',
   },
+  medium: {
+    // No act(): the Medium does not choose a target. During this step
+    // each dead player may signal a gesture (and optionally point at a
+    // living player); the Medium only receives. See handlers.js
+    // 'mediumSignal'. The step is called every night the Medium is in
+    // setup, alive or dead, with the usual randomized pause.
+    name: 'Medium', nightOrder: 45, allegiance: 'villager',
+    wake: 'Medium, open your eyes and listen to the dead.',
+    sleep: 'Medium, close your eyes.',
+  },
+  guardianangel: {
+    // Passive: the ward is assigned at the deal (or when copied) and the
+    // heal triggers automatically on the ward's first death. Wake/sleep
+    // lines exist for narrator-clip completeness like other passives;
+    // passive powers are never called at night.
+    name: 'Guardian Angel', nightOrder: 95, passive: true, allegiance: 'villager',
+    wake: 'Guardian Angel, open your eyes and learn who you are guarding.',
+    sleep: 'Guardian Angel, close your eyes.',
+  },
+  silversmith: {
+    // Villager-only. Night one only: give one other player a silver
+    // bullet. The bullet step itself is called last every night by the
+    // engine (after the Pied Piper), whether or not a bullet is live.
+    name: 'Silversmith', nightOrder: 12, firstNightOnly: true, allegiance: 'villager',
+    wake: 'Silversmith, open your eyes and choose someone to receive the silver bullet.',
+    sleep: 'Silversmith, close your eyes.',
+    act(room, actor, target, second, ctx) {
+      if (!target || target === actor || room.nightNumber !== 1 || actor.silversmithGiven) return false;
+      actor.silversmithGiven = true;
+      room.silverBullets = [...(room.silverBullets || []),
+        { holderId: target.id, byId: actor.id, spent: false }];
+      actor.seen = `You gave the silver bullet to ${shown(ctx, target)}. They may shoot one player on any night, or hold it.`;
+      actor.readings.push({ power: 'silversmith', night: room.nightNumber, text: actor.seen });
+      recordSecret(room, `Night ${room.nightNumber}: Key moment: Silversmith ${actor.name} gave the silver bullet to ${target.name}.`, { key: true });
+      return true;
+    },
+  },
+  villagedrunk: {
+    // Passive, villager-only (Masons eligible, like the other villager-only
+    // powers). No night call. During the day the Drunk may only gesture and
+    // make noises; if the party leader reports that they talked
+    // (handlers.js 'drunkTalked'), they die the following night.
+    name: 'Village Drunk', passive: true, allegiance: 'villager',
+  },
 };
 
-module.exports = { POWERS };
+// Assign a Guardian Angel a random other villager-side ward (Villager or
+// Mason allegiance at assignment time). The Guardian privately knows the
+// ward; nobody else learns the pairing until the game ends (or they die
+// and spectate). Returns the ward, or null if no eligible ward exists.
+function assignGuardianWard(room, guardian) {
+  if (guardian.guardianWardId) {
+    return room.players.find(p => p.id === guardian.guardianWardId) || null;
+  }
+  const pool = room.players.filter(p => p !== guardian &&
+    ['villager', 'mason'].includes(p.allegiance));
+  if (!pool.length) return null;
+  const ward = pool[randomInt(pool.length)];
+  guardian.guardianWardId = ward.id;
+  guardian.guardianHealUsed = false;
+  recordSecret(room,
+    `Key moment: Guardian Angel ${guardian.name} was assigned to guard ${ward.name}.`,
+    { key: true });
+  return ward;
+}
+
+function assignGuardianWards(room) {
+  for (const guardian of room.players.filter(p => p.power === 'guardianangel'))
+    assignGuardianWard(room, guardian);
+}
+
+// Gestures a dead player may signal to the Medium.
+const MEDIUM_GESTURES = ['👉', '👍', '👎', '🐺', '⚠️', '❤️', '🤷'];
+
+module.exports = { POWERS, MEDIUM_GESTURES, assignGuardianWard, assignGuardianWards };

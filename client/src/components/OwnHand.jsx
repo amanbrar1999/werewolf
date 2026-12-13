@@ -4,14 +4,12 @@ import { CardFace, Notice } from './primitives.jsx';
 export function OwnHand({ g }) {
   const { S } = g;
   // Privacy cover: hide cards + private notices from nearby eyes.
-  // Persisted per tab (sessionStorage, like ww_narrator) so a refresh
-  // does not flash the cards back into view.
-  const [hidden, setHidden] = useState(
-    () => sessionStorage.getItem('ww_hide_card') === '1');
-  const toggleHidden = () => setHidden(h => {
-    sessionStorage.setItem('ww_hide_card', h ? '0' : '1');
-    return !h;
-  });
+  // Hidden by default on every load/refresh (supersedes the old
+  // sessionStorage-persisted toggle): the player taps the eye to reveal,
+  // and any reload — or remount, e.g. returning from the Leader tab —
+  // covers the hand again.
+  const [hidden, setHidden] = useState(true);
+  const toggleHidden = () => setHidden(h => !h);
   const nameOf = id => S.players.find(p => p.id === id)?.name;
   const masonNames = (S.me.masons || []).map(id => nameOf(id) || 'Mason');
   const charmedNotice = S.me.charmed && S.me.allegiance !== 'piedpiper';
@@ -24,7 +22,7 @@ export function OwnHand({ g }) {
     <section className="panel">
       <div className="panel-head">
         <div><p className="eyebrow">Your hand</p><h2 className="panel-title">Keep these close.</h2>
-          <p>Your cards are face-up on your phone. Other players can only see their own.</p></div>
+          <p>Your cards start hidden on every load. Tap “Show my card” when it is safe to look; other players can only see their own.</p></div>
         <span className="count-pill">{S.me.alive ? 'In play' : 'Eliminated'}</span>
       </div>
       <button className="button full hand-toggle" aria-pressed={hidden}
@@ -34,7 +32,7 @@ export function OwnHand({ g }) {
         <div className="hand-cover">
           <p>🙈</p>
           <p>Your card is hidden.</p>
-          <p className="footnote">Tap “Show my card” when it is safe to look.</p>
+          <p className="footnote">Tap “👁 Show my card” above when it is safe to look. It hides again on every refresh.</p>
         </div>
       ) : <>
       <div className="hand">
@@ -48,6 +46,17 @@ export function OwnHand({ g }) {
       {masonNames.length ? (
         <Notice icon="◈" style={{ marginTop: 12 }}>
           Your fellow Mason{masonNames.length === 1 ? ' is' : 's are'} {masonNames.join(', ')}.</Notice>
+      ) : null}
+      {S.me.power === 'guardianangel' ? (
+        <Notice icon="🪽" style={{ marginTop: 12 }}>
+          {S.me.guardianWardId
+            ? <>Your ward is <strong>{nameOf(S.me.guardianWardId) || 'someone'}</strong>.{' '}
+                {S.me.guardianHealUsed
+                  ? 'Your heal has been spent saving them once.'
+                  : 'Your one automatic heal will negate their first death, whatever the cause.'}{' '}
+                If they are alive at the end, you additionally win — even if you die.</>
+            : 'You have no ward to guard in this game.'}
+        </Notice>
       ) : null}
       {S.me.power === 'shyamster' ? (
         <Notice icon="🎭" style={{ marginTop: 12 }}>
@@ -65,6 +74,12 @@ export function OwnHand({ g }) {
                 If everyone living is charmed, the Piper wins.</>
             : 'You have been charmed by the Pied Piper. If everyone living is charmed, the Piper wins.'}</Notice>
       ) : null}
+      {S.me.silverBulletCount > 0 ? (
+        <Notice icon="✦" style={{ marginTop: 12 }}>
+          You hold {S.me.silverBulletCount === 1 ? 'a silver bullet' : `${S.me.silverBulletCount} silver bullets`}.
+          On any night, when the silver bullet holder is called last, you may shoot one player or hold.
+          If you die holding it, it is lost.</Notice>
+      ) : null}
       {loverName ? (
         <Notice icon="💘" style={{ marginTop: 12 }}>
           You and <strong>{loverName}</strong> are lovers. If one of you dies, the other dies too.
@@ -78,6 +93,16 @@ export function OwnHand({ g }) {
       {S.me.allegiance === 'werewolf' ? (
         <Notice icon="🐺" style={{ marginTop: 12 }}>
           {packNames.length ? `Your pack: ${packNames.join(', ')}.` : 'You are the only werewolf.'}</Notice>
+      ) : null}
+      {S.me.power === 'medium' && (S.me.mediumMessages || []).length ? (
+        <div className="reading-list" aria-label="Signals from the dead">
+          <p className="hand-label" style={{ margin: 0 }}>Signals from the dead</p>
+          {S.me.mediumMessages.map((message, i) => (
+            <div className="reading-row" key={i}>
+              <strong>Night {Number(message.night)} · {message.fromName}</strong>
+              {message.gesture}{message.targetName ? ` toward ${message.targetName}` : ''}</div>
+          ))}
+        </div>
       ) : null}
       {readings.length ? (
         <div className="reading-list" aria-label="Your private role readings">
