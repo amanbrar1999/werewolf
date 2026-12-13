@@ -123,6 +123,11 @@ async function togglePower(page, displayName) {
   if (!selected) { await sleep(100); await el.click(); await sleep(150); }
 }
 async function handOf(page) {
+  // Hands start hidden on every load; reveal before reading.
+  if (await hasText(page, 'Show my card')) {
+    await clickButton(page, 'Show my card');
+    await sleep(300);
+  }
   const names = await page.evaluate(() =>
     [...document.querySelectorAll('.hand .card-name')].map(e => e.textContent.trim()));
   return { allegiance: NAME_TO_ID[names[0]] || names[0],
