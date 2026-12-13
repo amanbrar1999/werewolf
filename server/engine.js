@@ -413,9 +413,9 @@ module.exports = function createEngine({ io, update }) {
     const passed = yes.length + ravenBonus + bribeBonus >
       (eligibleVoters.length + bribeExtra) / 2;
     recordSecret(room, `Day ${room.nightNumber}: Vote on ${target.name}: Yes — ${yes.map(p => p.name).join(', ') || 'nobody'}; No — ${no.map(p => p.name).join(', ') || 'nobody'}; ${eligibleVoters.length} eligible voters.`);
-    recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} Yes${ravenBonus ? ' + 2 Raven votes' : ''} of ${eligibleVoters.length} eligible voters).`);
+    recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} Yes${ravenBonus ? ' + 2 Raven votes' : ''}${bribeBonus ? ' + 2 bribed votes' : ''} of ${eligibleVoters.length + bribeExtra} weighted votes).`);
     emitSound(room, passed ? 'vote-out' : 'vote-survived');
-    room.log.unshift(`${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length}${ravenBonus ? ' + 2 Raven votes' : ''} of ${eligibleVoters.length} eligible voters). Yes: ${yes.map(p => p.name).join(', ') || 'nobody'}.`);
+    room.log.unshift(`${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length}${ravenBonus ? ' + 2 Raven votes' : ''}${bribeBonus ? ' + 2 bribed votes' : ''} of ${eligibleVoters.length + bribeExtra} weighted votes). Yes: ${yes.map(p => p.name).join(', ') || 'nobody'}.`);
     room.nomination = null;
     room.phase = 'day';
     if (!passed) { update(room); return; }

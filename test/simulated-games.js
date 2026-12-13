@@ -651,8 +651,8 @@ async function newPowerRules() {
   act(room.players.find(p => p.state.me.id === wolfId), 'vote', { value: false });
   await waitUntil(() => room.players.every(p => p.state.phase === 'over'), 'two of three eligible voters eliminate the wolf');
   assert.match(room.players[0].state.winner, /Villagers win/);
-  assert.match(room.players[0].state.log[0], /2 of 3 eligible voters/,
-    'vote result did not use the eligible-voter count');
+  assert.match(room.players[0].state.log[0], /2 of 3 weighted votes/,
+    'vote result did not use the weighted-vote count');
 
   // Bodyguard protection cancels the werewolf kill for that night. The
   // Bodyguard may protect themselves, but not the same person twice in a row.

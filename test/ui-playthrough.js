@@ -413,6 +413,13 @@ async function game1(browser) {
   await clickButton(t.pages[binillionaire], 'Bribe the village');
   await waitText(t.pages[binillionaire], 'Bribe placed');
   cover('vote binillionaire bribe placed');
+  // Ruling (Dec 12): others see anonymous bribe weight + weighted tally,
+  // never who bribed. Raven mark bonus is named (public).
+  const observer = names.find(n => n !== binillionaire && n !== silenced);
+  await waitText(t.pages[observer], 'A bribe is in play');
+  await waitText(t.pages[observer], 'weighted yes');
+  await shot(t.pages[observer], '58-playthrough-vote-weighted-tally');
+  cover('vote display shows anonymous bribe + weighted tally');
   const kingVraj = t.holder('villageidiot');
   if (kingVraj !== silenced) {
     await waitText(t.pages[kingVraj], 'always vote yes');
