@@ -50,7 +50,31 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       recordSecret(room, `Night ${room.nightNumber}: ${actor.name} was distracted by ${distractor.name}, but the ${label} cannot be distracted.`);
   }
   io.on('connection', socket => {
-    let room, me;
+    let room, me, spectatorRoom;
+
+    const leaveSpectator = () => {
+      spectatorRoom?.spectators?.delete(socket.id);
+      spectatorRoom = null;
+    };
+    socket.on('disconnect', leaveSpectator);
+
+    // Public spectator / TV display: watch a lobby by code with no seat
+    // and no cards, in any phase. Spectators receive only the public
+    // view (server/view.js spectatorView) and can never act.
+    socket.on('spectate', ({ code } = {}, reply = () => {}) => {
+      code = String(code || '').trim().toUpperCase();
+      if (!code) return reply({ error: 'Enter the lobby code to watch.' });
+      const target = rooms.get(code);
+      if (!target) return reply({ error: 'No lobby has that code.' });
+      if (me && me.socket === socket.id)
+        return reply({ error: 'You already have a seat in this game. Open the TV view in a separate tab or device.' });
+      leaveSpectator();
+      target.spectators = target.spectators || new Set();
+      target.spectators.add(socket.id);
+      spectatorRoom = target;
+      reply({ code: target.code, spectator: true });
+      update(target);
+    });
 
     socket.on('join', ({ name, code, token } = {}, reply = () => {}) => {
       name = String(name || '').trim().slice(0, 20);
@@ -73,7 +97,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         if (!room) {
           do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[randomInt(23)]).join('');
           while (rooms.has(code));
-          room = { code, players: [], phase: 'lobby', log: [], picks: {},
+          room = { code, players: [], spectators: new Set(), narratorPrompt: null, phase: 'lobby', log: [], picks: {},
             settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, powers: {
               seer: 1, seedhir: 0, bear: 0, soothsayer: 0, nightsoothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
               silencer: 0, hunter: 0, distractor: 0, silversmith: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, villagedrunk: 0, guardianangel: 0, medium: 0,
@@ -83,14 +107,17 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         me = { id: randomUUID(), token: randomUUID(), name, seat: room.players.length, alive: true };
         room.players.push(me);
       }
+      leaveSpectator();
       me.socket = socket.id;
       reply({ code: room.code, token: me.token });
       update(room);
     });
 
     socket.on('act', async ({ type, target, target2, value } = {}, reply = () => {}) => {
+      // Spectators have no seat and cannot act, whatever they send.
+      if (!me) return reply({ error: 'Spectators cannot act.' });
       // A token can reconnect on a new socket. The old connection must lose control.
-      if (!me || me.socket !== socket.id) return;
+      if (me.socket !== socket.id) return;
       const host = me === room.players[0];
       const t = room.players.find(p => p.id === target && p.alive);
       const n = room.nomination;
@@ -130,7 +157,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           Object.assign(room, { phase: 'lobby', winner: null, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [], log: [],
             dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
             protectedId: null, protectedIds: [], silences: [], drainedId: null, drainedIds: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null,
-            playByPlay: [], gameSummary: null, silverBullets: [], charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0, mediumSubmissions: [] });
+            playByPlay: [], gameSummary: null, narratorPrompt: null, silverBullets: [], charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0, mediumSubmissions: [] });
           room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
             foxLost: false, princeRevealed: false, shyamsterUsed: false, silversmithGiven: false, isVyshnanator: false, vyshnanated: null,
@@ -379,7 +406,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         assignGuardianWards(room);
         room.masons = room.players.filter(p => p.allegiance === 'mason').map(p => p.id);
         emitSound(room, 'deal');
-        Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
+        Object.assign(room, { phase: 'reveal', log: [], winner: null, narratorPrompt: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
           dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null, silverBullets: [],
           protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null, mediumSubmissions: [] });
       } else if (type === 'ready' && room.phase === 'reveal') {

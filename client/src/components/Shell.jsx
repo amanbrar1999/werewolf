@@ -57,6 +57,7 @@ function RoleReference({ g }) {
             ['Silversmith', 'Villager only. Night one, another player (never the Silversmith) receives the silver bullet and is told privately. The holder is called last every night, after the Pied Piper, and may shoot one other living player or hold — one shot ever, anonymous at dawn. A drained holder cannot shoot that night (bullet unspent); the Witch\'s blanket save stops the shot but the bullet is spent; Bodyguard protection does not. If the holder dies, the bullet is lost, but a holder the wolves target still shoots that night. A drained Silversmith on night one gives no bullet.'],
             ['Village Drunk', 'Villager-only. The Drunk may only gesture and make noises during the day — no talking. The party leader reports whoever talked (Leader actions, two taps): if that player is the Village Drunk, they die the following night, announced at dawn; a report on anyone else does nothing, and the report itself never reveals who the Drunk is. The Witch save and the Bodyguard do not prevent the penalty.'],
             ['Leader recovery', 'The party leader can restart or end the game in any phase, even mid-night.'],
+            ['Watch on TV', 'Anyone with the lobby code can open the public spectator screen (home page or ?spectate=CODE) in any phase. It has no seat and no cards and only ever shows what the whole room knows — never a card, a ballot, or who bribed.'],
           ].map(([title, text]) => (
             <div className="role-entry" key={title}>
               <strong>{title}</strong><small>{text}</small>

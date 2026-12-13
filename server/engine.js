@@ -14,13 +14,24 @@ module.exports = function createEngine({ io, update }) {
   function emitSound(room, name) {
     for (const player of room.players)
       if (player.socket) io.to(player.socket).emit('sound', name);
+    // Public events only, so the TV spectator hears them too.
+    for (const socketId of room.spectators || [])
+      io.to(socketId).emit('sound', name);
   }
 
   async function say(room, text, pause = promptPause) {
     // Broadcast to everyone; each client decides whether to speak it
     // (narrator toggle), so remote players can follow along by ear.
+    // The line is also the TV spectator's narrator prompt: it was spoken
+    // aloud to the whole room, so showing it leaks nothing. A stale night
+    // unwinding after a leader restart must not speak into the lobby.
+    if (['lobby', 'reveal'].includes(room.phase)) return;
+    room.narratorPrompt = text;
     for (const player of room.players)
       if (player.socket) io.to(player.socket).emit('say', text);
+    for (const socketId of room.spectators || [])
+      io.to(socketId).emit('say', text);
+    update(room);
     await sleep(jitteredPause(pause));
   }
 
