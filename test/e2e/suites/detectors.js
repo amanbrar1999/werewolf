@@ -23,7 +23,7 @@ const SUBJECTS = [
   ['whitewolf (werewolf)', 'werewolf', 'whitewolf', true],
   ['shyamster (villager)', 'villager', 'shyamster', false],
   ['diseased (tanner)', 'tanner', 'diseased', false],
-  ['medium (villager)', 'villager', 'medium', false],
+  ['guardianangel (villager)', 'villager', 'guardianangel', false],
 ];
 
 for (const [label, allegiance, power, reads] of SUBJECTS) {

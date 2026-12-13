@@ -1,7 +1,7 @@
-const { POWERS } = require('./powers');
+const { POWERS, assignGuardianWards } = require('./powers');
 const { recordSecret, recordPublicEvent, compactEvents } = require('./log');
 const {
-  sleep, promptPause, closePromptPause, sampleRoleStepPause, sampleMediumStepPause, jitteredPause,
+  sleep, promptPause, closePromptPause, sampleRoleStepPause, jitteredPause,
   living, wolves, readsWerewolf, areAdjacent, isSilenced, isDrained,
   pushLog,
 } = require('./util');
@@ -70,7 +70,9 @@ module.exports = function createEngine({ io, update }) {
         (room.knightRevenge && alive.some(q => q.id === room.knightRevenge.targetId)) ||
         (!['werewolf', 'minion'].includes(p.allegiance) &&
           ((p.power === 'cutthroat' && !p.cutthroatUsed) ||
-           (p.power === 'witch' && !p.witchUsed)))))
+           (p.power === 'witch' && !p.witchUsed)) ||
+        (!['werewolf', 'minion'].includes(p.allegiance) &&
+          room.silverBullets?.some(b => !b.spent && b.holderId === p.id)))))
       room.winner = 'Werewolves win';
     if (room.winner) {
       room.phase = 'over';
@@ -83,6 +85,22 @@ module.exports = function createEngine({ io, update }) {
   function revealGameSummary(room) {
     if (room.gameSummary) return;
     const winner = room.winner || '';
+    // Guardian Angel overlay: each Guardian whose ward is alive at game
+    // end additionally wins, whatever faction won and even if the
+    // Guardian is dead. A draw (or a leader-ended game, which has no
+    // faction winner) grants no Guardian Angel win.
+    const guardianAngelWins = (!winner || winner.includes('Draw') ||
+        winner.includes('ended by the party leader')) ? []
+      : room.players
+        .filter(p => p.power === 'guardianangel' && p.guardianWardId)
+        .map(guardian => ({ guardian, ward: room.players.find(p => p.id === guardian.guardianWardId) }))
+        .filter(({ ward }) => ward?.alive)
+        .map(({ guardian, ward }) => ({ guardian: guardian.name, ward: ward.name }));
+    room.guardianAngelWins = guardianAngelWins;
+    for (const { guardian, ward } of guardianAngelWins)
+      recordPublicEvent(room,
+        `Key moment: ${guardian} the Guardian Angel additionally wins — their ward ${ward} survived to the end.`,
+        { key: true });
     emitSound(room,
       winner.includes('Tanner') ? 'win-tanner' :
       winner.includes('Pied Piper') ? 'win-piper' :
@@ -101,6 +119,7 @@ module.exports = function createEngine({ io, update }) {
       })),
       timeline: room.timeline || [],
       votes: room.voteHistory || [],
+      guardianAngelWins,
       events: compactEvents(room.playByPlay),
     };
   }
@@ -146,8 +165,7 @@ module.exports = function createEngine({ io, update }) {
     // Hold every role call open for a sampled human-like duration,
     // including dead, spent, drained, and absent roles, so a step where
     // nobody acts is indistinguishable from one where somebody does.
-    const artificialPause = sleep(step === 'medium'
-      ? sampleMediumStepPause() : sampleRoleStepPause());
+    const artificialPause = sleep(sampleRoleStepPause());
     await Promise.all([someoneAwake ? done : Promise.resolve(), artificialPause]);
     room.step = null;
     update(room);
@@ -174,9 +192,37 @@ module.exports = function createEngine({ io, update }) {
     const hunterQueue = [];
     const terroristQueue = [];
     const killed = [];
+    // Guardian Angel heal: negates the ward's first death from any cause
+    // (night kill, vote, chain, broken heart, ...). Only the ward is
+    // saved — everyone else in the same chain still dies. The heal is
+    // automatic and works even if the Guardian is dead, drained, or
+    // silenced. If several Guardians guard the same ward, one heal is
+    // spent per death attempt. The public line never names the Guardian.
+    room.lastGuardianSaves = [];
+    const savedThisResolution = new Set();
+    const guardianSave = (player, cause) => {
+      const guardian = room.players.find(p => p.power === 'guardianangel' &&
+        p.guardianWardId === player.id && !p.guardianHealUsed);
+      if (!guardian) return false;
+      guardian.guardianHealUsed = true;
+      player.guardianSavedCount = (player.guardianSavedCount || 0) + 1;
+      savedThisResolution.add(player.id);
+      room.lastGuardianSaves.push({ guardianId: guardian.id, wardId: player.id, wardName: player.name });
+      pushLog(room, `A guardian angel saved ${player.name}.`);
+      recordPublicEvent(room, `A guardian angel saved ${player.name}.`);
+      recordSecret(room,
+        `Key moment: Guardian Angel ${guardian.name}'s heal saved their ward ${player.name} from ${cause || 'death'}.`,
+        { key: true });
+      emitSound(room, 'guardian-save');
+      return true;
+    };
     for (const death of deaths) {
       const player = room.players.find(p => p.id === death.id && p.alive);
       if (!player) continue;
+      if (guardianSave(player, death.cause)) {
+        player.toughGirlWounded = false;
+        continue;
+      }
       player.alive = false;
       player.toughGirlWounded = false;
       killed.push(player.name);
@@ -201,6 +247,10 @@ module.exports = function createEngine({ io, update }) {
         const neighbors = [...new Set([seats[(index - 1 + seats.length) % seats.length],
           seats[(index + 1) % seats.length]])].filter(p => p.alive && p !== bomber);
         for (const neighbor of neighbors) {
+          if (guardianSave(neighbor, `Terrorist explosion (${bomber.name})`)) {
+            neighbor.toughGirlWounded = false;
+            continue;
+          }
           neighbor.alive = false;
           neighbor.toughGirlWounded = false;
           killed.push(neighbor.name);
@@ -216,6 +266,16 @@ module.exports = function createEngine({ io, update }) {
       }
       if (!hunterQueue.length) {
         const partner = room.players.find(p => room.lovers.includes(p.id) && p.alive);
+        if (!partner) break;
+        // A ward whose own death was just negated in this same resolution
+        // does not immediately die of a broken heart from a lover who
+        // died in the same batch — the heal covers that resolution.
+        if (savedThisResolution.has(partner.id)) break;
+        if (guardianSave(partner, 'Broken heart (lover died)')) {
+          partner.toughGirlWounded = false;
+          update(room);
+          continue;
+        }
         partner.alive = false;
         partner.toughGirlWounded = false;
         killed.push(partner.name);
@@ -242,6 +302,11 @@ module.exports = function createEngine({ io, update }) {
       room.step = null;
       const target = room.players.find(p => p.id === targetId && p.alive);
       if (!target) continue;
+      if (guardianSave(target, `Hunter shot (${hunter.name})`)) {
+        target.toughGirlWounded = false;
+        update(room);
+        continue;
+      }
       target.alive = false;
       target.toughGirlWounded = false;
       killed.push(target.name);
@@ -276,12 +341,24 @@ module.exports = function createEngine({ io, update }) {
     const gen = room.gen || 0;
     const stale = () => (room.gen || 0) !== gen;
     Object.assign(room, { phase: 'night', step: null, nomination: null, nominations: [], lastVote: null, picks: {},
-      nightDeaths: [], nightSave: false, silencedId: null, silences: [], drainedId: null, drainedIds: [], protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
+      nightDeaths: [], nightSave: false, silencedId: null, silences: [], drainedId: null, drainedIds: [], distractions: [], protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
       nightNumber: (room.nightNumber || 0) + 1 });
+    assignGuardianWards(room);
     recordPublicEvent(room, `Night ${room.nightNumber} begins.`);
     update(room);
     emitSound(room, 'night');
     await say(room, 'Night falls. Everyone, close your eyes.');
+    // The Distractor is called FIRST every night, ahead of the pack,
+    // Cupid, and the Vyshnanator, so the distraction is in place before
+    // anyone else acts. Called even after the holder dies, like every
+    // selected power, so the prompt sequence leaks nothing.
+    if (room.settings.powers.distractor) {
+      const awake = living(room).some(p => p.power === 'distractor' && !p.isVyshnanator);
+      recordSecret(room, `Night ${room.nightNumber}: Distractor were called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
+      await runStep(room, 'distractor', POWERS.distractor.wake,
+        POWERS.distractor.sleep, awake);
+      if (stale()) return;
+    }
     const firstNightNoKill = room.nightNumber === 1 && room.settings.firstNightKill === false;
     if (firstNightNoKill) {
       room.wolfReady = {};
@@ -302,7 +379,7 @@ module.exports = function createEngine({ io, update }) {
     // still called every night after its holder dies, so the prompt
     // sequence never leaks who is gone.
     const order = Object.keys(POWERS)
-      .filter(id => !POWERS[id].passive && room.settings.powers[id])
+      .filter(id => id !== 'distractor' && !POWERS[id].passive && room.settings.powers[id])
       .sort((a, b) => POWERS[a].nightOrder - POWERS[b].nightOrder);
     if (room.settings.masons && room.nightNumber === 1) {
       await runAutomaticStep(room, 'masons',
@@ -338,6 +415,19 @@ module.exports = function createEngine({ io, update }) {
       if (stale()) return;
     }
 
+    if (room.settings.powers.silversmith) {
+      // Last step of the night, after the Pied Piper. Called every night
+      // the Silversmith is in the deck — bullet live, spent, lost with a
+      // dead holder, or never given — so the call leaks nothing.
+      const awake = living(room).some(p => !isDrained(room, p) &&
+        room.silverBullets?.some(b => !b.spent && b.holderId === p.id));
+      recordSecret(room, `Night ${room.nightNumber}: Silver bullet holder was called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
+      await runStep(room, 'silverbullet',
+        'Silver bullet holder, open your eyes.',
+        'Silver bullet holder, close your eyes.', awake);
+      if (stale()) return;
+    }
+
     const extraNightDeaths = room.nightDeaths || [];
     const protectedFromWolves = !!victim && (room.protectedIds?.includes(victim.id) || room.protectedId === victim.id);
     if (protectedFromWolves)
@@ -367,7 +457,24 @@ module.exports = function createEngine({ io, update }) {
       victim.allegiance = 'werewolf';
       recordSecret(room, `Night ${room.nightNumber}: The wolves attacked Cursed ${victim.name}, who turned into a werewolf instead of dying.`);
     }
+    // Village Drunk penalty: reported for talking during the day, dies
+    // tonight. It is a rules penalty, not an attack — the Witch's blanket
+    // save and the Bodyguard do not prevent it (like the Tough Girl's
+    // delayed death). Listed first so the dawn message names the Drunk
+    // even if the wolves also picked them.
+    const drunkDeaths = (room.drunkDeathsDue || [])
+      .filter(d => d.dueNight === room.nightNumber)
+      .map(d => room.players.find(p => p.id === d.id && p.alive))
+      .filter(Boolean)
+      .map(p => ({ id: p.id, cause: 'Village Drunk talked',
+        message: `${p.name} was the Village Drunk and died for talking.` }));
+    if (drunkDeaths.length) {
+      room.drunkDeathsDue = room.drunkDeathsDue
+        .filter(d => d.dueNight !== room.nightNumber);
+      recordSecret(room, `Night ${room.nightNumber}: The Village Drunk penalty claimed ${drunkDeaths.map(d => room.players.find(p => p.id === d.id)?.name).join(', ')}.`);
+    }
     const nightDeaths = [
+      ...drunkDeaths,
       ...(room.nightSave ? [] : [
         ...(newlyWounded || protectedFromWolves || cursedTurns || wolvesSick || !victim ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
         ...extraNightDeaths,
@@ -379,6 +486,10 @@ module.exports = function createEngine({ io, update }) {
       room.knightRevenge.dueNight = room.nightNumber + 1;
       recordSecret(room, `Night ${room.nightNumber}: The Witch's save postponed the Knight's rusty sword.`);
     }
+    const guardianWillSaveVictim = !!victim && !room.nightSave &&
+      nightDeaths.some(death => death.id === victim.id && death.cause === 'Werewolf attack') &&
+      room.players.some(p => p.power === 'guardianangel' &&
+        p.guardianWardId === victim.id && !p.guardianHealUsed);
     if (!room.nightSave && room.knightRevenge?.dueNight === room.nightNumber) {
       const target = room.players.find(p => p.id === room.knightRevenge.targetId && p.alive);
       if (target) {
@@ -388,7 +499,7 @@ module.exports = function createEngine({ io, update }) {
       }
       room.knightRevenge = null;
     }
-    if (!room.nightSave && !protectedFromWolves && victim?.power === 'knight' &&
+    if (!room.nightSave && !protectedFromWolves && !guardianWillSaveVictim && victim?.power === 'knight' &&
         nightDeaths.some(death => death.id === victim.id && death.cause === 'Werewolf attack')) {
       const circle = living(room).sort((a, b) => a.seat - b.seat);
       const index = circle.indexOf(victim);
@@ -404,7 +515,7 @@ module.exports = function createEngine({ io, update }) {
         recordSecret(room, `Night ${room.nightNumber}: Shovdog Millionaire ${victim.name} was killed by the werewolves; the rusty sword will claim ${revengeTarget.name} after the following night.`);
       }
     }
-    if (!room.nightSave && victim?.power === 'diseased' &&
+    if (!room.nightSave && !guardianWillSaveVictim && victim?.power === 'diseased' &&
         nightDeaths.some(death => death.id === victim.id && death.cause === 'Werewolf attack')) {
       room.wolvesSickDue = room.nightNumber + 1;
       recordSecret(room, `Night ${room.nightNumber}: The wolves ate Diseased ${victim.name} and will be too sick to kill the following night.`);
@@ -444,12 +555,14 @@ module.exports = function createEngine({ io, update }) {
       const news = killed.length
         ? `${killed.join(' and ')} ${killed.length === 1 ? 'was' : 'were'} killed in the night.`
         : 'No one died in the night.';
+      const guardianNews = (room.lastGuardianSaves || [])
+        .map(save => `A guardian angel saved ${save.wardName}.`).join(' ');
       emitSound(room, 'dawn');
       if (growl) emitSound(room, 'bear');
       const bearNews = bearInGame ? (growl ? 'The Bear growls.' : 'No Bear growl is heard.') : '';
       const silencedNews = silencedPlayers.map(s => `${s.name} is silenced and cannot speak or vote today.`).join(' ');
       const markedNews = markedPlayers.map(m => `The Raven marked ${m.name}. Votes against them count double today.`).join(' ');
-      await say(room, `Everyone, open your eyes. ${news} ${bearNews} ${silencedNews} ${markedNews} ${room.winner || ''}`);
+      await say(room, `Everyone, open your eyes. ${news} ${guardianNews} ${bearNews} ${silencedNews} ${markedNews} ${room.winner || ''}`);
     });
   }
 
@@ -501,6 +614,8 @@ module.exports = function createEngine({ io, update }) {
     }
     const tannerVotedOut = target.allegiance === 'tanner';
     await resolveDeaths(room, [{ id: target.id, cause: 'Village vote', message: false }], async killed => {
+      if ((room.lastGuardianSaves || []).some(save => save.wardId === target.id))
+        voteRecord.guardianSaved = true;
       // The two-per-day limit caps TOTAL deaths: every chain death
       // (Terrorist, Hunter, lover) counts. A chain may exceed two, but
       // once it completes the day is over — no further deaths allowed.

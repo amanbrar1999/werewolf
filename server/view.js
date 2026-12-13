@@ -34,20 +34,21 @@ module.exports = function createView(io) {
       witchUsed: me.power === 'witch' ? !!me.witchUsed : undefined,
       lastProtected: me.power === 'bodyguard' ? me.lastProtectedId : undefined,
       lastSilenced: me.power === 'silencer' ? me.lastSilencedId : undefined,
+      lastDistracted: me.power === 'distractor' ? me.lastDistractedId : undefined,
       cutthroatUsed: me.power === 'cutthroat' ? !!me.cutthroatUsed : undefined,
       binibroUsed: me.power === 'binibro' ? !!me.binibroUsed : undefined,
       binillionaireUsed: me.power === 'binillionaire' ? !!me.binillionaireUsed : undefined,
       bribed: room.nomination?.bribedBy === me.id || undefined,
       masons: me.allegiance === 'mason' && room.masonsRevealed ? room.masons.filter(id => id !== me.id) : undefined,
       tannerId: me.power === 'shyamster' ? room.players.find(p => p.allegiance === 'tanner')?.id : undefined,
-      mediumMessages: me.power === 'medium' ? me.mediumMessages || [] : undefined,
-      mediumSignalSeq: me.power === 'medium' ? me.mediumSignalSeq || 0 : undefined,
-      mediumSubmission: !me.alive && room.phase === 'night' && room.step === 'medium'
-        ? (room.mediumSubmissions || []).find(
-            x => x.night === room.nightNumber && x.fromId === me.id) || undefined
-        : undefined,
+      guardianWardId: me.power === 'guardianangel' ? me.guardianWardId || undefined : undefined,
+      guardianHealUsed: me.power === 'guardianangel' ? !!me.guardianHealUsed : undefined,
+      guardianSavedCount: me.guardianSavedCount || undefined,
       foxLost: me.power === 'fox' ? !!me.foxLost : undefined,
       shyamsterUsed: me.power === 'nightsoothsayer' ? !!me.shyamsterUsed : undefined,
+      silversmithGiven: me.power === 'silversmith' ? !!me.silversmithGiven : undefined,
+      silverBulletCount: room.silverBullets?.some(b => b.holderId === me.id)
+        ? room.silverBullets.filter(b => b.holderId === me.id && !b.spent).length : undefined,
       vyshnanated: me.vyshnanated || undefined,
       charmed: room.charmed?.includes(me.id) || undefined,
       charmCount: room.charmCounts?.[me.id] || undefined,

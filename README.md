@@ -62,6 +62,9 @@ too. The exceptions are noted.
 
 | Power | What it does |
 | --- | --- |
+| **Distractor** | Villager only. Called first each night: distract one player (never the same twice in a row). If they use a targeted night action tonight, it affects you instead — and they aren't told. The wolf pack kill, the White Wolf hunt, and Cupid's lovers cannot be distracted. |
+| **Silversmith** | Villager only. Night one, give another player a silver bullet; the holder is called last every night and may shoot one player (one shot ever, anonymous) or hold. A distracted holder's shot lands on the Distractor. |
+| **Village Drunk** | Villager only. May only gesture and make noises during the day; if the leader reports they talked, they die the following night. |
 | **Cupid** | First night only: choose two lovers, yourself included. The lovers learn who each other are. If one lover dies, the other dies of a broken heart. If the lovers are the last two players standing, they win together, whatever their allegiances — even a Werewolf and a Villager. |
 | **Seer** | Each night, check one player and learn only whether they're a werewolf. |
 | **Soothsayer** | First night only: pick two players and learn whether they're on the same side — werewolf or not werewolf (Tanner, Minion, and Pied Piper count as not werewolf). |
@@ -85,7 +88,7 @@ too. The exceptions are noted.
 | **Knight with the Rusty Sword** | If the werewolves kill you, the nearest werewolf beside you dies at dawn after the following night. |
 | **White Wolf** | Werewolf only. Every second night, may kill another werewolf. Wins alone as the last player standing. |
 | **Kamikaze Wolf** | Werewolf-only. If the Seer checks them, both die that night. |
-| **Medium** | Villager only. Each night the dead may signal you one gesture (👉 👍 👎 🐺 ⚠️ ❤️ 🤷) and point at a living player. You see who signaled what, live and in your hand history — but you cannot reply. |
+| **Guardian Angel** | Villager only. Secretly assigned a random other villager-side ward at the deal. One automatic heal negates the ward's first death from any cause (only the ward is saved). If the ward is alive at the end, the Guardian Angel additionally wins, even if dead; a draw grants no Guardian win. |
 
 ## Development
 
