@@ -49,9 +49,12 @@ export function Lobby({ g }) {
   const powerCardCount = selectedPowers.length;
   const wolfOnlyPowerCount = selectedPowers.filter(power => roleInfo[power.id]?.wolfOnly).length;
   const wolfOnlyNeedsWerewolves = wolfOnlyPowerCount > wolves;
+  const villagerSide = count - wolves - tanners - minions - piedpiper;
+  const guardianNeedsWard = Boolean(settings.powers.guardianangel) && villagerSide < 2;
   const canDeal = count >= 4 && wolves >= 1 &&
     wolves + tanners + minions + piedpiper + masons <= count &&
-    wolves < count - wolves && !wolfOnlyNeedsWerewolves && powerCardCount <= count - piedpiper;
+    wolves < count - wolves && !wolfOnlyNeedsWerewolves && !guardianNeedsWard &&
+    powerCardCount <= count - piedpiper;
   const deckCount = wolves + tanners + minions + piedpiper + masons + villagers;
 
   const changeRole = (id, delta) => {
@@ -121,6 +124,7 @@ export function Lobby({ g }) {
             : wolves < 1 ? 'Choose at least one werewolf.'
             : wolves + tanners + minions + piedpiper + masons > count ? 'There are more allegiance cards than players.'
             : wolfOnlyNeedsWerewolves ? 'Add one Werewolf for each wolf-only power.'
+            : guardianNeedsWard ? 'The Guardian Angel needs another Villager or Mason to guard — add a villager-side card.'
             : powerCardCount > count - piedpiper ? (piedpiper
               ? 'The Pied Piper gets no additional power — remove a power card or add a player.'
               : 'There are more power cards than players.')
