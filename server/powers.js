@@ -1,3 +1,4 @@
+const { randomInt } = require('crypto');
 const { recordSecret } = require('./log');
 const { living, readsWerewolf } = require('./util');
 
@@ -47,6 +48,7 @@ const POWERS = {
         if (!eligible) copied = null;
       }
       actor.vyshnanated = copied || 'none';
+      if (copied === 'guardianangel') assignGuardianWard(room, actor);
       actor.isVyshnanator = true;
       if (copied) actor.power = copied;
       actor.seen = copied
@@ -251,6 +253,40 @@ const POWERS = {
   cursed: {
     name: 'Cursed', passive: true, allegiance: 'villager',
   },
+  guardianangel: {
+    // Passive: the ward is assigned at the deal (or when copied) and the
+    // heal triggers automatically on the ward's first death. Wake/sleep
+    // lines exist for narrator-clip completeness like other passives;
+    // passive powers are never called at night.
+    name: 'Guardian Angel', nightOrder: 95, passive: true, allegiance: 'villager',
+    wake: 'Guardian Angel, open your eyes and learn who you are guarding.',
+    sleep: 'Guardian Angel, close your eyes.',
+  },
 };
 
-module.exports = { POWERS };
+// Assign a Guardian Angel a random other villager-side ward (Villager or
+// Mason allegiance at assignment time). The Guardian privately knows the
+// ward; nobody else learns the pairing until the game ends (or they die
+// and spectate). Returns the ward, or null if no eligible ward exists.
+function assignGuardianWard(room, guardian) {
+  if (guardian.guardianWardId) {
+    return room.players.find(p => p.id === guardian.guardianWardId) || null;
+  }
+  const pool = room.players.filter(p => p !== guardian &&
+    ['villager', 'mason'].includes(p.allegiance));
+  if (!pool.length) return null;
+  const ward = pool[randomInt(pool.length)];
+  guardian.guardianWardId = ward.id;
+  guardian.guardianHealUsed = false;
+  recordSecret(room,
+    `Key moment: Guardian Angel ${guardian.name} was assigned to guard ${ward.name}.`,
+    { key: true });
+  return ward;
+}
+
+function assignGuardianWards(room) {
+  for (const guardian of room.players.filter(p => p.power === 'guardianangel'))
+    assignGuardianWard(room, guardian);
+}
+
+module.exports = { POWERS, assignGuardianWard, assignGuardianWards };

@@ -130,6 +130,7 @@ class Game {
       foxLost: false, princeRevealed: false, shyamsterUsed: false,
       isVyshnanator: false, vyshnanated: null, lastProtectedId: null,
       lastSilencedId: null, lastPiperNight: null,
+      guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0,
       ...(opts.playerFields?.[p.name] || {}),
     }));
     room.masons = room.players.filter(p => p.allegiance === 'mason').map(p => p.id);

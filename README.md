@@ -85,6 +85,7 @@ too. The exceptions are noted.
 | **Knight with the Rusty Sword** | If the werewolves kill you, the nearest werewolf beside you dies at dawn after the following night. |
 | **White Wolf** | Werewolf only. Every second night, may kill another werewolf. Wins alone as the last player standing. |
 | **Kamikaze Wolf** | Werewolf-only. If the Seer checks them, both die that night. |
+| **Guardian Angel** | Villager only. Secretly assigned a random other villager-side ward at the deal. One automatic heal negates the ward's first death from any cause (only the ward is saved). If the ward is alive at the end, the Guardian Angel additionally wins, even if dead; a draw grants no Guardian win. |
 
 ## Development
 

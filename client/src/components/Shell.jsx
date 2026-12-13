@@ -50,6 +50,7 @@ function RoleReference({ g }) {
             ['First night', 'Werewolves recognize their pack and do not kill (unless the lobby toggle allows it). The Witch may still kill on night one.'],
             ['Detectors', 'Every check is binary: werewolf or not. Lycan reads as werewolf; ' + g.roleName('vytlingwolf') + ', Minion, Tanner, Piper, and Masons read as not.'],
             ['Masons', 'You cannot claim to be a Mason. Nobody may say "Mason" out loud during the day or a vote — the party leader reports whoever does. A Mason who says it dooms all Masons; anyone else dies alone.'],
+            ['Guardian Angel', 'Villager-only. Secretly assigned a random other Villager/Mason ward at the deal. One automatic heal negates the ward\'s first death from any cause (vote, night kill, explosion, Hunter, broken heart) — only the ward is saved, the rest of a chain still dies, and the public line never names the Guardian. The heal works even if the Guardian is dead. If the ward is alive at game end, the Guardian additionally wins whatever faction won, even if dead; a draw grants no Guardian win.'],
             ['Leader recovery', 'The party leader can restart or end the game in any phase, even mid-night.'],
           ].map(([title, text]) => (
             <div className="role-entry" key={title}>

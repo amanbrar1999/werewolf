@@ -50,6 +50,8 @@ export const NARRATOR_CLIPS = {
   "Silencer, close your eyes.": "silencer-close-your-eyes.mp3",
   "Raven, open your eyes and choose someone to mark.": "raven-open-your-eyes-and-choose-someone-to-mark.mp3",
   "Raven, close your eyes.": "raven-close-your-eyes.mp3",
+  "Guardian Angel, open your eyes and learn who you are guarding.": "guardian-angel-open-your-eyes-and-learn-who-you-are-guarding.mp3",
+  "Guardian Angel, close your eyes.": "guardian-angel-close-your-eyes.mp3",
   "Night falls. Everyone, close your eyes.": "night-falls-everyone-close-your-eyes.mp3",
   "Werewolves, open your eyes and recognize your pack. There is no kill on the first night. Tap ready when you know your pack.": "werewolves-open-your-eyes-and-recognize-your-pack-there-is-n.mp3",
   "Werewolves, open your eyes and choose a victim.": "werewolves-open-your-eyes-and-choose-a-victim.mp3",
