@@ -13,7 +13,10 @@
 //   * public: seats, alive, ready, silenced (day), prince reveal,
 //     promised-prince power+allegiance (only after vote survival), raven
 //     marks, settings/deck composition, public log, dayEliminations,
-//     bribeActive (anonymous), nomination target/by/cast count
+//     bribeActive (anonymous), nomination target/by/cast count, and —
+//     only while ballots are open — hasVoted for eligible (living,
+//     non-silenced) voters: who has voted is public, never the choice,
+//     its weight, or the briber
 function checkStateInvariants(room, state, violations) {
   const me = room.players.find(p => p.id === state.me?.id);
   if (!me) { violations.push('state emitted for unknown player'); return; }
@@ -94,6 +97,24 @@ function checkStateInvariants(room, state, violations) {
     if (p.pick !== undefined && !(me.allegiance === 'werewolf' && state.step === 'wolves'))
       bad(`wolf pick of ${p.name} leaked outside wolves step`);
     if (p.alive !== truth.alive) bad(`alive flag wrong for ${p.name}`);
+    // hasVoted: boolean ballot-cast status for eligible voters, only
+    // while voting is started; absent in defense/day/night, and never
+    // on dead or silenced players. It must match the server ballot box
+    // exactly and carry no choice/weight/briber side channel.
+    const silencedTruth = (room.silences?.some(s => s.id === truth.id) ||
+      room.silencedId === truth.id) && ['day', 'vote'].includes(state.phase);
+    const ballotsOpen = state.phase === 'vote' && room.nomination?.started;
+    if (p.hasVoted !== undefined) {
+      if (!ballotsOpen) bad(`hasVoted for ${p.name} leaked outside open voting`);
+      else if (!truth.alive || silencedTruth)
+        bad(`hasVoted set on ineligible ${p.name}`);
+      else if (p.hasVoted !== (truth.id in room.nomination.votes))
+        bad(`hasVoted wrong for ${p.name}`);
+    } else if (ballotsOpen && truth.alive && !silencedTruth) {
+      bad(`hasVoted missing for eligible ${p.name} during open voting`);
+    }
+    if (p.vote !== undefined || p.voteWeight !== undefined || p.bribed !== undefined)
+      bad(`ballot choice/weight/bribe flag for ${p.name} leaked`);
   }
 
   // Public log must never name a secret action. (Deaths/votes/marks are
