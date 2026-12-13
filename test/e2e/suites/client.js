@@ -137,6 +137,25 @@ test('client', 'narrator clips cover every wake/sleep line in both name modes', 
         `${id}: clip ${file} missing/trivial in pack`);
     }
   }
+  // Every night-step reminder line (active powers + wolves/Masons/Piper)
+  // has a clip in both name modes, so reminders never fall back to TTS.
+  const { STEP_REMINDERS } = require('../../../server/powers');
+  const reminderLines = [...Object.values(STEP_REMINDERS)];
+  for (const [id, power] of Object.entries(POWERS)) {
+    if (power.passive || !power.wake) continue;
+    assert.ok(power.reminder, `${id}: active power has no reminder line`);
+    reminderLines.push(power.reminder);
+  }
+  for (const line of reminderLines) {
+    for (const variant of [line, applyVanillaText(line)]) {
+      const file = NARRATOR_CLIPS[variant];
+      assert.ok(file, `no narrator clip for reminder "${variant}"`);
+      const bytes = Buffer.from(pack[file] || '', 'base64');
+      assert.ok(bytes.length > 1000 && (bytes[0] === 0xff || bytes.toString('latin1',0,3) === 'ID3'),
+        `reminder clip ${file} missing/trivial in pack`);
+    }
+    assert.ok(narratorSegments(line)[0].clip, `reminder "${line}" does not resolve to a clip`);
+  }
   // The Vyshnanator wake line is identical every night (copy vs stolen
   // ability must be indistinguishable) in both name modes.
   assert.equal(POWERS.vyshnanator.wake,

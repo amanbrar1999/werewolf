@@ -53,3 +53,80 @@ test('timing', 'prompt pause jitter is proportional and preserves 0', () => {
   assert.ok(new Set(samples).size > 100, 'prompt pause looks fixed');
   assert.equal(jitteredPause(0, rand), 0);
 });
+
+// Night-step reminders: every REMINDER_MS (30s in production) the narrator
+// re-prompts the active role while its step is still open. Tests shrink
+// the interval via the env override the engine reads per step.
+const { Game, seat, villagers } = require('../harness');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function withReminderMs(ms, fn) {
+  const saved = process.env.REMINDER_MS;
+  process.env.REMINDER_MS = String(ms);
+  try { return await fn(); }
+  finally {
+    if (saved == null) delete process.env.REMINDER_MS;
+    else process.env.REMINDER_MS = saved;
+  }
+}
+
+test('timing', 'reminder interval defaults to 30s and honors REMINDER_MS', async () => {
+  const g = Game.create([seat('werewolf'), ...villagers(4)]);
+  const saved = process.env.REMINDER_MS;
+  delete process.env.REMINDER_MS;
+  try {
+    assert.equal(g.engine.reminderMs(), 30000);
+    process.env.REMINDER_MS = '1234';
+    assert.equal(g.engine.reminderMs(), 1234);
+    process.env.REMINDER_MS = '0';
+    assert.equal(g.engine.reminderMs(), 0, '0 disables reminders');
+  } finally {
+    if (saved == null) delete process.env.REMINDER_MS;
+    else process.env.REMINDER_MS = saved;
+  }
+});
+
+test('timing', 'reminder repeats while a night step blocks, resets on step change, stops after resolve', async () => {
+  await withReminderMs(30, async () => {
+    const g = Game.create([seat('werewolf'), seat('villager', 'seer'), ...villagers(4)]);
+    const count = line => g.saysOf('P1').filter(s => s === line).length;
+    for (const c of g.clients) g.act(c.name, 'ready');
+    await g.waitStep('wolves');
+    await wait(115);
+    assert.ok(count('Werewolves, choose a victim.') >= 2,
+      `wolves reminder did not repeat: ${JSON.stringify(g.saysOf('P1'))}`);
+    // Every player hears the broadcast; narrator toggle decides speaking.
+    assert.equal(g.saysOf('P3').filter(s => s === 'Werewolves, choose a victim.').length,
+      count('Werewolves, choose a victim.'));
+    g.act('P1', 'pick', { targetName: 'P4' });
+    await g.waitStep('seer');
+    const wolfReminders = count('Werewolves, choose a victim.');
+    await wait(115);
+    assert.equal(count('Werewolves, choose a victim.'), wolfReminders,
+      'wolves reminder kept firing after the step resolved');
+    assert.ok(count('Seer, make your choice.') >= 2,
+      'seer reminder did not start fresh on the new step');
+    g.act('P2', 'power', { targetName: 'P1' });
+    g.act('P2', 'done');
+    await g.waitPhase('day');
+    const total = count('Werewolves, choose a victim.') + count('Seer, make your choice.');
+    await wait(80);
+    assert.equal(count('Werewolves, choose a victim.') + count('Seer, make your choice.'),
+      total, 'reminder fired during the day');
+    g.assertNoViolations();
+  });
+});
+
+test('timing', 'no reminder for auto-advancing absent-role steps', async () => {
+  await withReminderMs(200, async () => {
+    // Seer selected in setup but dealt to nobody: the step is still called
+    // (prompt sequence must not leak) but auto-advances, so no reminder.
+    const g = Game.create([seat('werewolf'), ...villagers(5)],
+      { extraPowers: ['seer'] });
+    await g.runNight({ wolfTarget: 'P3' });
+    assert.ok(g.saysOf('P1').some(s => /Seer, open your eyes/.test(s)),
+      'absent seer step was not called');
+    assert.ok(!g.saysOf('P1').includes('Seer, make your choice.'),
+      'reminder fired for an auto-advancing step');
+    g.assertNoViolations();
+  });
+});
