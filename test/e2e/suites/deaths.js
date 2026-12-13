@@ -320,3 +320,86 @@ test('deaths', 'vishvegas: once, day only, random victim incl. possibly self, ca
   }
   assert.ok(selfHits > 0, 'wheel never landed on spinner in 40 spins (suspicious)');
 });
+
+test('deaths', 'narrator announces daytime kills with victim and public cause', async () => {
+  const said = g => g.saysOf('P1').join('\n');
+  // Cutthroat: victim + cause, striker not named (matches public log).
+  const g = Game.create([seat('werewolf'), seat('villager', 'cutthroat'),
+    ...villagers(5)], { phase: 'day', nightNumber: 1 });
+  g.act('P2', 'cutthroat', { targetName: 'P3' });
+  await g.waitFor(x => !x.player('P3').alive, 'cutthroat death');
+  assert.match(said(g), /P3 was killed by the Cutthroat\./);
+  assert.ok(!g.saysOf('P1').some(s => /P2/.test(s) && /Cutthroat/.test(s)),
+    'announcement named the striker, who is not public');
+  // Every player hears it exactly once, then the death story follows.
+  assert.match(g.saysOf('P4').join('\n'), /P3 was killed by the Cutthroat\./);
+  const lines = g.saysOf('P1');
+  const at = lines.findIndex(x => /P3 was killed by the Cutthroat\./.test(x));
+  assert.equal(lines.filter(x => /P3 was killed by the Cutthroat\./.test(x)).length, 1,
+    'day kill announced more than once');
+  assert.match(lines[at + 1] || '', /P3/, 'death story did not follow the announcement');
+  g.assertNoViolations();
+
+  // Vishvegas spin death.
+  const g2 = Game.create([seat('werewolf'), seat('werewolf'),
+    seat('villager', 'binibro'), ...villagers(5)],
+    { phase: 'day', nightNumber: 1 });
+  g2.act('P3', 'binibro');
+  await g2.waitFor(x => x.deadNames().length >= 1, 'wheel death');
+  const victim = g2.deadNames()[0];
+  assert.match(said(g2), new RegExp(`${victim} was taken by the Vishvegas's wheel\\.`));
+  g2.assertNoViolations();
+
+  // Mason word: both Masons announced.
+  const g3 = Game.create([seat('werewolf'), seat('mason'), seat('mason'),
+    ...villagers(5)], { phase: 'day', nightNumber: 1 });
+  g3.act('P1', 'saidMason', { targetName: 'P2' });
+  await g3.waitFor(x => !x.player('P2').alive && !x.player('P3').alive, 'mason deaths');
+  assert.match(said(g3), /P2 died for saying "Mason"\. P3 died for saying "Mason"\./);
+  g3.assertNoViolations();
+});
+
+test('deaths', 'narrator announces vote outcome, chains, and drunk penalty at dawn', async () => {
+  const said = g => g.saysOf('P1').join('\n');
+  // Vote elimination + Terrorist chain in one announcement.
+  const g = Game.create([seat('werewolf'), seat('villager', 'terrorist'),
+    ...villagers(6)], { phase: 'day', nightNumber: 1 });
+  await g.voteOut('P3');
+  assert.match(said(g), /P3 was voted out\./);
+  const g2 = Game.create([seat('werewolf'), seat('werewolf'),
+    seat('villager', 'terrorist'), ...villagers(6)],
+    { phase: 'day', nightNumber: 1 });
+  await g2.voteOut('P3');
+  assert.match(said(g2),
+    /P3 was voted out\. P2 was caught in P3's explosion\. P4 was caught in P3's explosion\./);
+  // Failed vote is announced too.
+  const g3 = Game.create([seat('werewolf'), ...villagers(6)],
+    { phase: 'day', nightNumber: 1 });
+  await g3.voteOut('P3', ['P2']);
+  assert.ok(g3.player('P3').alive);
+  assert.match(said(g3), /P3 survived the vote\./);
+  // Village Drunk penalty: named aloud in the dawn announcement.
+  const g4 = Game.create([seat('werewolf'), seat('villager', 'villagedrunk'),
+    ...villagers(5)], { phase: 'day', nightNumber: 1 });
+  g4.act('P1', 'drunkTalked', { targetName: 'P2' });
+  assert.ok(!/Village Drunk/.test(said(g4)), 'report itself announced the drunk');
+  await g4.runNight({ wolfTarget: 'P5' });
+  assert.match(said(g4),
+    /Everyone, open your eyes\..*P2 was the Village Drunk and died for talking\./);
+  g.assertNoViolations(); g2.assertNoViolations();
+  g3.assertNoViolations(); g4.assertNoViolations();
+});
+
+test('deaths', 'narrator announces a daytime guardian save (no death, no story)', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'cutthroat'),
+    seat('villager'), seat('villager', 'guardianangel'), ...villagers(4)],
+    { phase: 'day', nightNumber: 1 });
+  g.player('P4').guardianWardId = g.player('P3').id;
+  g.act('P2', 'cutthroat', { targetName: 'P3' });
+  await g.waitFor(x => x.saysOf('P1').some(t => /guardian angel saved P3/.test(t)),
+    'guardian save announcement');
+  assert.ok(g.player('P3').alive);
+  assert.ok(!g.saysOf('P1').some(t => /P3 was killed by the Cutthroat/.test(t)),
+    'saved ward announced as killed');
+  g.assertNoViolations();
+});

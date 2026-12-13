@@ -4,6 +4,7 @@
 // Lines not listed here (dynamic announcements with player names) fall
 // back to device text-to-speech, sentence by sentence.
 export const NARRATOR_CLIPS = {
+  "Awaiting votes.": "awaiting-votes.mp3",
   "Distractor, open your eyes and choose someone to distract.": "distractor-open-your-eyes-and-choose-someone-to-distract.mp3",
   "Distractor, close your eyes.": "distractor-close-your-eyes.mp3",
   "Seer, open your eyes and choose someone to check.": "seer-open-your-eyes-and-choose-someone-to-check.mp3",

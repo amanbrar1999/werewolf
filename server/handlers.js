@@ -5,7 +5,7 @@ const { shuffle, living, wolves, isSilenced, areAdjacent, isDrained, pushLog } =
 
 // Socket handlers: joining/reconnecting and every player action.
 module.exports = function registerHandlers({ io, rooms, update, engine }) {
-  const { night, resolveVote, resolveDeaths, announceDeathStories, checkWin, revealGameSummary, emitSound } = engine;
+  const { night, resolveVote, resolveDeaths, announceDeathStories, checkWin, revealGameSummary, emitSound, startVoteReminder } = engine;
 
   // Distractor redirect, resolved generically at action-target
   // resolution: a distracted actor's chosen target(s) land on the
@@ -618,6 +618,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         }
       } else if (type === 'startVote' && host && room.phase === 'vote' && n && !n.started) {
         n.started = true;
+        startVoteReminder(room);
         emitSound(room, 'vote-start');
         recordPublicEvent(room, `Day ${room.nightNumber}: The party leader opened the vote on ${room.players.find(p => p.id === n.target)?.name}.`);
       } else if (type === 'dismissVote' && host && room.phase === 'vote' && n && !n.started) {
