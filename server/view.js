@@ -76,6 +76,77 @@ module.exports = function createView(io) {
   };
 }
 
+// A revealed ballot breakdown with the target's cards stripped out. The
+// raw vote record (room.lastVote, log entries, voteHistory) carries
+// targetAllegiance/targetPower for the end-game summary; none of that may
+// reach a public spectator, even after the game ends.
+function publicVote(vote) {
+  if (!vote) return null;
+  const { day, target, nominatedBy, secondedBy, yes, no, weightedYes,
+    weightedTotal, ravenBonus, bribeBonus, passed, princeSurvived } = vote;
+  return { day, target, nominatedBy, secondedBy, yes, no, weightedYes,
+    weightedTotal, ravenBonus, bribeBonus, passed, princeSurvived };
+}
+
+// Public spectator / TV view: ONLY what the whole room already knows.
+// No seat, no cards, no private fields, and no player ids/tokens (players
+// are referenced by seat). This is deliberately a separate builder from
+// the per-player view above, never a filtered copy of it, so a new
+// private field added there cannot leak here by accident. The e2e
+// invariants deep-scan every spectator payload for forbidden keys.
+function spectatorView(room) {
+  const over = room.phase === 'over';
+  const seatOf = id => room.players.find(p => p.id === id)?.seat;
+  const silenced = p => (room.silences?.some(s => s.id === p.id) ||
+    room.silencedId === p.id) && ['day', 'vote'].includes(room.phase);
+  const n = room.nomination;
+  return {
+    spectator: true,
+    code: room.code, phase: room.phase,
+    // Only the name style is public dressing; deck composition stays off
+    // the TV so the payload carries no power/allegiance-shaped fields.
+    settings: { vanillaNames: !!room.settings?.vanillaNames },
+    nightNumber: room.nightNumber || 0,
+    dayEliminations: room.dayEliminations || 0,
+    // The last line the narrator spoke aloud to the whole room.
+    narratorPrompt: room.narratorPrompt || null,
+    hunterPending: !!room.pendingHunter,
+    winner: over ? room.winner : null,
+    players: [...room.players].sort((a, b) => a.seat - b.seat).map(p => ({
+      seat: p.seat, name: p.name, alive: p.alive, ready: !!p.ready,
+      leader: p === room.players[0],
+      silenced: silenced(p),
+      prince: p.princeRevealed || undefined,
+    })),
+    nominations: (room.nominations || []).map(x => ({
+      target: seatOf(x.target), by: seatOf(x.by) })),
+    nomination: n ? {
+      target: seatOf(n.target), by: seatOf(n.by),
+      secondedBy: seatOf(n.secondedBy), started: !!n.started,
+      cast: Object.keys(n.votes || {}).length,
+      eligible: living(room).filter(p => !silenced(p)).length,
+      bribeActive: !!n.bribedBy,
+    } : null,
+    lastVote: publicVote(room.lastVote),
+    // Raven mark is public at dawn, hidden during the night.
+    ravenMarks: room.phase === 'night' ? []
+      : [...new Set([...(room.ravenMarks || []),
+          ...(room.ravenMark ? [room.ravenMark] : [])])].map(seatOf),
+    log: (room.log || []).map(entry => typeof entry === 'string'
+      ? { text: entry }
+      : { text: entry.text,
+          ...(entry.vote ? { vote: publicVote(entry.vote) } : {}) }),
+    // End outcome is public; the card reveal and secret play-by-play are
+    // for seated players only, so the TV summary omits them entirely.
+    publicSummary: over ? {
+      winner: room.winner,
+      deaths: (room.timeline || []).map(d => ({
+        round: d.round, phase: d.phase, player: d.player, cause: d.cause })),
+      ballots: (room.voteHistory || []).map(publicVote),
+    } : undefined,
+  };
+}
+
 function update(room) {
   if (room.nomination) room.nomination.cast = Object.keys(room.nomination.votes).length;
   for (const p of room.players) {
@@ -85,7 +156,11 @@ function update(room) {
       bribedBy: undefined, bribeActive: !!room.nomination.bribedBy };
     io.to(p.socket).emit('state', v);
   }
+  if (room.spectators?.size) {
+    const v = spectatorView(room);
+    for (const socketId of room.spectators) io.to(socketId).emit('state', v);
+  }
 }
 
-  return { view, update };
+  return { view, spectatorView, update };
 };
