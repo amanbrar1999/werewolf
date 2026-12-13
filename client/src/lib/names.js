@@ -2,14 +2,15 @@ import { roleInfo } from './cards.js';
 
 // Friend-group pun names and their vanilla equivalents, toggled in setup.
 export const VANILLA_NAMES = {
-  seedhir: 'Double Seer',
+  distractor: 'Distractor',
   vyshnanator: 'Copycat', terrorist: 'Bomb',
   binibro: 'Roulette', binillionaire: 'Billionaire', shyamster: 'Tanner-Knower',
   vytlingwolf: "Wolf in Sheep's Clothing",
   knight: 'Knight with the Rusty Sword', villageidiot: 'Village Idiot',
+  medium: 'Medium',
+  guardianangel: 'Guardian Angel',
 };
 export const PUN_TEXT = [
-  [/Seedhir/g, 'Double Seer'],
   [/Vyshnanator/g, 'Copycat'],
   [/Terrorist/g, 'Bomb'], [/Vishvegas/g, 'Roulette'], [/Binillionaire/g, 'Billionaire'],
   [/Shyamster/g, 'Tanner-Knower'], [/Vampire/g, 'Vampire'],
