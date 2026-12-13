@@ -47,6 +47,18 @@ lobbies.
 6. When the game ends, every card is revealed along with a full play-by-play
    of everything that happened.
 
+### Watch on TV
+
+Got a spare screen? Open **Watch on TV** on the home page (or bookmark
+`?spectate=CODE` with your lobby code) on a TV, or AirPlay that tab to one.
+The spectator screen joins with just the lobby code — no seat, no cards —
+and shows only what the whole room already knows, in large type: the phase
+and round, who's alive, the ready check, nominations, the defense and vote
+(ballot count only, never the ballots), the public log, and the narrator's
+last line. It can join in any phase and can never act. Its narrator toggle
+defaults off so it doesn't double-speak with the party leader's device;
+flip it on if the TV should do the talking instead.
+
 ### Winning
 
 - **Villagers** win when no living werewolves remain.
@@ -63,9 +75,13 @@ too. The exceptions are noted.
 | Power | What it does |
 | --- | --- |
 | **Distractor** | Villager only. Called first each night: distract one player (never the same twice in a row). If they use a targeted night action tonight, it affects you instead — and they aren't told. The wolf pack kill, the White Wolf hunt, and Cupid's lovers cannot be distracted. |
+| **Silversmith** | Villager only. Night one, give another player a silver bullet; the holder is called last every night and may shoot one player (one shot ever, anonymous) or hold. A distracted holder's shot lands on the Distractor. |
+| **Village Drunk** | Villager only. May only gesture and make noises during the day; if the leader reports they talked, they die the following night. |
 | **Cupid** | First night only: choose two lovers, yourself included. The lovers learn who each other are. If one lover dies, the other dies of a broken heart. If the lovers are the last two players standing, they win together, whatever their allegiances — even a Werewolf and a Villager. |
 | **Seer** | Each night, check one player and learn only whether they're a werewolf. |
+| **Seedhir** (Double Seer) | Each night, check two other players and learn whether each is a werewolf — but exactly one of the two readings is incorrect, and you don't know which. |
 | **Soothsayer** | First night only: pick two players and learn whether they're on the same side — werewolf or not werewolf (Tanner, Minion, and Pied Piper count as not werewolf). |
+| **Mentalist** | Once per game, on any night you choose: pick two players and learn whether they're on the same side — werewolf or not werewolf. Like the Soothsayer, but you choose the night. |
 | **Masons** | Villager-only, always dealt as a pair. The two Masons learn each other's identity on the first night. Nobody may say "Mason" out loud: self-report with the button if you do — a Mason saying it kills both Masons, anyone else dies alone. |
 | **Fox** | Each night, learn if a player or either living neighbor is a werewolf. If none of them is, the power is spent. |
 | **Bodyguard** | Each night, protect one player from the werewolves — yourself included, but never the same person two nights in a row. If the wolves pick your protected player, they survive the night. |
@@ -80,12 +96,15 @@ too. The exceptions are noted.
 | **Raven** | Each night, mark a player. Votes against them count double the next day, and the mark is public. |
 | **Cursed** | Villager only. If the werewolves attack you, you turn into a werewolf instead of dying. |
 | **Prince** | The first time the village votes you out, you survive and are publicly revealed. The second time, you die. |
+| **Prince that was Promised** | Like the Prince — but when you survive that first vote, your allegiance is publicly revealed too. Nothing is revealed before then. The second time, you die. |
 | **Lycan** | Villager only. The Seer reads you as a werewolf, the Bear growls at you, and the Fox smells wolf on you — but you're a villager. |
 | **Pacifist** | Always votes no to eliminate the nominated player. Can land on any allegiance. |
 | **Village Idiot** | Always votes yes to eliminate the nominated player. Can land on any allegiance. |
 | **Knight with the Rusty Sword** | If the werewolves kill you, the nearest werewolf beside you dies at dawn after the following night. |
 | **White Wolf** | Werewolf only. Every second night, may kill another werewolf. Wins alone as the last player standing. |
 | **Kamikaze Wolf** | Werewolf-only. If the Seer checks them, both die that night. |
+| **Medium** | Villager only. Each night the dead may signal you one gesture (👉 👍 👎 🐺 ⚠️ ❤️ 🤷) and point at a living player. You see who signaled what, live and in your hand history — but you cannot reply. |
+| **Guardian Angel** | Villager only. Secretly assigned a random other villager-side ward at the deal. One automatic heal negates the ward's first death from any cause (only the ward is saved). If the ward is alive at the end, the Guardian Angel additionally wins, even if dead; a draw grants no Guardian win. |
 
 ## Development
 

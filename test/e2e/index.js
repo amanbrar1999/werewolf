@@ -13,6 +13,7 @@ require('./suites/wins');
 require('./suites/voting');
 require('./suites/interactions');
 require('./suites/session');
+require('./suites/spectator');
 require('./suites/client');
 require('./suites/timing');
 require('./suites/fuzz');

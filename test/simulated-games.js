@@ -332,6 +332,14 @@ async function finishNightWithPowers(room, wolfVictimId, options = {}) {
     } else if (step === 'silencer') {
       const target = options.silencerTarget || room.players.find(p => p.state.me.alive && p !== holder)?.state.me.id;
       if (target) act(holder, 'power', { target });
+    } else if (step === 'medium') {
+      if (options.mediumSignal) {
+        const { from, gesture, target } = options.mediumSignal;
+        act(from, 'mediumSignal', { value: gesture, target });
+        await waitUntil(() => (holder.state.me.mediumMessages || []).length > 0,
+          'Medium receives the dead signal live');
+      }
+      act(holder, 'done');
     } else if (step === 'bodyguard') {
       if (options.bodyguardRejectedTarget) {
         act(holder, 'power', { target: options.bodyguardRejectedTarget });
@@ -1117,6 +1125,57 @@ async function angelWin() {
   assert.match(room.players[0].state.winner, /Angel wins/);
 }
 
+async function mediumSignals() {
+  const room = await createPowerRoom('ME', 'medium', 7);
+  const medium = room.players.find(p => p.state.me.power === 'medium');
+  assert.equal(medium.state.me.allegiance, 'villager',
+    'Medium was not dealt to a villager');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  const victim = room.players.find(p => p !== medium && p !== wolf);
+  await finishNightWithPowers(room, victim.state.me.id);
+  assert.equal(victim.state.me.alive, false);
+  for (const player of room.players)
+    if (player !== medium)
+      assert.equal(player.state.me.mediumMessages, undefined, 'medium inbox leaked');
+  await endDay(room);
+  const victim2 = room.players.find(p =>
+    p.state.me.alive && p !== medium && p !== wolf);
+  await finishNightWithPowers(room, victim2.state.me.id, {
+    mediumSignal: { from: victim, gesture: '🐺', target: wolf.state.me.id },
+  });
+  const messages = medium.state.me.mediumMessages;
+  assert.equal(messages.length, 1, 'Medium did not keep the signal in hand history');
+  assert.equal(messages[0].fromName, victim.name);
+  assert.equal(messages[0].gesture, '🐺');
+  assert.equal(messages[0].targetName, wolf.name);
+}
+
+async function guardianAngelSave() {
+  const room = await createPowerRoom('GA', 'guardianangel', 7);
+  const guardian = room.players.find(p => p.state.me.power === 'guardianangel');
+  assert.equal(guardian.state.me.allegiance, 'villager',
+    'Guardian Angel was not dealt to a villager');
+  const ward = room.players.find(p => p.state.me.id === guardian.state.me.guardianWardId);
+  assert.ok(ward && ward !== guardian, 'Guardian Angel has no ward');
+  assert.ok(['villager', 'mason'].includes(ward.state.me.allegiance),
+    'ward is not villager-side');
+  for (const player of room.players)
+    if (player !== guardian)
+      assert.equal(player.state.me.guardianWardId, undefined, 'ward pairing leaked');
+  await finishNightWithPowers(room, ward.state.me.id);
+  assert.equal(ward.state.me.alive, true, 'guardian heal did not save the ward');
+  assert.equal(guardian.state.me.guardianHealUsed, true);
+  assert.ok(room.players[0].state.log.some(line =>
+    line.text === `A guardian angel saved ${ward.name}.`),
+    'public guardian save line missing');
+  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
+  const status = await callVote(room, wolf.state.me.id, new Set(living(room)));
+  assert.equal(status, 'over');
+  assert.equal(room.players[0].state.winner, 'Villagers win');
+  assert.deepEqual(room.players[0].state.gameSummary.guardianAngelWins,
+    [{ guardian: guardian.name, ward: ward.name }]);
+}
+
 async function diseasedSickWolves() {
   const room = await createPowerRoom('DI', 'diseased', 6);
   const diseased = room.players.find(p => p.state.me.power === 'diseased');
@@ -1190,6 +1249,8 @@ async function main() {
   await cursedTurns();
   await ravenMark();
   await angelWin();
+  await mediumSignals();
+  await guardianAngelSave();
   await diseasedSickWolves();
   await roleNeutralNightCalls();
   await masonPairing();
