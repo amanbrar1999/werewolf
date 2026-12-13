@@ -388,3 +388,23 @@ h3 { margin-bottom: 7px; font-size: 20px; }
 .player-row.not-ready { opacity: .62; }
 .status-dot.ready { background: #8fbf6f; box-shadow: 0 0 0 3px rgba(143,191,111,.16); }
 .status-dot.waiting { background: #c9a44e; box-shadow: 0 0 0 3px rgba(201,164,78,.16); }
+
+/* Full-width consistency: stacked components stretch to their container */
+.actions .button { flex: 1 1 160px; }
+.actions .button.full { flex-basis: 100%; }
+.deck-item .playing-card, .deck-item .quantity, .deck-item .auto-count { width: 100%; }
+.hand { display: grid; grid-template-columns: 1fr 1fr; overflow-x: visible; }
+.hand > * { min-width: 0; }
+.hand .playing-card { flex: none; width: 100%; }
+.hand .card-back-small { flex: none; width: 100%; }
+.card-art { overflow: hidden; min-height: 0; }
+.card-name { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .topbar .button.small { flex: 1 1 auto; white-space: nowrap; }
+  .topbar .room-chip { flex: 1 1 0; justify-content: center; margin-left: 0; }
+  .choice-grid .choice:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .notice { flex-wrap: wrap; }
+  .notice .button { flex: 1 1 100%; margin-left: 0; }
+  .hand .playing-card { flex-basis: auto; width: 100%; }
+}
+.hand > *:only-child { grid-column: 1 / -1; justify-self: center; width: min(100%, 250px); }
