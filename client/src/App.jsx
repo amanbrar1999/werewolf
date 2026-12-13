@@ -507,7 +507,7 @@ function OwnHand({ g }) {
           <p className="hand-label" style={{ margin: 0 }}>Your private readings</p>
           {readings.map((reading, i) => (
             <div className="reading-row" key={i}>
-              <strong>{g.vanillaText(reading.power)} · Night {Number(reading.night)}</strong>
+              <strong>{g.roleName(reading.power)} · Night {Number(reading.night)}</strong>
               {g.vanillaText(reading.text)}</div>
           ))}
         </div>

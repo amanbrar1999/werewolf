@@ -220,16 +220,17 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           const second = room.players.find(p => p.id === target2 && p.alive);
           const actingPower = me.power;
           if (POWERS[me.power].act(room, me, t, second)) {
-            if (actingPower === 'vyshnanator') me.lastPowerActionNight = null;
-            me.lastPowerActionNight = room.nightNumber;
+            // Copying must not spend the copied power's first night.
+            me.lastPowerActionNight = actingPower === 'vyshnanator'
+              ? null : room.nightNumber;
             if (['silencer', 'bodyguard', 'cupid', 'raven'].includes(me.power)) room.done?.();
           }
-        } else if (type === 'power' && room.step === 'piedpiper' && me.allegiance === 'piedpiper' && t && me.lastPowerActionNight !== room.nightNumber) {
+        } else if (type === 'power' && room.step === 'piedpiper' && me.allegiance === 'piedpiper' && t && me.lastPiperNight !== room.nightNumber) {
           const second = room.players.find(p => p.id === target2 && p.alive);
           if (second && second !== t && second !== me && t !== me) {
             room.charmed = [...new Set([...(room.charmed || []), t.id, second.id])];
             recordSecret(room, `Night ${room.nightNumber}: Pied Piper ${me.name} charmed ${t.name} and ${second.name}.`);
-            me.lastPowerActionNight = room.nightNumber;
+            me.lastPiperNight = room.nightNumber;
             room.done?.();
           }
         } else if (type === 'witch' && room.step === 'witch' && me.power === 'witch' && !me.witchUsed) {
@@ -244,7 +245,8 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} chose to kill ${t.name}.`);
             room.done?.();
           }
-        } else if (type === 'done' && room.step === me.power && (me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' || me.power === 'nightsoothsayer' || room.drainedId === me.id ||
+        } else if (type === 'done' && (room.step === me.power ||
+            (room.step === 'vyshnanator' && me.vyshnanated)) && (room.step === 'vyshnanator' || me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' || me.power === 'nightsoothsayer' || room.drainedId === me.id ||
             (me.power === 'fox' && me.foxLost) ||
             me.power === 'whitewolf')) {
           if (me.power === 'witch' && !me.witchUsed)
