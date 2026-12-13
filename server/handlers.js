@@ -211,8 +211,12 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           return reply('There must be at least one Werewolf for every wolf-only power.');
         const powerCardCount = Object.entries(powers).reduce((total, [id, enabled]) =>
           total + (enabled ? 1 : 0), 0);
-        if (powerCardCount > count)
-          return reply('There are more power cards than players.');
+        // The Pied Piper never receives an additional power card, so the
+        // power deck must fit on everyone else.
+        if (powerCardCount > count - piedpiper)
+          return reply(piedpiper
+            ? 'The Pied Piper gets no additional power — there are more power cards than other players.'
+            : 'There are more power cards than players.');
         // Validate power eligibility against a simulated deal first, so a
         // failed start never partially deals cards into the lobby (KI-5).
         {
@@ -221,7 +225,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             i < w + tanners + minions ? 'minion' :
             i < w + tanners + minions + piedpiper ? 'piedpiper' :
             i < w + tanners + minions + piedpiper + masons ? 'mason' : 'villager');
-          const simPool = [...simSides];
+          const simPool = simSides.filter(side => side !== 'piedpiper');
           const simPowers = Object.keys(powers).filter(id => powers[id])
             .sort((a, b) => Number(!!(POWERS[b].allegiance || POWERS[b].notWerewolf)) - Number(!!(POWERS[a].allegiance || POWERS[a].notWerewolf)));
           for (const id of simPowers) {
@@ -243,7 +247,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             readings: [], lastPowerActionNight: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, shyamsterUsed: false,
             isVyshnanator: false, vyshnanated: null, lastProtectedId: null, lastSilencedId: null, lastPiperNight: null }));
-        const powerRecipients = shuffle([...room.players]);
+        const powerRecipients = shuffle(room.players.filter(p => p.allegiance !== 'piedpiper'));
         const selectedPowerIds = Object.keys(powers).filter(id => powers[id])
           .sort((a, b) => Number(!!(POWERS[b].allegiance || POWERS[b].notWerewolf)) - Number(!!(POWERS[a].allegiance || POWERS[a].notWerewolf)));
         for (const id of selectedPowerIds) {

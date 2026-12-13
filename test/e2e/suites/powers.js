@@ -176,10 +176,11 @@ test('powers', 'vampire: learns power, drains active power, passives unaffected'
   g.assertNoViolations();
 });
 
-test('powers', 'pied piper: charm two/night, charmed know, charm+power same night', async () => {
-  const g = Game.create([seat('werewolf'), seat('piedpiper', 'seer'), ...villagers(6)]);
+test('powers', 'pied piper: charm two/night, charmed know, no additional power', async () => {
+  const g = Game.create([seat('werewolf'), seat('piedpiper'), seat('villager', 'seer'), ...villagers(5)]);
+  assert.equal(g.player('P2').power, null, 'piper dealt a power');
   await g.runNight({ wolfTarget: 'P7', targets: { seer: 'P1', piedpiper: ['P3', 'P4'] } });
-  assert.match(g.player('P2').seen, /P1 is a werewolf/, 'piper power blocked by charm');
+  assert.match(g.player('P3').seen, /P1 is a werewolf/);
   assert.equal(g.stateOf('P3').me.charmed, true);
   assert.equal(g.stateOf('P5').me.charmed, undefined);
   assert.equal(g.stateOf('P3').me.wolves, undefined);
