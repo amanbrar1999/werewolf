@@ -52,6 +52,8 @@ export const NARRATOR_CLIPS = {
   "Silencer, close your eyes.": "silencer-close-your-eyes.mp3",
   "Raven, open your eyes and choose someone to mark.": "raven-open-your-eyes-and-choose-someone-to-mark.mp3",
   "Raven, close your eyes.": "raven-close-your-eyes.mp3",
+  "Guardian Angel, open your eyes and learn who you are guarding.": "guardian-angel-open-your-eyes-and-learn-who-you-are-guarding.mp3",
+  "Guardian Angel, close your eyes.": "guardian-angel-close-your-eyes.mp3",
   "Silversmith, open your eyes and choose someone to receive the silver bullet.": "silversmith-open-your-eyes-and-choose-someone-to-receive-the-silver-bullet.mp3",
   "Silversmith, close your eyes.": "silversmith-close-your-eyes.mp3",
   "Silver bullet holder, open your eyes.": "silver-bullet-holder-open-your-eyes.mp3",

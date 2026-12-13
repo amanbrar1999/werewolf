@@ -19,7 +19,7 @@ function setSettings(g, value) { g.act('P1', 'settings', { value }); }
 
 test('deal', 'restrictions hold over 300 full-deck deals', async () => {
   // 30 powers + allegiance mix needs a big table; use every power once.
-  const n = Math.max(ALL_POWERS.length, 34);
+  const n = Math.max(ALL_POWERS.length + 2, 34); // +Piper seat (no power) and slack
   let lycanOnMason = 0; let diseasedOnTanner = 0;
   for (let deal = 0; deal < 300; deal++) {
     const g = lobbyGame(n);
@@ -36,7 +36,7 @@ test('deal', 'restrictions hold over 300 full-deck deals', async () => {
       assert.equal(players.filter(p => p.power === id).length, 1, `${id} dealt != 1 time`);
     for (const id of ['whitewolf', 'kamikazewolf', 'vytlingwolf'])
       assert.equal(byPower(id).allegiance, 'werewolf', `${id} not on werewolf`);
-    for (const id of ['lycan', 'cursed', 'shyamster', 'guardianangel'])
+    for (const id of ['lycan', 'cursed', 'shyamster', 'guardianangel', 'distractor', 'silversmith', 'villagedrunk'])
       assert.ok(['villager', 'mason'].includes(byPower(id).allegiance),
         `${id} on ${byPower(id).allegiance}`);
     assert.notEqual(byPower('diseased').allegiance, 'werewolf', 'diseased on werewolf');

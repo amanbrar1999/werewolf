@@ -47,6 +47,17 @@ export function OwnHand({ g }) {
         <Notice icon="◈" style={{ marginTop: 12 }}>
           Your fellow Mason{masonNames.length === 1 ? ' is' : 's are'} {masonNames.join(', ')}.</Notice>
       ) : null}
+      {S.me.power === 'guardianangel' ? (
+        <Notice icon="🪽" style={{ marginTop: 12 }}>
+          {S.me.guardianWardId
+            ? <>Your ward is <strong>{nameOf(S.me.guardianWardId) || 'someone'}</strong>.{' '}
+                {S.me.guardianHealUsed
+                  ? 'Your heal has been spent saving them once.'
+                  : 'Your one automatic heal will negate their first death, whatever the cause.'}{' '}
+                If they are alive at the end, you additionally win — even if you die.</>
+            : 'You have no ward to guard in this game.'}
+        </Notice>
+      ) : null}
       {S.me.power === 'shyamster' ? (
         <Notice icon="🎭" style={{ marginTop: 12 }}>
           {S.me.tannerId
