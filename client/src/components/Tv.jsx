@@ -142,6 +142,7 @@ export function Tv({ g }) {
                     <span className="tv-player-name"><span className="tv-name-text">{player.name}</span>
                       {player.leader ? <span className="you-tag">Leader</span> : null}
                       {player.prince ? <span className="you-tag">👑 Prince</span> : null}
+                      {player.promisedPrince ? <span className="you-tag">👑 Prince that was Promised · {player.publicAllegiance}</span> : null}
                       {marked ? <span className="you-tag">🐦‍⬛ Marked</span> : null}
                     </span>
                     <span className="tv-player-meta">{status}</span>

@@ -25,7 +25,9 @@ export function VoteResult({ vote, compact = false }) {
   const outcome = vote.guardianSaved
     ? `${vote.target} was saved by a guardian angel`
     : vote.princeSurvived
-    ? `${vote.target} survived as the Prince`
+      ? vote.targetPower === 'promisedprince'
+        ? `${vote.target} survived as the Prince that was Promised`
+        : `${vote.target} survived as the Prince`
     : vote.passed ? `${vote.target} was voted out` : `${vote.target} survived the vote`;
   return (
     <div className={`vote-result${compact ? ' compact' : ''}`}>
