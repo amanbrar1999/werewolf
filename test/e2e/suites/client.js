@@ -61,7 +61,6 @@ test('client', 'toast diffing fires for readings/charmed/silenced/marked/lover/d
     [{ ...base, me: { ...base.me, silenced: true } }, /silenced/],
     [{ ...base, ravenMark: 'a' }, /Raven marked you/],
     [{ ...base, me: { ...base.me, lover: 'b' } }, /lovers/],
-    [{ ...base, me: { ...base.me, silverBulletCount: 1 } }, /silver bullet/],
     [{ ...base, me: { ...base.me, alive: false } }, /You died/],
     [{ ...base, nominations: [{ target: 'a', by: 'b' }] }, /nominated you/],
     [{ ...base, nomination: { target: 'a', by: 'b', started: false } }, /defend yourself/],
@@ -148,12 +147,6 @@ test('client', 'narrator clips cover every wake/sleep line in both name modes', 
   assert.ok(narratorSegments(applyVanillaText(POWERS.vyshnanator.wake))[0].clip);
   // Fixed announcements resolve to clips; dynamic name sentences fall
   // back to TTS while fixed dawn segments still use clips.
-  for (const line of ['Silver bullet holder, open your eyes.',
-      'Silver bullet holder, close your eyes.']) {
-    const file = NARRATOR_CLIPS[line];
-    assert.ok(file && Buffer.from(pack[file] || '', 'base64').length > 1000,
-      `no narrator clip for "${line}"`);
-  }
   assert.ok(narratorSegments('Night falls. Everyone, close your eyes.')[0].clip);
   const dawn = narratorSegments(
     'Everyone, open your eyes. Ana was killed in the night. The Bear growls. Villagers win');

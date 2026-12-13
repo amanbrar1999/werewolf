@@ -63,12 +63,6 @@ export function OwnHand({ g }) {
                 If everyone living is charmed, the Piper wins.</>
             : 'You have been charmed by the Pied Piper. If everyone living is charmed, the Piper wins.'}</Notice>
       ) : null}
-      {S.me.silverBulletCount > 0 ? (
-        <Notice icon="✦" style={{ marginTop: 12 }}>
-          You hold {S.me.silverBulletCount === 1 ? 'a silver bullet' : `${S.me.silverBulletCount} silver bullets`}.
-          On any night, when the silver bullet holder is called last, you may shoot one player or hold.
-          If you die holding it, it is lost.</Notice>
-      ) : null}
       {loverName ? (
         <Notice icon="💘" style={{ marginTop: 12 }}>
           You and <strong>{loverName}</strong> are lovers. If one of you dies, the other dies too.

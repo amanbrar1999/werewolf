@@ -62,7 +62,7 @@ export function NightActions({ g, alive, others, findName }) {
       );
     }
     if (S.step === 'vyshnanator' && me.vyshnanated &&
-        (me.power === 'vyshnanator' || !['distractor','vishvampire','seer','whitewolf','fox','raven','cupid','soothsayer','nightsoothsayer','witch','bodyguard','silencer','silversmith'].includes(me.power))) {
+        (me.power === 'vyshnanator' || !['distractor','vishvampire','seer','whitewolf','fox','raven','cupid','soothsayer','nightsoothsayer','witch','bodyguard','silencer'].includes(me.power))) {
       // Copied a passive power (or nothing): nothing to do at this step.
       return <SeenPanel g={g} eyebrow={g.roleName('vyshnanator')} title="Copy complete." seen={me.seen} />;
     }
@@ -117,44 +117,6 @@ export function NightActions({ g, alive, others, findName }) {
           lede="Something fed on you in the dark. Rest until dawn.">
           <div className="actions">
             <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>
-          </div>
-        </Panel>
-      );
-    }
-    if (step === 'silversmith' && me.power === 'silversmith') {
-      if (me.powerActed || me.silversmithGiven)
-        return <SeenPanel g={g} eyebrow="Silversmith · first night" title="The bullet is given." seen={me.seen} />;
-      return (
-        <Panel eyebrow="Silversmith · first night" title="Choose who receives the silver bullet."
-          lede="Another player — not yourself. On any night they may shoot one player, called last after the Pied Piper, or hold the bullet. If they die holding it, it is lost.">
-          <div className="choice-grid">
-            {others.map(p => <ActionChoice key={p.id} player={p} onPick={powerPick} />)}
-          </div>
-        </Panel>
-      );
-    }
-    if (step === 'silverbullet' && me.silverBulletCount > 0) {
-      if (me.drained) {
-        return (
-          <Panel eyebrow="Silver bullet · drained" title="Your hand will not obey tonight."
-            lede="Something fed on you in the dark. The bullet stays unspent.">
-            <div className="actions">
-              <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>
-            </div>
-          </Panel>
-        );
-      }
-      return (
-        <Panel eyebrow="Silver bullet holder awake" title="Shoot, or hold?"
-          lede="One shot, ever. The village will only learn that someone was killed in the night — not who fired. Or hold the bullet for a later night.">
-          <div className="choice-grid">
-            {others.map(p => (
-              <Choice key={p.id} player={p} glyph="✦"
-                onClick={() => act('silverbullet', { target: p.id })} />
-            ))}
-          </div>
-          <div className="actions">
-            <button className="button full" onClick={() => act('done')}>Hold the bullet tonight</button>
           </div>
         </Panel>
       );
