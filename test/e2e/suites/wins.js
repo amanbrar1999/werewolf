@@ -126,3 +126,43 @@ test('wins', 'piper charm win checked at dawn and after vote', async () => {
   assert.equal(g.room.winner, 'Pied Piper wins');
   g.assertNoViolations();
 });
+
+test('wins', 'draw: wolf King Vraj + Witch villager kill each other at night', async () => {
+  // Aman's Dec 12 repro: chains left a wolf King Vraj and a Witch
+  // villager; both killed each other and it was called a villager win.
+  const g = Game.create([seat('werewolf', 'villageidiot'), seat('villager', 'witch')],
+    { phase: 'day', nightNumber: 3 });
+  await g.runNight({ wolfTarget: 'P2', witch: ['kill', 'P1'] });
+  assert.equal(g.aliveNames().length, 0);
+  assert.equal(g.room.winner, 'Draw — everyone died');
+  assert.equal(g.room.phase, 'over');
+  assert.ok(g.room.gameSummary, 'summary revealed for draw');
+  g.assertNoViolations();
+});
+
+test('wins', 'draw: day chain annihilation (Terrorist vote) is a draw', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'terrorist'), seat('villager')],
+    { phase: 'day', nightNumber: 2 });
+  await g.voteOut('P2'); // explosion takes both neighbors: everyone dies
+  assert.equal(g.aliveNames().length, 0);
+  assert.equal(g.room.winner, 'Draw — everyone died');
+  g.assertNoViolations();
+});
+
+test('wins', 'draw: tanner voted out but chain kills everyone is a draw', async () => {
+  const g = Game.create([seat('tanner', 'terrorist'), seat('werewolf'), seat('villager')],
+    { phase: 'day', nightNumber: 2 });
+  await g.voteOut('P1');
+  assert.equal(g.aliveNames().length, 0);
+  assert.equal(g.room.winner, 'Draw — everyone died');
+  g.assertNoViolations();
+});
+
+test('wins', 'no draw when a villager survives the mutual kill', async () => {
+  const g = Game.create([seat('werewolf', 'villageidiot'), seat('villager', 'witch'),
+    seat('villager')], { phase: 'day', nightNumber: 3 });
+  await g.runNight({ wolfTarget: 'P2', witch: ['kill', 'P1'] });
+  assert.deepEqual(g.aliveNames(), ['P3']);
+  assert.equal(g.room.winner, 'Villagers win');
+  g.assertNoViolations();
+});

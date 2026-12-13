@@ -25,10 +25,15 @@ module.exports = function createEngine({ io, update }) {
   }
 
   function checkWin(room) {
-    if (room.winner) { room.phase = 'over'; return true; }
-    const w = wolves(room).length;
     const alive = living(room);
-    if (alive.length === 1 && alive[0].power === 'whitewolf') room.winner = 'White Wolf wins';
+    // Everyone dead is a draw, whatever else the same death resolution
+    // would have triggered (villager win, Angel, Tanner, ...). A win
+    // already declared in an earlier resolution (phase 'over') stands.
+    if (!alive.length && room.phase !== 'over') room.winner = 'Draw — everyone died';
+    else if (room.winner) { room.phase = 'over'; return true; }
+    const w = wolves(room).length;
+    if (!alive.length) { /* draw set above */ }
+    else if (alive.length === 1 && alive[0].power === 'whitewolf') room.winner = 'White Wolf wins';
     // Lovers is the harder win: it takes precedence over Pied Piper.
     else if (room.lovers && alive.length === 2 && alive.every(p => room.lovers.includes(p.id)))
       room.winner = 'Lovers win';
@@ -84,6 +89,7 @@ module.exports = function createEngine({ io, update }) {
       winner.includes('Angel') ? 'win-angel' :
       winner.includes('Lovers') ? 'win-lovers' :
       winner.includes('White Wolf') ? 'win-whitewolf' :
+      winner.includes('Draw') ? 'win-draw' :
       winner.includes('Werewolves') ? 'win-werewolves' : 'win-villagers');
     room.gameSummary = {
       cards: room.players.map(player => ({
@@ -251,7 +257,7 @@ module.exports = function createEngine({ io, update }) {
     room.pendingHunter = null;
     room.step = null;
     const angel = room.players.find(p => p.power === 'angel' && !p.alive);
-    if (angel && room.nightNumber === 1 && killed.includes(angel.name) && !room.winner) {
+    if (angel && room.nightNumber === 1 && killed.includes(angel.name) && !room.winner && living(room).length) {
       room.winner = `${angel.name} the Angel wins`;
       recordPublicEvent(room, `${angel.name} was the Angel and wins by dying in the first round.`);
     }
@@ -498,7 +504,7 @@ module.exports = function createEngine({ io, update }) {
       // (Terrorist, Hunter, lover) counts. A chain may exceed two, but
       // once it completes the day is over — no further deaths allowed.
       room.dayEliminations = (room.dayEliminations || 0) + killed.length;
-      if (tannerVotedOut) {
+      if (tannerVotedOut && living(room).length) {
         room.winner = `${target.name} the Tanner wins`;
         room.phase = 'over';
         recordPublicEvent(room, `${target.name} was the Tanner and wins by being voted out.`);

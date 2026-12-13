@@ -140,6 +140,11 @@ const SOUNDS = {
     [784, 880, 988, 1175, 988, 880, 784, 1175].forEach((freq, i) =>
       tone(ctx, { freq, start: i * 0.13, dur: 0.2, gain: 0.07 }));
   },
+  'win-draw'(ctx) {
+    // Two flat, unresolved notes — nobody won.
+    tone(ctx, { freq: 392, type: 'triangle', dur: 0.5, gain: 0.09 });
+    tone(ctx, { freq: 392, type: 'triangle', start: 0.45, dur: 0.7, gain: 0.09 });
+  },
   'win-angel'(ctx) {
     [1047, 1319, 1568, 2093].forEach((freq, i) =>
       tone(ctx, { freq, start: i * 0.18, dur: 0.8, gain: 0.06 }));
