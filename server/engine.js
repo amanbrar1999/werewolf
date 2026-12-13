@@ -1,4 +1,5 @@
 const { POWERS, STEP_REMINDERS, assignGuardianWards } = require('./powers');
+const { pickDeathStory } = require('./deathStories');
 const { recordSecret, recordPublicEvent, compactEvents } = require('./log');
 const {
   sleep, promptPause, closePromptPause, sampleRoleStepPause, sampleMediumStepPause, jitteredPause,
@@ -36,7 +37,25 @@ module.exports = function createEngine({ io, update }) {
     for (const socketId of room.spectators || [])
       io.to(socketId).emit('say', text);
     update(room);
-    await sleep(jitteredPause(pause));
+    // A zero pause (death stories) must not yield to the event loop:
+    // the next state transition (e.g. nightfall at the two-death cap)
+    // belongs in the same tick as the announcement queueing.
+    const wait = jitteredPause(pause);
+    if (wait > 0) await sleep(wait);
+  }
+
+  // Death stories: one server-picked story per death (see
+  // deathStories.js), spoken after the death announcement itself.
+  // Zero pause: lines queue on narrator devices (TV included, via the
+  // same 'say' broadcast) behind the preceding announcement; the
+  // server never waits for speech. Stories contain the player's
+  // name, so they use device TTS like other dynamic lines.
+  // Synchronous on purpose: say() emits before its first await.
+  function announceDeathStories(room, stories, leadIn, { announceWinner = false } = {}) {
+    if (leadIn) say(room, leadIn, 0);
+    for (const story of stories) say(room, story.text, 0);
+    if (announceWinner && room.winner)
+      say(room, room.winner.endsWith('.') ? room.winner : `${room.winner}.`, 0);
   }
 
   // Night-step reminders: while a night step is still open, re-prompt the
@@ -260,6 +279,15 @@ module.exports = function createEngine({ io, update }) {
     // silenced. If several Guardians guard the same ward, one heal is
     // spent per death attempt. The public line never names the Guardian.
     room.lastGuardianSaves = [];
+    // One death story per actual death (a Guardian save is not a
+    // death), appended to the public death message; the caller speaks
+    // them via announceDeathStories after the announcement itself.
+    const stories = [];
+    const noteDeath = (player, message) => {
+      const text = pickDeathStory(room, player.name);
+      stories.push({ name: player.name, text, message: message || null });
+      return text;
+    };
     const savedThisResolution = new Set();
     const guardianSave = (player, cause) => {
       const guardian = room.players.find(p => p.power === 'guardianangel' &&
@@ -289,7 +317,10 @@ module.exports = function createEngine({ io, update }) {
       killed.push(player.name);
       recordDeath(room, player, death.cause || 'Unknown');
       recordSecret(room, `${player.name} died${death.cause ? ` from ${death.cause}` : ''}.`);
-      if (death.message !== false) pushLog(room, death.message || `${player.name} was killed in the night.`);
+      const message = death.message === false ? null
+        : death.message || `${player.name} was killed in the night.`;
+      const story = noteDeath(player, message);
+      if (message) pushLog(room, `${message} ${story}`);
       if (player.power === 'hunter') hunterQueue.push(player.id);
       if (player.power === 'terrorist') terroristQueue.push(player.id);
     }
@@ -316,7 +347,8 @@ module.exports = function createEngine({ io, update }) {
           neighbor.toughGirlWounded = false;
           killed.push(neighbor.name);
           recordDeath(room, neighbor, `Terrorist explosion (${bomber.name})`);
-          pushLog(room, `${neighbor.name} was caught in ${bomber.name}'s explosion.`);
+          const message = `${neighbor.name} was caught in ${bomber.name}'s explosion.`;
+          pushLog(room, `${message} ${noteDeath(neighbor, message)}`);
           recordSecret(room, `${neighbor.name} died in Terrorist ${bomber.name}'s explosion.`);
           if (neighbor.power === 'hunter') hunterQueue.push(neighbor.id);
           if (neighbor.power === 'terrorist') terroristQueue.push(neighbor.id);
@@ -341,7 +373,8 @@ module.exports = function createEngine({ io, update }) {
         partner.toughGirlWounded = false;
         killed.push(partner.name);
         recordDeath(room, partner, 'Broken heart (lover died)');
-        pushLog(room, `${partner.name} died of a broken heart.`);
+        const message = `${partner.name} died of a broken heart.`;
+        pushLog(room, `${message} ${noteDeath(partner, message)}`);
         recordSecret(room, `${partner.name} died of a broken heart after their lover died.`);
         if (partner.power === 'hunter') hunterQueue.push(partner.id);
         if (partner.power === 'terrorist') terroristQueue.push(partner.id);
@@ -373,7 +406,8 @@ module.exports = function createEngine({ io, update }) {
       killed.push(target.name);
       recordDeath(room, target, `Hunter shot (${hunter.name})`);
       emitSound(room, 'shot');
-      pushLog(room, room.phase === 'night' ? `${target.name} was killed in the night.` : `${target.name} was taken by the Hunter.`);
+      const message = room.phase === 'night' ? `${target.name} was killed in the night.` : `${target.name} was taken by the Hunter.`;
+      pushLog(room, `${message} ${noteDeath(target, message)}`);
       recordSecret(room, `${hunter.name} the Hunter took ${target.name} with them.`);
       recordSecret(room, `${target.name} died from the Hunter's shot.`);
       if (target.power === 'hunter') hunterQueue.push(target.id);
@@ -389,7 +423,7 @@ module.exports = function createEngine({ io, update }) {
       recordPublicEvent(room, `${angel.name} was the Angel and wins by dying in the first round.`);
     }
     if (stale()) return killed;
-    await afterDeaths(killed);
+    await afterDeaths(killed, stories);
     if (room.winner && room.phase !== 'over') {
       room.phase = 'over';
       revealGameSummary(room);
@@ -583,7 +617,7 @@ module.exports = function createEngine({ io, update }) {
       recordSecret(room, `Night ${room.nightNumber}: The wolves ate Diseased ${victim.name} and will be too sick to kill the following night.`);
     }
     const uniqueDeaths = [...new Map(nightDeaths.map(death => [death.id, death])).values()];
-    await resolveDeaths(room, uniqueDeaths, async killed => {
+    await resolveDeaths(room, uniqueDeaths, async (killed, stories) => {
       for (const silencer of room.players.filter(p => p.power === 'silencer')) {
         if (killed.includes(silencer.name) && room.silences?.some(s => s.by === silencer.id)) {
           recordSecret(room, `Night ${room.nightNumber}: The Silencer died in the night, so the silence did not go through.`);
@@ -625,6 +659,7 @@ module.exports = function createEngine({ io, update }) {
       const silencedNews = silencedPlayers.map(s => `${s.name} is silenced and cannot speak or vote today.`).join(' ');
       const markedNews = markedPlayers.map(m => `The Raven marked ${m.name}. Votes against them count double today.`).join(' ');
       await say(room, `Everyone, open your eyes. ${news} ${guardianNews} ${bearNews} ${silencedNews} ${markedNews} ${room.winner || ''}`);
+      announceDeathStories(room, stories);
     });
   }
 
@@ -684,25 +719,38 @@ module.exports = function createEngine({ io, update }) {
       return;
     }
     const tannerVotedOut = target.allegiance === 'tanner';
-    await resolveDeaths(room, [{ id: target.id, cause: 'Village vote', message: false }], async killed => {
+    await resolveDeaths(room, [{ id: target.id, cause: 'Village vote', message: false }], async (killed, stories) => {
       if ((room.lastGuardianSaves || []).some(save => save.wardId === target.id))
         voteRecord.guardianSaved = true;
       // The two-per-day limit caps TOTAL deaths: every chain death
       // (Terrorist, Hunter, lover) counts. A chain may exceed two, but
       // once it completes the day is over — no further deaths allowed.
       room.dayEliminations = (room.dayEliminations || 0) + killed.length;
-      if (tannerVotedOut && living(room).length) {
+      let goNight = false;
+      if (tannerVotedOut && killed.length && living(room).length) {
         room.winner = `${target.name} the Tanner wins`;
         room.phase = 'over';
         recordPublicEvent(room, `${target.name} was the Tanner and wins by being voted out.`);
         revealGameSummary(room);
       } else if (!checkWin(room)) {
         room.phase = 'day';
-        if (room.dayEliminations >= 2) return night(room);
+        goNight = room.dayEliminations >= 2;
       }
+      // A Guardian save means no death and no story; the ballot entry
+      // stays as-is. Otherwise the target's story rides in it.
+      const voteEntry = room.log.find(entry => entry.vote === voteRecord);
+      if (voteEntry && stories[0])
+        voteEntry.text = voteEntry.text.replace(/ Yes: /, ` ${stories[0].text} Yes: `);
       update(room);
+      if (stories.length) {
+        const chainNews = stories.slice(1).map(story => story.message).filter(Boolean).join(' ');
+        announceDeathStories(room, stories,
+          `${target.name} was voted out.${chainNews ? ` ${chainNews}` : ''}`,
+          { announceWinner: true });
+      }
+      if (goNight) return night(room);
     });
   }
 
-  return { say, emitSound, checkWin, revealGameSummary, resolveDeaths, night, resolveVote, reminderMs };
+  return { say, emitSound, checkWin, revealGameSummary, resolveDeaths, announceDeathStories, night, resolveVote, reminderMs };
 };

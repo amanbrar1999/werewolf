@@ -5,7 +5,7 @@ const { shuffle, living, wolves, isSilenced, areAdjacent, isDrained, pushLog } =
 
 // Socket handlers: joining/reconnecting and every player action.
 module.exports = function registerHandlers({ io, rooms, update, engine }) {
-  const { night, resolveVote, resolveDeaths, checkWin, revealGameSummary, emitSound } = engine;
+  const { night, resolveVote, resolveDeaths, announceDeathStories, checkWin, revealGameSummary, emitSound } = engine;
 
   // Distractor redirect, resolved generically at action-target
   // resolution: a distracted actor's chosen target(s) land on the
@@ -157,7 +157,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           Object.assign(room, { phase: 'lobby', winner: null, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [], log: [],
             dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
             protectedId: null, protectedIds: [], silences: [], drainedId: null, drainedIds: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null,
-            playByPlay: [], gameSummary: null, narratorPrompt: null, silverBullets: [], charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0, mediumSubmissions: [] });
+            playByPlay: [], gameSummary: null, narratorPrompt: null, silverBullets: [], charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0, mediumSubmissions: [], lastDeathStoryIndex: null });
           room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
             foxLost: false, princeRevealed: false, promisedPrinceRevealed: false, shyamsterUsed: false, silversmithGiven: false, isVyshnanator: false, vyshnanated: null,
@@ -218,13 +218,18 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           room.nomination = null; room.nominations = [];
           room.phase = 'day';
           await resolveDeaths(room, [{ id: victim.id, cause: 'Vishvegas roulette',
-            message: `${victim.name} was taken by the Vishvegas's wheel.` }], async killed => {
+            message: `${victim.name} was taken by the Vishvegas's wheel.` }], async (killed, stories) => {
             room.dayEliminations = (room.dayEliminations || 0) + killed.length;
+            let goNight = false;
             if (!checkWin(room)) {
               room.phase = 'day';
-              if (room.dayEliminations >= 2) return night(room);
+              goNight = room.dayEliminations >= 2;
             }
             update(room);
+            announceDeathStories(room, stories,
+              stories.map(story => story.message).filter(Boolean).join(' '),
+              { announceWinner: true });
+            if (goNight) return night(room);
           });
         }
         update(room);
@@ -244,11 +249,14 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           const nomination = room.nomination;
           const wasDefense = room.phase === 'vote' && nomination && !nomination.started;
           const aliveBefore = new Set(living(room).map(p => p.id));
-          await resolveDeaths(room, [{ id: t.id, cause: 'Cutthroat', message: `${t.name} was killed by the Cutthroat.` }], async killed => {
+          await resolveDeaths(room, [{ id: t.id, cause: 'Cutthroat', message: `${t.name} was killed by the Cutthroat.` }], async (killed, stories) => {
             // Daytime deaths count toward the two-deaths-per-day total
             // cap, including Hunter/Terrorist/lover chains. A chain may
             // exceed two and completes; then night falls.
             room.dayEliminations = (room.dayEliminations || 0) + killed.length;
+            const announce = () => announceDeathStories(room, stories,
+              stories.map(story => story.message).filter(Boolean).join(' '),
+              { announceWinner: true });
             const deadIds = new Set([...aliveBefore].filter(id =>
               !room.players.find(p => p.id === id)?.alive));
             // Open (unseconded) nominations by or against the dead lapse;
@@ -261,10 +269,13 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             if (checkWin(room)) {
               room.nomination = null; room.nominations = [];
               update(room);
+              announce();
               return;
             }
             if (room.dayEliminations >= 2) {
               room.nomination = null; room.nominations = [];
+              update(room);
+              announce();
               return night(room);
             }
             if (nomination && deadIds.has(nomination.target)) {
@@ -277,6 +288,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
               room.nominations = [];
               room.phase = 'day';
               update(room);
+              announce();
               return;
             }
             if (nomination) {
@@ -293,6 +305,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
               room.nomination = nomination;
               room.phase = 'vote';
               update(room);
+              announce();
               // If everyone still eligible has already voted, the strike
               // completes the ballot box: resolve now at the new threshold.
               if (nomination.started) await resolveVote(room);
@@ -300,6 +313,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             }
             room.phase = 'day';
             update(room);
+            announce();
           });
         }
         update(room);
@@ -328,13 +342,18 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           await resolveDeaths(room, doomed.map(p => ({
             id: p.id, cause: 'Said "Mason"',
             message: `${p.name} died for saying "Mason".`,
-          })), async killed => {
+          })), async (killed, stories) => {
             room.dayEliminations = (room.dayEliminations || 0) + killed.length;
+            let goNight = false;
             if (!checkWin(room)) {
               room.phase = 'day';
-              if (room.dayEliminations >= 2) return night(room);
+              goNight = room.dayEliminations >= 2;
             }
             update(room);
+            announceDeathStories(room, stories,
+              stories.map(story => story.message).filter(Boolean).join(' '),
+              { announceWinner: true });
+            if (goNight) return night(room);
           });
         }
         update(room);
@@ -460,7 +479,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         emitSound(room, 'deal');
         Object.assign(room, { phase: 'reveal', log: [], winner: null, narratorPrompt: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
           dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null, silverBullets: [],
-          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null, mediumSubmissions: [] });
+          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null, mediumSubmissions: [], lastDeathStoryIndex: null });
       } else if (type === 'ready' && room.phase === 'reveal') {
         me.ready = true;
         if (room.players.every(p => p.ready)) return night(room);
