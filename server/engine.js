@@ -91,7 +91,7 @@ module.exports = function createEngine({ io, update }) {
     const seats = [...room.players].filter(p => p.alive).sort((a, b) => a.seat - b.seat);
     if (seats.length < 2) return false;
     return seats.some((player, index) => {
-      if (player.power !== 'bear' || room.silencedId === player.id || room.drainedId === player.id) return false;
+      if (player.power !== 'bear' || (room.silences?.some(s => s.id === player.id) || room.silencedId === player.id) || room.drainedId === player.id) return false;
       const left = seats[(index - 1 + seats.length) % seats.length];
       const right = seats[(index + 1) % seats.length];
       return [left, right].some(readsWerewolf);
@@ -230,7 +230,7 @@ module.exports = function createEngine({ io, update }) {
     const gen = room.gen || 0;
     const stale = () => (room.gen || 0) !== gen;
     Object.assign(room, { phase: 'night', step: null, nomination: null, picks: {},
-      nightDeaths: [], nightSave: false, silencedId: null, drainedId: null, protectedId: null, ravenMark: null,
+      nightDeaths: [], nightSave: false, silencedId: null, silences: [], drainedId: null, protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
       nightNumber: (room.nightNumber || 0) + 1 });
     recordPublicEvent(room, `Night ${room.nightNumber} begins.`);
     update(room);
@@ -276,7 +276,7 @@ module.exports = function createEngine({ io, update }) {
       }
       // Powers act even if their holder is the wolves' target tonight.
       const inPlay = !!room.settings.powers[id];
-      const awake = inPlay && living(room).some(p => p.power === id);
+      const awake = inPlay && living(room).some(p => p.power === id || (id === 'vyshnanator' && p.isVyshnanator));
       recordSecret(room, `Night ${room.nightNumber}: ${POWERS[id].name} were called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
       await runStep(room, id, POWERS[id].wake, POWERS[id].sleep, awake);
       if (stale()) return;
@@ -291,7 +291,7 @@ module.exports = function createEngine({ io, update }) {
     }
 
     const extraNightDeaths = room.nightDeaths || [];
-    const protectedFromWolves = !!victim && room.protectedId === victim.id;
+    const protectedFromWolves = !!victim && (room.protectedIds?.includes(victim.id) || room.protectedId === victim.id);
     if (protectedFromWolves)
       recordSecret(room, `Night ${room.nightNumber}: The Bodyguard's protection saved ${victim.name} from the werewolf attack.`);
     const toughGirlsDue = living(room).filter(p => p.power === 'toughgirl' && p.toughGirlWounded);
@@ -357,10 +357,12 @@ module.exports = function createEngine({ io, update }) {
     }
     const uniqueDeaths = [...new Map(nightDeaths.map(death => [death.id, death])).values()];
     await resolveDeaths(room, uniqueDeaths, async killed => {
-      const silencer = room.players.find(p => p.power === 'silencer');
-      if (silencer && killed.includes(silencer.name) && room.silencedId) {
-        recordSecret(room, `Night ${room.nightNumber}: The Silencer died in the night, so the silence did not go through.`);
-        room.silencedId = null;
+      for (const silencer of room.players.filter(p => p.power === 'silencer')) {
+        if (killed.includes(silencer.name) && room.silences?.some(s => s.by === silencer.id)) {
+          recordSecret(room, `Night ${room.nightNumber}: The Silencer died in the night, so the silence did not go through.`);
+          room.silences = room.silences.filter(s => s.by !== silencer.id);
+          if (!room.silences.length) room.silencedId = null;
+        }
       }
       const growl = bearDetectsWolf(room);
       // The Bear is only mentioned at dawn when it was selected in setup;
@@ -378,10 +380,12 @@ module.exports = function createEngine({ io, update }) {
       if (bearInGame) room.log.unshift(growl
         ? 'The Bear growled. A living werewolf is beside the Bear.'
         : 'No Bear growl was heard today.');
-      const marked = room.players.find(p => p.id === room.ravenMark && p.alive);
-      if (marked) room.log.unshift(`The Raven marked ${marked.name}. Votes against them count double today.`);
-      const silenced = room.players.find(p => p.id === room.silencedId && p.alive);
-      if (silenced) room.log.unshift(`${silenced.name} is silenced and cannot speak or vote today.`);
+      const markedPlayers = room.players.filter(p => (room.ravenMarks?.includes(p.id) || room.ravenMark === p.id) && p.alive);
+      const marked = markedPlayers[0];
+      for (const m of markedPlayers) room.log.unshift(`The Raven marked ${m.name}. Votes against them count double today.`);
+      const silencedPlayers = room.players.filter(p => (room.silences?.some(s => s.id === p.id) || room.silencedId === p.id) && p.alive);
+      const silenced = silencedPlayers[0];
+      for (const s of silencedPlayers) room.log.unshift(`${s.name} is silenced and cannot speak or vote today.`);
       update(room);
       const news = killed.length
         ? `${killed.join(' and ')} ${killed.length === 1 ? 'was' : 'were'} killed in the night.`
@@ -389,8 +393,8 @@ module.exports = function createEngine({ io, update }) {
       emitSound(room, 'dawn');
       if (growl) emitSound(room, 'bear');
       const bearNews = bearInGame ? (growl ? 'The Bear growls.' : 'No Bear growl is heard.') : '';
-      const silencedNews = silenced ? `${silenced.name} is silenced and cannot speak or vote today.` : '';
-      const markedNews = marked ? `The Raven marked ${marked.name}. Votes against them count double today.` : '';
+      const silencedNews = silencedPlayers.map(s => `${s.name} is silenced and cannot speak or vote today.`).join(' ');
+      const markedNews = markedPlayers.map(m => `The Raven marked ${m.name}. Votes against them count double today.`).join(' ');
       await say(room, `Everyone, open your eyes. ${news} ${bearNews} ${silencedNews} ${markedNews} ${room.winner || ''}`);
     });
   }
@@ -403,7 +407,7 @@ module.exports = function createEngine({ io, update }) {
     const target = room.players.find(p => p.id === n.target);
     const yes = alive.filter(p => n.votes[p.id]);
     const no = alive.filter(p => p.id in n.votes && !n.votes[p.id]);
-    const ravenBonus = room.ravenMark === target.id ? 2 : 0;
+    const ravenBonus = (room.ravenMarks?.includes(target.id) || room.ravenMark === target.id) ? 2 : 0;
     const bribeBonus = n.bribedBy && n.votes[n.bribedBy] ? 2 : 0;
     const bribeExtra = n.bribedBy ? 2 : 0;
     const passed = yes.length + ravenBonus + bribeBonus >

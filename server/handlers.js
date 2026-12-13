@@ -187,7 +187,8 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         room.players.forEach((p, i) => Object.assign(p,
           { allegiance: sides[i], power: null, alive: true, ready: false, seen: null,
             readings: [], lastPowerActionNight: null,
-            witchUsed: false, cutthroatUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, shyamsterUsed: false }));
+            witchUsed: false, cutthroatUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, shyamsterUsed: false,
+            isVyshnanator: false, vyshnanated: null, lastProtectedId: null, lastSilencedId: null, lastPiperNight: null }));
         const powerRecipients = shuffle([...room.players]);
         const selectedPowerIds = Object.keys(powers).filter(id => powers[id])
           .sort((a, b) => Number(!!(POWERS[b].allegiance || POWERS[b].notWerewolf)) - Number(!!(POWERS[a].allegiance || POWERS[a].notWerewolf)));
@@ -207,7 +208,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         emitSound(room, 'deal');
         Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0,
           dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null,
-          protectedId: null, lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], ravenMark: null, wolvesSickDue: null, knightRevenge: null });
+          protectedId: null, protectedIds: [], silences: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], ravenMark: null, ravenMarks: [], wolvesSickDue: null, knightRevenge: null });
       } else if (type === 'ready' && room.phase === 'reveal') {
         me.ready = true;
         if (room.players.every(p => p.ready)) return night(room);
@@ -216,7 +217,11 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           room.picks[me.id] = t.id;
           recordSecret(room, `Night ${room.nightNumber}: Werewolf ${me.name} chose ${t.name}.`);
           if (wolves(room).every(p => room.picks[p.id] === t.id)) room.done?.();
-        } else if (type === 'power' && room.step === me.power && typeof POWERS[me.power]?.act === 'function' && t && me.lastPowerActionNight !== room.nightNumber && room.drainedId !== me.id) {
+        } else if (type === 'power' && typeof POWERS[me.power]?.act === 'function' && t && me.lastPowerActionNight !== room.nightNumber && room.drainedId !== me.id &&
+            // The Vyshnanator acts at the Vyshnanator step with the stolen
+            // power; the original holder acts at their own step. Both act.
+            (me.isVyshnanator ? room.step === 'vyshnanator'
+              : room.step === me.power)) {
           const second = room.players.find(p => p.id === target2 && p.alive);
           const actingPower = me.power;
           if (POWERS[me.power].act(room, me, t, second)) {
@@ -233,7 +238,8 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             me.lastPiperNight = room.nightNumber;
             room.done?.();
           }
-        } else if (type === 'witch' && room.step === 'witch' && me.power === 'witch' && !me.witchUsed) {
+        } else if (type === 'witch' && me.power === 'witch' && !me.witchUsed &&
+            (me.isVyshnanator ? room.step === 'vyshnanator' : room.step === 'witch')) {
           if (value === 'save') {
             me.witchUsed = true;
             room.nightSave = true;
@@ -245,8 +251,11 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} chose to kill ${t.name}.`);
             room.done?.();
           }
-        } else if (type === 'done' && (room.step === me.power ||
-            (room.step === 'vyshnanator' && me.vyshnanated)) && (room.step === 'vyshnanator' || me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' || me.power === 'nightsoothsayer' || room.drainedId === me.id ||
+        } else if (type === 'done' &&
+            (me.isVyshnanator || me.power === 'vyshnanator'
+              ? room.step === 'vyshnanator'
+              : room.step === me.power) &&
+            (room.step === 'vyshnanator' || me.lastPowerActionNight === room.nightNumber || me.power === 'witch' || me.power === 'silencer' || me.power === 'nightsoothsayer' || room.drainedId === me.id ||
             (me.power === 'fox' && me.foxLost) ||
             me.power === 'whitewolf')) {
           if (me.power === 'witch' && !me.witchUsed)
@@ -303,8 +312,8 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         room.done?.();
         Object.assign(room, { phase: 'lobby', winner: null, nomination: null, log: [],
           dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
-          protectedId: null, lastProtectedId: null, lovers: null, knightRevenge: null,
-          playByPlay: [], gameSummary: null, charmed: [], ravenMark: null, wolvesSickDue: null, lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0 });
+          protectedId: null, protectedIds: [], silences: [], lastProtectedId: null, lovers: null, knightRevenge: null,
+          playByPlay: [], gameSummary: null, charmed: [], ravenMark: null, ravenMarks: [], wolvesSickDue: null, lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0 });
         room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
           witchUsed: false, cutthroatUsed: false, toughGirlWounded: false,
           foxLost: false, princeRevealed: false, shyamsterUsed: false,
