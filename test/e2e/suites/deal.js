@@ -44,6 +44,8 @@ test('deal', 'restrictions hold over 300 full-deck deals', async () => {
     assert.equal(players.filter(p => p.allegiance === 'tanner').length, 2);
     assert.equal(players.filter(p => p.allegiance === 'minion').length, 2);
     assert.equal(players.filter(p => p.allegiance === 'piedpiper').length, 1);
+    assert.equal(players.find(p => p.allegiance === 'piedpiper').power, null,
+      'pied piper dealt an additional power');
     assert.equal(players.filter(p => p.allegiance === 'mason').length, 2);
     if (byPower('lycan').allegiance === 'mason') lycanOnMason++;
     if (byPower('diseased').allegiance === 'tanner') diseasedOnTanner++;
@@ -79,6 +81,13 @@ test('deal', 'start validation matrix', async () => {
     ['more power cards than players', 5,
       { werewolves: 1, powers: Object.fromEntries(ALL_POWERS.slice(0, 6).map(id => [id, 1])) },
       /more power cards/],
+    ['power cards exceed non-piper players', 5,
+      { werewolves: 1, piedpiper: 1,
+        powers: Object.fromEntries(ALL_POWERS.slice(0, 5).map(id => [id, 1])) },
+      /Pied Piper gets no additional power/],
+    ['power cards exactly fit non-piper players', 5,
+      { werewolves: 1, piedpiper: 1,
+        powers: { seer: 1, witch: 1, hunter: 1, bear: 1 } }, null],
     ['villager-only power with no villager/mason', 6,
       { werewolves: 2, tanners: 2, minions: 2, powers: { lycan: 1 } }, /eligible/],
     ['diseased with only werewolves eligible', 4,

@@ -46,7 +46,7 @@ function RoleReference({ g }) {
             ['Drain', 'Each Vampire drains one player; two Vampires can drain two. A drained power does not work that night — including the Witch. The Piper\'s charm is an allegiance, not a power, and still works.'],
             [g.roleName('vyshnanator'), 'Copies one power on night one only, respecting allegiance restrictions — a restricted power will not take hold. Both the copy and the original act each night; the narrator only ever calls ' + g.roleName('vyshnanator') + '.'],
             ['Raven mark', 'Hidden until dawn. Yes votes against the marked player count double (true double, not +2). A bribed ballot counts as three votes; the display shows the weight, never who bribed.'],
-            ['Pied Piper', 'Charms two a night (one if only one other player remains) and may also use a power the same night. Piper + one uncharmed villager goes to night; Piper + one wolf is a Werewolves win.'],
+            ['Pied Piper', 'Charms two a night (one if only one other player remains) and never receives an additional power card. Piper + one uncharmed villager goes to night; Piper + one wolf is a Werewolves win.'],
             ['First night', 'Werewolves recognize their pack and do not kill (unless the lobby toggle allows it). The Witch may still kill on night one.'],
             ['Detectors', 'Every check is binary: werewolf or not. Lycan reads as werewolf; ' + g.roleName('vytlingwolf') + ', Minion, Tanner, Piper, and Masons read as not.'],
             ['Masons', 'You cannot claim to be a Mason. Nobody may say "Mason" out loud during the day or a vote — the party leader reports whoever does. A Mason who says it dooms all Masons; anyone else dies alone.'],

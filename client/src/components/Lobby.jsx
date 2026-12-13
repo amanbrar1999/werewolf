@@ -51,7 +51,7 @@ export function Lobby({ g }) {
   const wolfOnlyNeedsWerewolves = wolfOnlyPowerCount > wolves;
   const canDeal = count >= 4 && wolves >= 1 &&
     wolves + tanners + minions + piedpiper + masons <= count &&
-    wolves < count - wolves && !wolfOnlyNeedsWerewolves && powerCardCount <= count;
+    wolves < count - wolves && !wolfOnlyNeedsWerewolves && powerCardCount <= count - piedpiper;
   const deckCount = wolves + tanners + minions + piedpiper + masons + villagers;
 
   const changeRole = (id, delta) => {
@@ -89,7 +89,7 @@ export function Lobby({ g }) {
       <div className="rule-line" />
       <div className="panel-head"><div>
         <p className="eyebrow">Optional cards</p><h3 className="panel-title">Powers in the deck</h3>
-        <p>Power cards are dealt separately, so Masons can hold powers too.</p></div></div>
+        <p>Power cards are dealt separately, so Masons can hold powers too. The Pied Piper never gets an additional power.</p></div></div>
       <div className="power-groups">
         {powerGroups.map(group => (
           <section className="power-group" key={group.title}>
@@ -121,7 +121,9 @@ export function Lobby({ g }) {
             : wolves < 1 ? 'Choose at least one werewolf.'
             : wolves + tanners + minions + piedpiper + masons > count ? 'There are more allegiance cards than players.'
             : wolfOnlyNeedsWerewolves ? 'Add one Werewolf for each wolf-only power.'
-            : powerCardCount > count ? 'There are more power cards than players.'
+            : powerCardCount > count - piedpiper ? (piedpiper
+              ? 'The Pied Piper gets no additional power — remove a power card or add a player.'
+              : 'There are more power cards than players.')
             : 'Werewolves must start outnumbered by everyone else.'}
         </Notice>
       ) : null}
@@ -146,7 +148,7 @@ export function Lobby({ g }) {
           act('settings', { value: { ...settings, firstNightKill: !settings.firstNightKill } })}>
           {settings.firstNightKill ? 'Turn kill off' : 'Allow first-night kill'}</button>
       </div>
-      <p className="footnote">Everyone else receives a Villager card. Masons are villagers who recognize each other and can hold powers — but nobody may claim to be a Mason or say the word during the day. Wolf-only powers go to Werewolves; other powers may land on any allegiance.</p>
+      <p className="footnote">Everyone else receives a Villager card. Masons are villagers who recognize each other and can hold powers — but nobody may claim to be a Mason or say the word during the day. Wolf-only powers go to Werewolves; other powers may land on any allegiance except the Pied Piper, who gets no additional power.</p>
     </section>
   ) : (
     <section className="panel">

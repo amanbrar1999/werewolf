@@ -60,6 +60,7 @@ function checkStateInvariants(room, state, violations) {
   if (m.toughGirlWounded !== undefined) bad('own toughGirlWounded disclosed');
   if (m.allegiance !== me.allegiance) bad('own allegiance wrong in view');
   if ((m.power || null) !== (me.power || null)) bad('own power wrong in view');
+  if (me.allegiance === 'piedpiper' && me.power) bad('pied piper holds an additional power');
 
   for (const p of state.players) {
     const truth = room.players.find(x => x.id === p.id);
