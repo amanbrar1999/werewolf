@@ -1,4 +1,4 @@
-const { POWERS, assignGuardianWards } = require('./powers');
+const { POWERS, STEP_REMINDERS, assignGuardianWards } = require('./powers');
 const { recordSecret, recordPublicEvent, compactEvents } = require('./log');
 const {
   sleep, promptPause, closePromptPause, sampleRoleStepPause, sampleMediumStepPause, jitteredPause,
@@ -19,7 +19,7 @@ module.exports = function createEngine({ io, update }) {
       io.to(socketId).emit('sound', name);
   }
 
-  async function say(room, text, pause = promptPause) {
+  function emitSay(room, text) {
     // Broadcast to everyone; each client decides whether to speak it
     // (narrator toggle), so remote players can follow along by ear.
     // The line is also the TV spectator's narrator prompt: it was spoken
@@ -29,10 +29,50 @@ module.exports = function createEngine({ io, update }) {
     room.narratorPrompt = text;
     for (const player of room.players)
       if (player.socket) io.to(player.socket).emit('say', text);
+  }
+
+  async function say(room, text, pause = promptPause) {
+    emitSay(room, text);
     for (const socketId of room.spectators || [])
       io.to(socketId).emit('say', text);
     update(room);
     await sleep(jitteredPause(pause));
+  }
+
+  // Night-step reminders: while a night step is still open, re-prompt the
+  // active role every REMINDER_MS (default 30s; <= 0 disables; tests set
+  // a short interval). The reminder rides the same 'say' broadcast as the
+  // wake/close lines, so it inherits the per-device narrator toggle,
+  // vanilla-name conversion, and voice clips with no client change — and
+  // any other 'say' listener (e.g. a TV/spectator narrator) hears it too.
+  //
+  // Leak analysis: the timer is armed unconditionally for every night
+  // step — it does not depend on whether the holder is alive, spent,
+  // drained, or even dealt. Dead/spent/absent steps auto-resolve within
+  // the sampled pause (<= 8s), long before the first 30s reminder, so a
+  // reminder can only fire when the step has already been publicly open
+  // (wake line spoken, step in every client's state) for 30s. That
+  // elapsed time is observable by the whole table anyway; the reminder
+  // adds no information beyond it. Night steps only — the Hunter prompt
+  // and day votes get no reminders.
+  function reminderMs() {
+    const ms = Number(process.env.REMINDER_MS ?? 30000);
+    return Number.isFinite(ms) ? ms : 30000;
+  }
+
+  function startNightReminder(room, step, reminder) {
+    const ms = reminderMs();
+    if (!reminder || !(ms > 0)) return () => {};
+    const gen = room.gen || 0;
+    const timer = setInterval(() => {
+      if ((room.gen || 0) !== gen || room.phase !== 'night' || room.step !== step) {
+        clearInterval(timer);
+        return;
+      }
+      emitSay(room, reminder);
+    }, ms);
+    timer.unref?.();
+    return () => clearInterval(timer);
   }
 
   function checkWin(room) {
@@ -149,9 +189,11 @@ module.exports = function createEngine({ io, update }) {
     });
   }
 
-  async function runAutomaticStep(room, step, wake, close) {
+  async function runAutomaticStep(room, step, wake, close, reminder) {
     await say(room, wake);
     room.step = step;
+    const stopReminder = startNightReminder(room, step,
+      reminder ?? POWERS[step]?.reminder);
     if (step === 'masons') {
       room.masonsRevealed = true;
       if (room.settings.masons) {
@@ -163,14 +205,20 @@ module.exports = function createEngine({ io, update }) {
     // Give the role time to look, with the same sampled pause used for
     // every other step so duration never reveals who is acting.
     await sleep(sampleRoleStepPause());
+    stopReminder();
     room.step = null;
     update(room);
     await say(room, close, closePromptPause);
   }
 
-  async function runStep(room, step, wake, close, someoneAwake) {
+  async function runStep(room, step, wake, close, someoneAwake, reminder) {
     await say(room, wake);
     room.step = step;
+    // Armed before knowing whether anyone can act, and reset by clearing
+    // on step exit — the next step arms its own fresh interval.
+    const stopReminder = startNightReminder(room, step,
+      reminder ?? POWERS[step]?.reminder ??
+        (POWERS[step] ? `${POWERS[step].name}, make your choice.` : null));
     const done = new Promise(r => (room.done = r));
     update(room);
     // Hold every role call open for a sampled human-like duration,
@@ -179,6 +227,7 @@ module.exports = function createEngine({ io, update }) {
     const artificialPause = sleep(step === 'medium'
       ? sampleMediumStepPause() : sampleRoleStepPause());
     await Promise.all([someoneAwake ? done : Promise.resolve(), artificialPause]);
+    stopReminder();
     room.step = null;
     update(room);
     await say(room, close, closePromptPause);
@@ -376,10 +425,10 @@ module.exports = function createEngine({ io, update }) {
       room.wolfReady = {};
       await runStep(room, 'wolves',
         'Werewolves, open your eyes and recognize your pack. There is no kill on the first night. Tap ready when you know your pack.',
-        'Werewolves, close your eyes.', wolves(room).length > 0);
+        'Werewolves, close your eyes.', wolves(room).length > 0, STEP_REMINDERS.wolvesReady);
     } else {
       await runStep(room, 'wolves', 'Werewolves, open your eyes and choose a victim.',
-        'Werewolves, close your eyes.', wolves(room).length > 0);
+        'Werewolves, close your eyes.', wolves(room).length > 0, STEP_REMINDERS.wolves);
     }
     if (stale()) return;
     const victim = firstNightNoKill || !wolves(room).length ? null
@@ -395,7 +444,8 @@ module.exports = function createEngine({ io, update }) {
       .sort((a, b) => POWERS[a].nightOrder - POWERS[b].nightOrder);
     if (room.settings.masons && room.nightNumber === 1) {
       await runAutomaticStep(room, 'masons',
-        'Masons, open your eyes and recognize each other.', 'Masons, close your eyes.');
+        'Masons, open your eyes and recognize each other.', 'Masons, close your eyes.',
+        STEP_REMINDERS.masons);
       if (stale()) return;
     }
     for (const id of order) {
@@ -423,7 +473,7 @@ module.exports = function createEngine({ io, update }) {
       recordSecret(room, `Night ${room.nightNumber}: Pied Piper was called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
       await runStep(room, 'piedpiper',
         'Pied Piper, open your eyes and choose two players to charm.',
-        'Pied Piper, close your eyes.', awake);
+        'Pied Piper, close your eyes.', awake, STEP_REMINDERS.piedpiper);
       if (stale()) return;
     }
 
@@ -436,7 +486,7 @@ module.exports = function createEngine({ io, update }) {
       recordSecret(room, `Night ${room.nightNumber}: Silver bullet holder was called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
       await runStep(room, 'silverbullet',
         'Silver bullet holder, open your eyes.',
-        'Silver bullet holder, close your eyes.', awake);
+        'Silver bullet holder, close your eyes.', awake, STEP_REMINDERS.silverbullet);
       if (stale()) return;
     }
 
@@ -654,5 +704,5 @@ module.exports = function createEngine({ io, update }) {
     });
   }
 
-  return { say, emitSound, checkWin, revealGameSummary, resolveDeaths, night, resolveVote };
+  return { say, emitSound, checkWin, revealGameSummary, resolveDeaths, night, resolveVote, reminderMs };
 };

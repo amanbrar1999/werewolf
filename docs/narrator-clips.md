@@ -11,7 +11,9 @@ text-to-speech, sentence by sentence (`client/src/lib/narrator.js`).
 - Manifest: `client/src/lib/narratorClips.js` maps exact line text to
   file. Covers every power wake/sleep line in pun and vanilla name
   modes, wolves/Masons/Pied Piper steps, night-falls, Hunter prompt,
-  dawn segments, and win announcements.
+  dawn segments, win announcements, and the night-step reminder lines
+  spoken every 30s while a step is still open (`reminder` in
+  `server/powers.js` + `STEP_REMINDERS`; `REMINDER_MS` overrides).
 - Playback never governs game timing: the server's randomized step
   pauses advance the night, and the same clip plays for living or dead
   role holders.
