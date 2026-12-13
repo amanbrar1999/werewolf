@@ -63,7 +63,7 @@ export function NightActions({ g, alive, others, findName }) {
       );
     }
     if (S.step === 'vyshnanator' && me.vyshnanated &&
-        (me.power === 'vyshnanator' || !['distractor','vishvampire','seer','whitewolf','fox','raven','cupid','soothsayer','nightsoothsayer','witch','bodyguard','silencer','silversmith'].includes(me.power))) {
+        (me.power === 'vyshnanator' || !['distractor','vishvampire','seer','whitewolf','fox','raven','cupid','soothsayer','nightsoothsayer','witch','bodyguard','silencer','silversmith','medium','seedhir'].includes(me.power))) {
       // Copied a passive power (or nothing): nothing to do at this step.
       return <SeenPanel g={g} eyebrow={g.roleName('vyshnanator')} title="Copy complete." seen={me.seen} />;
     }
@@ -171,6 +171,26 @@ export function NightActions({ g, alive, others, findName }) {
           </div>
         </Panel>
       );
+    }
+    if (step === 'seedhir' && me.power === 'seedhir') {
+      if (me.powerActed)
+        return <SeenPanel g={g} eyebrow={`${g.roleName('seedhir')}’s vision`}
+          title="Two readings — one is wrong." seen={me.seen} />;
+      if (others.length < 2) {
+        return (
+          <Panel eyebrow={`${g.roleName('seedhir')} awake`} title="Too few players remain."
+            lede="You need two other living players to check, and the village is nearly empty. No reading tonight.">
+            <div className="actions">
+              <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>
+            </div>
+          </Panel>
+        );
+      }
+      return <TwoChoice g={g} eyebrow={`${g.roleName('seedhir')} awake`}
+        title="Choose two people to check."
+        lede="You’ll be told whether each is a werewolf — but exactly one of the two readings is incorrect, and you won’t know which."
+        pool={others} glyph="👁" secondTitle="Choose the second person."
+        firstLabel="First choice:" changeLabel="Change first choice" />;
     }
     if (step === 'whitewolf' && me.power === 'whitewolf') {
       if (S.nightNumber % 2 === 1 || me.powerActed) {

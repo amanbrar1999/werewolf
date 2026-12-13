@@ -104,6 +104,7 @@ h3 { margin-bottom: 7px; font-size: 20px; }
 .playing-card.minion { background: linear-gradient(145deg, #ddd3ea, #b3a1cc); }
 .playing-card.villager { background: linear-gradient(145deg, #dce8f0, #b9ccdc); }
 .playing-card.seer { background: linear-gradient(145deg, #e9e2ee, #d8cfe2); }
+.playing-card.seedhir { background: linear-gradient(145deg, #dbe4f0, #aebfd8); }
 .playing-card.bear { background: linear-gradient(145deg, #eee5d2, #d9cba9); }
 .playing-card.masons { background: linear-gradient(145deg, #dfe9df, #cbd9cb); }
 .playing-card.soothsayer { background: linear-gradient(145deg, #ece2ef, #d5c5df); }
@@ -143,6 +144,7 @@ h3 { margin-bottom: 7px; font-size: 20px; }
 .card-illustration.tanner-art .ink { fill: #715446; }
 .card-illustration.minion-art .ink { fill: #4a3d63; }
 .card-illustration.seer-art .ink { fill: #51465f; }
+.card-illustration.seedhir-art .ink { fill: #33465e; }
 .card-illustration.masons-art .ink { fill: #44594b; }
 .card-illustration.bear-art .ink { fill: #614c36; }
 .card-illustration.soothsayer-art .ink { fill: #554763; }

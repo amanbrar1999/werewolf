@@ -164,3 +164,21 @@ test('client', 'narrator clips cover every wake/sleep line in both name modes', 
     'Everyone, open your eyes. Ana was killed in the night. The Bear growls. Villagers win');
   assert.deepEqual(dawn.map(s => !!s.clip), [true, false, true, true]);
 });
+
+
+test('client', 'seedhir vanilla name is Double Seer everywhere', async () => {
+  const { VANILLA_NAMES, roleNameFor, applyVanillaText } = await lib('names.js');
+  const { roleInfo } = await lib('cards.js');
+  assert.equal(VANILLA_NAMES.seedhir, 'Double Seer');
+  assert.equal(roleNameFor(false, 'seedhir'), 'Seedhir');
+  assert.equal(roleNameFor(true, 'seedhir'), 'Double Seer');
+  assert.equal(applyVanillaText(POWERS.seedhir.wake),
+    'Double Seer, open your eyes and choose two players to check.');
+  assert.equal(applyVanillaText(POWERS.seedhir.sleep),
+    'Double Seer, close your eyes.');
+  assert.ok(!applyVanillaText(roleInfo.seedhir.caption).includes('Seedhir'));
+  const fs = require('node:fs');
+  const panel = fs.readFileSync(path.join(__dirname,
+    '../../../client/src/components/actions/NightActions.jsx'), 'utf8');
+  assert.match(panel, /roleName\('seedhir'\)/, 'night panel not vanilla-aware');
+});
