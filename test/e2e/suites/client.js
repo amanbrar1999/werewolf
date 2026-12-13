@@ -152,3 +152,46 @@ test('client', 'narrator clips cover every wake/sleep line in both name modes', 
     'Everyone, open your eyes. Ana was killed in the night. The Bear growls. Villagers win');
   assert.deepEqual(dawn.map(s => !!s.clip), [true, false, true, true]);
 });
+
+test('client', 'night theme applies in night phase only, reverts otherwise', async () => {
+  const { themeForPhase, applyPhaseTheme } = await lib('theme.js');
+  const fakeRoot = () => {
+    const classes = new Set();
+    return { dataset: {}, classes,
+      classList: { toggle: (cls, on) => on ? classes.add(cls) : classes.delete(cls) } };
+  };
+  // Night is the only dark phase; dawn/day/vote/lobby/reveal/end/home revert.
+  assert.equal(themeForPhase('night'), 'night');
+  for (const phase of ['lobby', 'reveal', 'day', 'vote', 'over', null, undefined])
+    assert.equal(themeForPhase(phase), 'day', `${phase} must not be night-dark`);
+  const root = fakeRoot();
+  assert.equal(applyPhaseTheme('night', root), 'night');
+  assert.equal(root.dataset.phaseTheme, 'night');
+  assert.ok(root.classes.has('is-night'));
+  assert.equal(applyPhaseTheme('day', root), 'day');
+  assert.equal(root.dataset.phaseTheme, 'day');
+  assert.ok(!root.classes.has('is-night'), 'is-night must clear at dawn');
+  applyPhaseTheme('night', root);
+  applyPhaseTheme('over', root);
+  assert.ok(!root.classes.has('is-night'), 'is-night must clear at game end');
+
+  // CSS contract: root class drives variables + ~1s fade, reduced-motion
+  // collapses it, and the night backdrop is genuinely darker than day.
+  const fs = require('node:fs');
+  const css = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/styles.css'), 'utf8');
+  assert.match(css, /html\.is-night \{/);
+  assert.match(css, /html\.is-night body::after \{ opacity: 1; \}/);
+  assert.match(css, /body::after \{[^}]*transition: opacity 1s ease;/s);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  const lum = hex => [1, 3, 5].reduce((sum, i) =>
+    sum + parseInt(hex.slice(i, i + 2), 16), 0);
+  const dayBg = css.match(/:root \{[^}]*--night: (#[0-9a-f]{6});/s)[1];
+  const nightBg = css.match(/html\.is-night \{[^}]*--night: (#[0-9a-f]{6});/s)[1];
+  assert.ok(lum(nightBg) < lum(dayBg), `night bg ${nightBg} not darker than day ${dayBg}`);
+  // App wires the theme from the live phase (covers player + spectator,
+  // and any future TV view under the same root).
+  const app = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
+  assert.match(app, /applyPhaseTheme\(S\?\.phase, document\.documentElement\)/);
+});

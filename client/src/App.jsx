@@ -3,6 +3,7 @@ import { socket, act } from './lib/socket.js';
 import { roleNameFor, vanillaTextFor, applyVanillaText } from './lib/names.js';
 import { soundOn, setSound, playSound } from './lib/audio.js';
 import { diffToasts } from './lib/toasts.js';
+import { applyPhaseTheme } from './lib/theme.js';
 import { speakNarrator, cancelNarrator, preloadNarratorClips } from './lib/narrator.js';
 import { Home } from './components/Home.jsx';
 import { Lobby } from './components/Lobby.jsx';
@@ -26,6 +27,13 @@ export default function App() {
   const [deadTab, setDeadTab] = useState('hand');
   const [sound, setSoundState] = useState(() => soundOn());
   const [narratorPref, setNarratorPref] = useState(() => sessionStorage.getItem('ww_narrator'));
+
+  // Night darkening: root-level theme follows the phase (night only);
+  // every screen — player, spectator, future TV view — inherits it via
+  // the CSS variables in styles.css.
+  useEffect(() => {
+    applyPhaseTheme(S?.phase, document.documentElement);
+  }, [S?.phase]);
 
   const stateRef = useRef(null);
   const prevRef = useRef(null);
