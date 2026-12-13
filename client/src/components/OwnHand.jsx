@@ -37,9 +37,9 @@ export function OwnHand({ g }) {
           <p className="footnote">Tap “Show my card” when it is safe to look.</p>
         </div>
       ) : <>
-      <p className="hand-label">Allegiance card</p>
       <div className="hand">
-        <CardFace g={g} id={S.me.allegiance} shake={S.phase === 'reveal'} />
+        <div><p className="hand-label">Allegiance card</p>
+          <CardFace g={g} id={S.me.allegiance} shake={S.phase === 'reveal'} /></div>
         {S.me.power ? (
           <div><p className="hand-label">Power card</p>
             <CardFace g={g} id={S.me.power} shake={S.phase === 'reveal'} /></div>
