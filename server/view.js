@@ -34,14 +34,27 @@ module.exports = function createView(io) {
       witchUsed: me.power === 'witch' ? !!me.witchUsed : undefined,
       lastProtected: me.power === 'bodyguard' ? me.lastProtectedId : undefined,
       lastSilenced: me.power === 'silencer' ? me.lastSilencedId : undefined,
+      lastDistracted: me.power === 'distractor' ? me.lastDistractedId : undefined,
       cutthroatUsed: me.power === 'cutthroat' ? !!me.cutthroatUsed : undefined,
       binibroUsed: me.power === 'binibro' ? !!me.binibroUsed : undefined,
       binillionaireUsed: me.power === 'binillionaire' ? !!me.binillionaireUsed : undefined,
       bribed: room.nomination?.bribedBy === me.id || undefined,
       masons: me.allegiance === 'mason' && room.masonsRevealed ? room.masons.filter(id => id !== me.id) : undefined,
       tannerId: me.power === 'shyamster' ? room.players.find(p => p.allegiance === 'tanner')?.id : undefined,
+      mediumMessages: me.power === 'medium' ? me.mediumMessages || [] : undefined,
+      mediumSignalSeq: me.power === 'medium' ? me.mediumSignalSeq || 0 : undefined,
+      mediumSubmission: !me.alive && room.phase === 'night' && room.step === 'medium'
+        ? (room.mediumSubmissions || []).find(
+            x => x.night === room.nightNumber && x.fromId === me.id) || undefined
+        : undefined,
+      guardianWardId: me.power === 'guardianangel' ? me.guardianWardId || undefined : undefined,
+      guardianHealUsed: me.power === 'guardianangel' ? !!me.guardianHealUsed : undefined,
+      guardianSavedCount: me.guardianSavedCount || undefined,
       foxLost: me.power === 'fox' ? !!me.foxLost : undefined,
       shyamsterUsed: me.power === 'nightsoothsayer' ? !!me.shyamsterUsed : undefined,
+      silversmithGiven: me.power === 'silversmith' ? !!me.silversmithGiven : undefined,
+      silverBulletCount: room.silverBullets?.some(b => b.holderId === me.id)
+        ? room.silverBullets.filter(b => b.holderId === me.id && !b.spent).length : undefined,
       vyshnanated: me.vyshnanated || undefined,
       charmed: room.charmed?.includes(me.id) || undefined,
       charmCount: room.charmCounts?.[me.id] || undefined,
@@ -57,9 +70,98 @@ module.exports = function createView(io) {
       wolf: isWolf && p.allegiance === 'werewolf',
       pick: isWolf && room.step === 'wolves' ? room.picks[p.id] : undefined,
       silenced: (room.silences?.some(s => s.id === p.id) || room.silencedId === p.id) && ['day', 'vote'].includes(room.phase),
+      // While ballots are open, WHO has voted is public (so the table can
+      // see who it is waiting on); the choice, its weight, and any briber
+      // stay secret until resolution. Only eligible voters (living, not
+      // silenced) carry the flag, and only once voting has started — the
+      // defense phase (started=false) shows nothing.
+      hasVoted: room.phase === 'vote' && room.nomination?.started &&
+        p.alive && !isSilenced(room, p)
+        ? p.id in room.nomination.votes : undefined,
       prince: p.princeRevealed || undefined,
+      promisedPrince: p.promisedPrinceRevealed || undefined,
+      // Public only once the Prince that was Promised survives a vote;
+      // nothing about the holder is public before that.
+      publicAllegiance: p.promisedPrinceRevealed ? p.allegiance : undefined,
       cards: over ? [p.allegiance, p.power] : undefined,
     })),
+  };
+}
+
+// A revealed ballot breakdown with the target's cards stripped out. The
+// raw vote record (room.lastVote, log entries, voteHistory) carries
+// targetAllegiance/targetPower for the end-game summary; none of that may
+// reach a public spectator, even after the game ends.
+function publicVote(vote) {
+  if (!vote) return null;
+  const { day, target, nominatedBy, secondedBy, yes, no, weightedYes,
+    weightedTotal, ravenBonus, bribeBonus, passed, princeSurvived } = vote;
+  return { day, target, nominatedBy, secondedBy, yes, no, weightedYes,
+    weightedTotal, ravenBonus, bribeBonus, passed, princeSurvived };
+}
+
+// Public spectator / TV view: ONLY what the whole room already knows.
+// No seat, no cards, no private fields, and no player ids/tokens (players
+// are referenced by seat). This is deliberately a separate builder from
+// the per-player view above, never a filtered copy of it, so a new
+// private field added there cannot leak here by accident. The e2e
+// invariants deep-scan every spectator payload for forbidden keys.
+function spectatorView(room) {
+  const over = room.phase === 'over';
+  const seatOf = id => room.players.find(p => p.id === id)?.seat;
+  const silenced = p => (room.silences?.some(s => s.id === p.id) ||
+    room.silencedId === p.id) && ['day', 'vote'].includes(room.phase);
+  const n = room.nomination;
+  return {
+    spectator: true,
+    code: room.code, phase: room.phase,
+    // Only the name style is public dressing; deck composition stays off
+    // the TV so the payload carries no power/allegiance-shaped fields.
+    settings: { vanillaNames: !!room.settings?.vanillaNames },
+    nightNumber: room.nightNumber || 0,
+    dayEliminations: room.dayEliminations || 0,
+    // The last line the narrator spoke aloud to the whole room.
+    narratorPrompt: room.narratorPrompt || null,
+    hunterPending: !!room.pendingHunter,
+    winner: over ? room.winner : null,
+    players: [...room.players].sort((a, b) => a.seat - b.seat).map(p => ({
+      seat: p.seat, name: p.name, alive: p.alive, ready: !!p.ready,
+      leader: p === room.players[0],
+      silenced: silenced(p),
+      // Who has voted is public while ballots are open (choice secret).
+      hasVoted: room.phase === 'vote' && n?.started && p.alive && !silenced(p)
+        ? p.id in n.votes : undefined,
+      prince: p.princeRevealed || undefined,
+      // Revealed only after surviving a vote — public from then on.
+      promisedPrince: p.promisedPrinceRevealed || undefined,
+      publicAllegiance: p.promisedPrinceRevealed ? p.allegiance : undefined,
+    })),
+    nominations: (room.nominations || []).map(x => ({
+      target: seatOf(x.target), by: seatOf(x.by) })),
+    nomination: n ? {
+      target: seatOf(n.target), by: seatOf(n.by),
+      secondedBy: seatOf(n.secondedBy), started: !!n.started,
+      cast: Object.keys(n.votes || {}).length,
+      eligible: living(room).filter(p => !silenced(p)).length,
+      bribeActive: !!n.bribedBy,
+    } : null,
+    lastVote: publicVote(room.lastVote),
+    // Raven mark is public at dawn, hidden during the night.
+    ravenMarks: room.phase === 'night' ? []
+      : [...new Set([...(room.ravenMarks || []),
+          ...(room.ravenMark ? [room.ravenMark] : [])])].map(seatOf),
+    log: (room.log || []).map(entry => typeof entry === 'string'
+      ? { text: entry }
+      : { text: entry.text,
+          ...(entry.vote ? { vote: publicVote(entry.vote) } : {}) }),
+    // End outcome is public; the card reveal and secret play-by-play are
+    // for seated players only, so the TV summary omits them entirely.
+    publicSummary: over ? {
+      winner: room.winner,
+      deaths: (room.timeline || []).map(d => ({
+        round: d.round, phase: d.phase, player: d.player, cause: d.cause })),
+      ballots: (room.voteHistory || []).map(publicVote),
+    } : undefined,
   };
 }
 
@@ -72,7 +174,11 @@ function update(room) {
       bribedBy: undefined, bribeActive: !!room.nomination.bribedBy };
     io.to(p.socket).emit('state', v);
   }
+  if (room.spectators?.size) {
+    const v = spectatorView(room);
+    for (const socketId of room.spectators) io.to(socketId).emit('state', v);
+  }
 }
 
-  return { view, update };
+  return { view, spectatorView, update };
 };

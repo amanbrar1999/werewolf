@@ -34,7 +34,11 @@ export function VotePanel({ g, alive, findName }) {
       );
     }
     const voted = Number(n.cast || 0);
-    const eligibleTotal = alive.filter(p => !p.silenced).length;
+    const eligible = alive.filter(p => !p.silenced);
+    const eligibleTotal = eligible.length;
+    // Who has voted is public; choices stay secret until resolution.
+    const waitingOn = eligible.filter(p => !p.hasVoted);
+    const silenced = alive.filter(p => p.silenced);
     // Weighted tally, matching the server pass condition exactly. Raven
     // mark is public; a bribe shows only as anonymous extra weight.
     const ravenMarked = S.ravenMarks?.includes(n.target) || S.ravenMark === n.target;
@@ -102,11 +106,28 @@ export function VotePanel({ g, alive, findName }) {
     return (
       <Panel eyebrow={`Village vote · ${Math.max(0, 2 - Number(S.dayEliminations || 0))} deaths remaining today`}
         title={`Vote on ${findName(n.target)}.`}
-        lede={`A majority is ${threshold} weighted yes votes of ${weightedTotal}. Silenced players do not count. Your ballot stays private until everyone eligible votes.`}>
+        lede={`A majority is ${threshold} weighted yes votes of ${weightedTotal}. Silenced players do not count. Who has voted is public; choices stay private until everyone eligible votes.`}>
         <div className="vote-meter"><span style={{ width: `${progress}%` }} /></div>
         <div className="deck-summary" style={{ margin: 0, padding: 0, border: 0 }}>
           <span>{voted} of {eligibleTotal} eligible ballots in</span>
           <span>{threshold} weighted yes needed{ravenMarked || bribeExtra ? ` (as few as ${yesBallotsNeeded} yes ballots with bonuses)` : ''}</span>
+        </div>
+        <div className="vote-status">
+          <p className="vote-waiting">
+            {waitingOn.length
+              ? <>⏳ Waiting on: <strong>{waitingOn.map(p => p.name).join(', ')}</strong></>
+              : '✓ Everyone eligible has voted.'}
+          </p>
+          <div className="vote-status-chips">
+            {eligible.map(p => (
+              <span key={p.id} className={`ballot-chip ${p.hasVoted ? 'voted' : 'none'}`}>
+                {p.hasVoted ? '✓' : '⏳'} {p.name}{p.id === me.id ? ' (you)' : ''}
+              </span>
+            ))}
+            {silenced.map(p => (
+              <span key={p.id} className="ballot-chip none">⊘ {p.name} (silenced)</span>
+            ))}
+          </div>
         </div>
         {ravenMarked ? (
           <Notice icon="🐦‍⬛" style={{ marginTop: 12 }}>

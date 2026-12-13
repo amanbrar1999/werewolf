@@ -130,3 +130,12 @@ test('timing', 'no reminder for auto-advancing absent-role steps', async () => {
     g.assertNoViolations();
   });
 });
+
+test('timing', 'medium step pause is longer but still sampled', () => {
+  const { sampleMediumStepPause } = productionUtil();
+  const rand = rng(20261213);
+  const samples = Array.from({ length: 2000 }, () => sampleMediumStepPause(rand));
+  assert.ok(samples.every(ms => ms >= 8000 && ms <= 15000),
+    `medium pause outside 8-15s: ${Math.min(...samples)}-${Math.max(...samples)}`);
+  assert.ok(new Set(samples).size > 1000, 'medium durations look fixed');
+});

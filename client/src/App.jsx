@@ -3,11 +3,13 @@ import { socket, act } from './lib/socket.js';
 import { roleNameFor, vanillaTextFor, applyVanillaText } from './lib/names.js';
 import { soundOn, setSound, playSound } from './lib/audio.js';
 import { diffToasts } from './lib/toasts.js';
+import { applyPhaseTheme } from './lib/theme.js';
 import { speakNarrator, cancelNarrator, preloadNarratorClips } from './lib/narrator.js';
 import { Home } from './components/Home.jsx';
 import { Lobby } from './components/Lobby.jsx';
 import { Game } from './components/Game.jsx';
 import { EndGame } from './components/EndGame.jsx';
+import { Tv } from './components/Tv.jsx';
 
 // Root component: owns socket state, narrator/sound preferences, armed
 // two-tap confirms, tabs, and toasts; screens live in components/ and
@@ -26,6 +28,22 @@ export default function App() {
   const [deadTab, setDeadTab] = useState('hand');
   const [sound, setSoundState] = useState(() => soundOn());
   const [narratorPref, setNarratorPref] = useState(() => sessionStorage.getItem('ww_narrator'));
+  // TV narrator is its own preference and defaults OFF: the leader's
+  // device already narrates, so the TV must not double-speak by default.
+  const [tvNarratorPref, setTvNarratorPref] = useState(() => sessionStorage.getItem('ww_tv_narrator'));
+  const [watchError, setWatchError] = useState(null);
+  // ?spectate=CODE opens the public TV view directly (bookmark it on the
+  // TV / AirPlay tab). It wins over any saved player session in this tab.
+  const [spectateCode] = useState(() =>
+    (new URLSearchParams(window.location.search).get('spectate') || '')
+      .trim().toUpperCase().slice(0, 4));
+
+  // Night darkening: root-level theme follows the phase (night only);
+  // every screen — player, spectator, future TV view — inherits it via
+  // the CSS variables in styles.css.
+  useEffect(() => {
+    applyPhaseTheme(S?.phase, document.documentElement);
+  }, [S?.phase]);
 
   const stateRef = useRef(null);
   const prevRef = useRef(null);
@@ -35,7 +53,9 @@ export default function App() {
   // for this tab/session only — a saved preference from hosting an earlier
   // game (or another tab on the same browser) must not turn narration on
   // for every player.
-  const narratorOn = narratorPref !== null ? narratorPref === '1' : !!S?.me?.host;
+  const narratorOn = S?.spectator
+    ? tvNarratorPref === '1'
+    : narratorPref !== null ? narratorPref === '1' : !!S?.me?.host;
   const narratorRef = useRef(narratorOn);
   narratorRef.current = narratorOn;
 
@@ -76,7 +96,10 @@ export default function App() {
         if (['lobby', 'over'].includes(state.phase)) cancelNarrator();
         if (state.phase === 'reveal' && narratorRef.current) preloadNarratorClips();
       }
-      diffToasts(prev, state, (icon, text) => toast(icon, vanillaTextFor(state.settings?.vanillaNames, text)));
+      // Toasts are private-information pop-ups for seated players; the
+      // public TV view never gets them (its state has no `me`).
+      if (state.me && prev?.me)
+        diffToasts(prev, state, (icon, text) => toast(icon, vanillaTextFor(state.settings?.vanillaNames, text)));
       prevRef.current = state;
       stateRef.current = state;
       setS(state);
@@ -90,6 +113,13 @@ export default function App() {
       speakNarrator(text);
     };
     const onConnect = () => {
+      if (spectateCode) {
+        socket.emit('spectate', { code: spectateCode }, response => {
+          if (response.error) { setWatchError(response.error); setS(null); }
+          else setWatchError(null);
+        });
+        return;
+      }
       const saved = JSON.parse(sessionStorage.getItem('ww') || 'null');
       if (saved) socket.emit('join', saved, response => {
         if (response.error) { sessionStorage.removeItem('ww'); setS(null); }
@@ -107,10 +137,10 @@ export default function App() {
       socket.off('say', onSay);
       socket.off('connect', onConnect);
     };
-  }, []);
+  }, [spectateCode]);
 
   const g = {
-    S, roleName, vanillaText,
+    S, roleName, vanillaText, watchError, spectateCode,
     narratorOn, soundOn: sound,
     firstPick, setFirstPick,
     armedNomination, armedCutthroat, armedVishvegas, armedMasonReport, armedDrunkReport, armedLeaderAction,
@@ -118,8 +148,13 @@ export default function App() {
     goHome: () => setS(null),
     toggleNarrator() {
       const next = !narratorOn;
-      sessionStorage.setItem('ww_narrator', next ? '1' : '0');
-      setNarratorPref(next ? '1' : '0');
+      if (S?.spectator) {
+        sessionStorage.setItem('ww_tv_narrator', next ? '1' : '0');
+        setTvNarratorPref(next ? '1' : '0');
+      } else {
+        sessionStorage.setItem('ww_narrator', next ? '1' : '0');
+        setNarratorPref(next ? '1' : '0');
+      }
       cancelNarrator();
       if (next) { preloadNarratorClips(); speakNarrator('Narrator on.'); }
     },
@@ -164,6 +199,7 @@ export default function App() {
   return (
     <>
       {!S ? <Home g={g} />
+        : S.spectator ? <Tv g={g} />
         : S.phase === 'lobby' ? <Lobby g={g} />
         : S.phase === 'over' ? <EndGame g={g} />
         : <Game g={g} />}

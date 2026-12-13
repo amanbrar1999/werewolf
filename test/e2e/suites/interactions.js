@@ -152,3 +152,181 @@ test('interactions', 'pairwise generator covers all factor pairs', async () => {
             `pair ${names[i]}=${a} x ${names[j]}=${b} uncovered`);
   assert.ok(rows.length < 120, `pairwise rows ${rows.length} not much smaller than cross-product`);
 });
+
+// ---- Distractor -------------------------------------------------------
+// Called first each night; the distracted player's targeted night action
+// lands on the Distractor, actor not told (readings name the chosen
+// target but describe the Distractor). Exceptions: pack kill, White
+// Wolf hunt, Cupid's lovers.
+
+test('interactions', 'distractor: called first, seer reading redirected, repeat ban', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'distractor'),
+    seat('villager', 'seer'), ...villagers(5)]);
+  await g.runNight({ wolfTarget: 'P6',
+    targets: { distractor: 'P3', seer: 'P1' } });
+  const says = g.saysOf('P1');
+  const at = re => says.findIndex(s => re.test(s));
+  assert.ok(at(/Distractor, open/) >= 0 &&
+    at(/Distractor, open/) < at(/Werewolves, open/) &&
+    at(/Werewolves, open/) < at(/Seer, open/),
+    `distractor not called first: ${says.join(' | ')}`);
+  // Seer chose the wolf P1 but read the villager Distractor; text names P1.
+  assert.equal(g.player('P3').seen, 'P1 is not a werewolf.');
+  assert.ok(g.room.playByPlay.some(e => e.key &&
+    /P3 was distracted by P2 — their Seer aimed at P1 landed on P2/.test(e.text)),
+    'secret redirect note missing');
+  assert.equal(g.stateOf('P3').distractions, undefined);
+  assert.equal(g.stateOf('P3').me.lastDistracted, undefined);
+  // Night 2: same target rejected, then a new one; seer reads truly.
+  await g.runNight({ wolfTarget: 'P7', targets: { seer: 'P1' },
+    onStep: async step => {
+      if (step !== 'distractor') return false;
+      g.act('P2', 'power', { targetName: 'P3' });
+      await tick(10);
+      assert.equal(g.room.step, 'distractor', 'repeat distraction accepted');
+      g.act('P2', 'power', { targetName: 'P4' });
+      return true;
+    } });
+  assert.equal(g.player('P3').seen, 'P1 is a werewolf.');
+  g.assertNoViolations();
+});
+
+test('interactions', 'distractor: bodyguard, silencer, raven land on distractor', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'distractor'),
+    seat('villager', 'bodyguard'), seat('villager', 'silencer'),
+    seat('villager', 'raven'), ...villagers(4)]);
+  // N1: guard chooses P6, protection lands on P2; wolves attack P2.
+  await g.runNight({ wolfTarget: 'P2',
+    targets: { distractor: 'P3', bodyguard: 'P6', silencer: 'P8', raven: 'P8' } });
+  assert.ok(g.player('P2').alive, 'redirected protection did not save distractor');
+  assert.equal(g.player('P3').lastProtectedId, g.player('P6').id,
+    'repeat ban should track the chosen target, not the distractor');
+  // N2: silencer chooses P6, silence lands on P2 (public at dawn).
+  await g.runNight({ wolfTarget: 'P9',
+    targets: { distractor: 'P4', bodyguard: 'P7', silencer: 'P6', raven: 'P7' } });
+  assert.equal(g.stateOf('P2').me.silenced, true);
+  assert.ok(!g.stateOf('P6').me.silenced);
+  assert.equal(g.player('P4').lastSilencedId, g.player('P6').id);
+  // N3: raven chooses P6, mark lands on P2.
+  await g.runNight({ wolfTarget: 'P6',
+    targets: { distractor: 'P5', bodyguard: 'P8', silencer: 'P7', raven: 'P6' } });
+  assert.deepEqual(g.stateOf('P1').ravenMarks, [g.player('P2').id]);
+  g.assertNoViolations();
+});
+
+test('interactions', 'distractor: witch kill hits distractor, save unaffected', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'distractor'),
+    seat('villager', 'witch'), ...villagers(5)]);
+  await g.runNight({ wolfTarget: 'P7', witch: ['kill', 'P6'],
+    targets: { distractor: 'P3' } });
+  assert.equal(g.player('P2').alive, false, 'witch kill not redirected');
+  assert.ok(g.player('P6').alive);
+  assert.ok(g.player('P3').witchUsed);
+  g.assertNoViolations();
+});
+
+test('interactions', 'distractor: vampire drains distractor, fox sniffs around distractor', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'distractor'),
+    seat('villager', 'vishvampire'), seat('villager', 'fox'),
+    seat('villager'), seat('villager', 'seer'), ...villagers(3)]);
+  // N1: vampire chooses seer P6, drains distractor P2 instead; seer acts.
+  await g.runNight({ wolfTarget: 'P9',
+    targets: { distractor: 'P3', vishvampire: 'P6', fox: 'P1', seer: 'P1' } });
+  assert.deepEqual(g.room.drainedIds, [g.player('P2').id]);
+  assert.equal(g.player('P3').seen,
+    'You drained P6. Their power is Distractor — it will not work tonight.');
+  assert.equal(g.player('P6').seen, 'P1 is a werewolf.', 'seer was drained');
+  // N2: fox chooses P8 (no wolf near), trio is judged around P2 (wolf P1
+  // beside them), so the fox smells wolf and keeps the power.
+  await g.runNight({ wolfTarget: 'P7',
+    targets: { distractor: 'P4', vishvampire: 'P5', fox: 'P8', seer: 'P5' } });
+  assert.equal(g.player('P4').seen, 'A werewolf is P8 or sitting beside them.');
+  assert.equal(g.player('P4').foxLost, false);
+  g.assertNoViolations();
+});
+
+test('interactions', 'distractor: piper charm collapses onto distractor', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'distractor'),
+    seat('piedpiper'), ...villagers(5)]);
+  await g.runNight({ wolfTarget: 'P7',
+    targets: { distractor: 'P3', piedpiper: ['P5', 'P6'] } });
+  assert.deepEqual(g.room.charmed, [g.player('P2').id]);
+  assert.equal(g.room.charmCounts[g.player('P2').id], 1);
+  assert.ok(!g.stateOf('P5').me.charmed && !g.stateOf('P6').me.charmed);
+  g.assertNoViolations();
+});
+
+test('interactions', 'distractor: soothsayer pair both land on distractor', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'distractor'),
+    seat('villager', 'soothsayer'), seat('villager', 'nightsoothsayer'),
+    ...villagers(4)]);
+  await g.runNight({ wolfTarget: 'P6', waitNightSoothsayer: true,
+    targets: { distractor: 'P3', soothsayer: ['P1', 'P5'] } });
+  // Wolf + villager would not share; both picks read the Distractor.
+  assert.equal(g.player('P3').seen, 'P1 and P5 share an allegiance.');
+  await g.runNight({ wolfTarget: 'P7',
+    targets: { distractor: 'P4', nightsoothsayer: ['P1', 'P5'] } });
+  assert.equal(g.player('P4').seen, 'P1 and P5 share an allegiance.');
+  assert.ok(g.player('P4').shyamsterUsed, 'redirected reading not consumed');
+  g.assertNoViolations();
+});
+
+test('interactions', 'distractor exceptions: cupid lovers and pack kill', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'distractor'),
+    seat('villager', 'cupid'), ...villagers(5)]);
+  await g.runNight({ wolfTarget: 'P7',
+    targets: { distractor: 'P3', cupid: ['P5', 'P6'] } });
+  assert.deepEqual([...g.room.lovers].sort(),
+    [g.player('P5').id, g.player('P6').id].sort(),
+    'cupid lovers were redirected');
+  // Distracted wolf: the pack kill still lands on the chosen victim.
+  await g.runNight({ wolfTarget: 'P8', targets: { distractor: 'P1' } });
+  assert.equal(g.player('P8').alive, false, 'pack kill was redirected');
+  assert.ok(g.player('P2').alive);
+  g.assertNoViolations();
+});
+
+test('interactions', 'distractor exception: white wolf hunt not redirected', async () => {
+  const g = Game.create([seat('werewolf'), seat('werewolf', 'whitewolf'),
+    seat('villager', 'distractor'), ...villagers(5)]);
+  await g.runNight({ wolfTarget: 'P7', targets: { distractor: 'P4' } });
+  await g.runNight({ wolfTarget: 'P8', whiteWolf: 'P1',
+    targets: { distractor: 'P2' } });
+  assert.equal(g.player('P1').alive, false, 'white wolf kill was redirected');
+  assert.ok(g.player('P3').alive, 'distractor died to white wolf hunt');
+  g.assertNoViolations();
+});
+
+test('interactions', 'distractor: vyshnanator copy redirected; two distractors, first wins', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'distractor'),
+    seat('villager', 'vyshnanator'), seat('villager', 'seer'),
+    ...villagers(5)]);
+  // N1: copy chooses seer P4, copies the Distractor instead, then uses
+  // the stolen distraction on P5 the same step. Seer reads truly.
+  await g.runNight({ wolfTarget: 'P8', targets: { seer: 'P1' },
+    onStep: async step => {
+      if (step === 'distractor') {
+        g.act('P2', 'power', { targetName: 'P3' }); return true;
+      }
+      if (step === 'vyshnanator') {
+        g.act('P3', 'power', { targetName: 'P4' });
+        await tick(5);
+        assert.equal(g.player('P3').power, 'distractor',
+          'copy was not redirected to the distractor');
+        g.act('P3', 'power', { targetName: 'P5' });
+        return true;
+      }
+      return false;
+    } });
+  assert.match(g.player('P3').seen, /distracted P5/);
+  assert.equal(g.player('P4').seen, 'P1 is a werewolf.');
+  // N2: both distractors distract the seer; the first distraction (P2,
+  // at the distractor step) wins over the copy's (vyshnanator step).
+  await g.runNight({ wolfTarget: 'P9',
+    targets: { distractor: 'P4', seer: 'P1' } });
+  assert.equal(g.player('P4').seen, 'P1 is not a werewolf.');
+  assert.ok(g.room.playByPlay.some(e =>
+    /P4 was distracted by P2 — their Seer/.test(e.text)),
+    'first distraction did not win');
+  g.assertNoViolations();
+});
