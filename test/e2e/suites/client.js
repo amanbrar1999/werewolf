@@ -133,6 +133,14 @@ test('client', 'narrator clips cover every wake/sleep line in both name modes', 
         `${id}: clip ${file} missing/trivial in pack`);
     }
   }
+  // The Vyshnanator wake line is identical every night (copy vs stolen
+  // ability must be indistinguishable) in both name modes.
+  assert.equal(POWERS.vyshnanator.wake,
+    'Vyshnanator, choose someone to copy or use your ability.');
+  assert.equal(applyVanillaText(POWERS.vyshnanator.wake),
+    'Copycat, choose someone to copy or use your ability.');
+  assert.ok(narratorSegments(POWERS.vyshnanator.wake)[0].clip);
+  assert.ok(narratorSegments(applyVanillaText(POWERS.vyshnanator.wake))[0].clip);
   // Fixed announcements resolve to clips; dynamic name sentences fall
   // back to TTS while fixed dawn segments still use clips.
   assert.ok(narratorSegments('Night falls. Everyone, close your eyes.')[0].clip);
