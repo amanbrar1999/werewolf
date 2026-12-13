@@ -70,7 +70,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
 
       if (type === 'binibro') {
         if (me.alive && me.power === 'binibro' && !me.binibroUsed &&
-            ['day', 'vote'].includes(room.phase) && room.step !== 'hunter') {
+            ['day', 'vote'].includes(room.phase) && room.step !== 'hunter' && (room.dayEliminations || 0) < 2) {
           me.binibroUsed = true;
           const pool = room.players.filter(p => p.alive);
           const victim = pool[randomInt(pool.length)];
@@ -93,7 +93,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       }
       if (type === 'cutthroat') {
         if (me.alive && me.power === 'cutthroat' && !me.cutthroatUsed && t && t !== me &&
-            ['day', 'vote'].includes(room.phase) && areAdjacent(room, me, t)) {
+            ['day', 'vote'].includes(room.phase) && areAdjacent(room, me, t) && (room.dayEliminations || 0) < 2) {
           me.cutthroatUsed = true;
           {
             recordSecret(room, `Day ${room.nightNumber}: Cutthroat ${me.name} killed adjacent player ${t.name}.`);
@@ -120,7 +120,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         // says "Mason" dooms all Masons; anyone else dies alone.
         const sayer = t;
         if (host && sayer?.alive && room.settings.masons &&
-            ['day', 'vote'].includes(room.phase) && room.step !== 'hunter') {
+            ['day', 'vote'].includes(room.phase) && room.step !== 'hunter' && (room.dayEliminations || 0) < 2) {
           const masons = room.players.filter(p => p.allegiance === 'mason' && p.alive);
           const isMason = sayer.allegiance === 'mason';
           const doomed = isMason ? masons : [sayer];
@@ -134,11 +134,11 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           emitSound(room, 'vote-out');
           room.nomination = null;
           room.phase = 'day';
-          room.dayEliminations = (room.dayEliminations || 0) + doomed.length;
           await resolveDeaths(room, doomed.map(p => ({
             id: p.id, cause: 'Said "Mason"',
             message: `${p.name} died for saying "Mason".`,
-          })), async () => {
+          })), async killed => {
+            room.dayEliminations = (room.dayEliminations || 0) + killed.length;
             if (!checkWin(room)) {
               room.phase = 'day';
               if (room.dayEliminations >= 2) return night(room);
@@ -253,7 +253,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} kept the potion.`);
           room.done?.();
         }
-      } else if (type === 'nominate' && room.phase === 'day' && !n && me.alive && !isSilenced(room, me) && t && t !== me) {
+      } else if (type === 'nominate' && room.phase === 'day' && !n && (room.dayEliminations || 0) < 2 && me.alive && !isSilenced(room, me) && t && t !== me) {
         room.nomination = { target: t.id, by: me.id, votes: {} };
         emitSound(room, 'nominate');
         recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} nominated ${t.name}.`);

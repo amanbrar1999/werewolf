@@ -415,8 +415,9 @@ module.exports = function createEngine({ io, update }) {
     room.nomination = null;
     room.phase = 'day';
     if (!passed) { update(room); return; }
-    room.dayEliminations = (room.dayEliminations || 0) + 1;
     if (target.power === 'prince' && !target.princeRevealed) {
+      // No death, but the Prince's survival spends an elimination slot.
+      room.dayEliminations = (room.dayEliminations || 0) + 1;
       target.princeRevealed = true;
       emitSound(room, 'prince');
       room.log.unshift(`${target.name} is the Prince and survives the vote!`);
@@ -426,7 +427,11 @@ module.exports = function createEngine({ io, update }) {
       return;
     }
     const tannerVotedOut = target.allegiance === 'tanner';
-    await resolveDeaths(room, [{ id: target.id, cause: 'Village vote', message: false }], async () => {
+    await resolveDeaths(room, [{ id: target.id, cause: 'Village vote', message: false }], async killed => {
+      // The two-per-day limit caps TOTAL deaths: every chain death
+      // (Terrorist, Hunter, lover) counts. A chain may exceed two, but
+      // once it completes the day is over — no further deaths allowed.
+      room.dayEliminations = (room.dayEliminations || 0) + killed.length;
       if (tannerVotedOut) {
         room.winner = `${target.name} the Tanner wins`;
         room.phase = 'over';

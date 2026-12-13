@@ -9,7 +9,7 @@ export function DayActions({ g, others, findName }) {
     if (!n) {
       return (
         <Panel eyebrow="Day · open discussion" title="Who should face the vote?"
-          lede={`Up to two players can be voted out today. ${remaining} ${remaining === 1 ? 'elimination' : 'eliminations'} remaining. A nomination needs a second before voting starts.`}>
+          lede={`Up to two deaths today — chains can exceed it, then the day ends. ${remaining} ${remaining === 1 ? 'death' : 'deaths'} remaining. A nomination needs a second before voting starts.`}>
           {me.silenced
             ? <Notice icon="⊘">You are silenced today. You cannot speak, nominate, second, or vote.</Notice>
             : <>
@@ -35,7 +35,7 @@ export function DayActions({ g, others, findName }) {
     }
     const canSecond = me.id !== n.by && me.id !== n.target && !me.silenced;
     return (
-      <Panel eyebrow={`Day · ${remaining} eliminations remaining`}
+      <Panel eyebrow={`Day · ${remaining} deaths remaining`}
         title={`${findName(n.target)} is nominated.`}
         lede={`${findName(n.by)} nominated ${findName(n.target)}. A different player must second it to open the vote.`}>
         <div className="end-banner">
