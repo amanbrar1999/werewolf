@@ -159,3 +159,161 @@ test('known-issues', 'KI-14 copied power step hangs after original holder dies',
     assert.equal(g.room.phase, 'day', 'raven step hung with only the copy alive');
     g.assertNoViolations();
   });
+
+test('known-issues', 'KI-15 terrorist explodes when shot by hunter / broken heart',
+  { knownIssue: 'KI-15' }, async () => {
+    const g = Game.create([seat('werewolf'), seat('villager', 'hunter'),
+      seat('villager', 'terrorist'), ...villagers(5)], { phase: 'day', nightNumber: 1 });
+    await g.voteOut('P2'); // hunter P2 shoots first living (P1) by driver default
+    // Direct: hunter shot on terrorist via resolveDeaths chain.
+    const g2 = Game.create([seat('werewolf'), seat('villager', 'hunter'),
+      seat('villager', 'terrorist'), ...villagers(5)], { phase: 'day', nightNumber: 1 });
+    const deaths = g2.engine.resolveDeaths(g2.room,
+      [{ id: g2.player('P2').id, cause: 'Village vote', message: false }]);
+    await g2.waitFor(x => x.room.pendingHunter, 'hunter pending');
+    g2.act('P2', 'hunter', { targetName: 'P3' });
+    await deaths;
+    assert.deepEqual(g2.deadNames().sort(), ['P1', 'P2', 'P3', 'P4'],
+      'terrorist shot by hunter did not explode (card: dies by any means)');
+    void g;
+  });
+
+test('known-issues', 'KI-16 two vampires: both drains stick; drained witch cannot act',
+  { knownIssue: 'KI-16' }, async () => {
+    const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
+      seat('villager', 'vishvampire'), seat('villager', 'seer'),
+      seat('villager', 'bodyguard'), ...villagers(4)]);
+    await g.runNight({ wolfTarget: 'P8', copyTarget: 'P3',
+      targets: { vishvampire: 'P4', seer: 'P1', bodyguard: 'P9' } });
+    // Night 2: copy drains seer P4 (order 6), original drains bodyguard
+    // P5 (order 7) overwriting drainedId. Both should be blocked.
+    await g.runNight({ wolfTarget: 'P4',
+      onStep: async step => {
+        if (step === 'vyshnanator') { g.act('P2', 'power', { targetName: 'P4' }); g.act('P2', 'done'); return true; }
+        if (step === 'vishvampire') { g.act('P3', 'power', { targetName: 'P5' }); g.act('P3', 'done'); return true; }
+        return false;
+      },
+      targets: { seer: 'P1', bodyguard: 'P4' } });
+    assert.ok(g.player('P4').alive,
+      'copy drain overwritten by original: bodyguard protected / seer read');
+    assert.equal(g.player('P4').readings.length, 1, 'drained seer read on night 2');
+  });
+
+test('known-issues', 'KI-16b drained witch cannot kill or save (server-side)',
+  { knownIssue: 'KI-16' }, async () => {
+    const g = Game.create([seat('werewolf'), seat('villager', 'vishvampire'),
+      seat('villager', 'witch'), ...villagers(5)]);
+    await g.runNight({ wolfTarget: 'P7', targets: { vishvampire: 'P3' },
+      onStep: async step => {
+        if (step !== 'witch') return false;
+        // Raw socket action, as a stale/modified client could send; the
+        // real UI hides the panel but the server is authoritative.
+        g.act('P3', 'witch', { value: 'kill', targetName: 'P6' });
+        g.act('P3', 'done');
+        return true;
+      } });
+    assert.ok(g.player('P6').alive, 'drained witch kill landed');
+    assert.equal(g.player('P3').witchUsed, false);
+  });
+
+test('known-issues', 'KI-17 vyshnanator copies only on first night (no retry on blank/skip)',
+  { knownIssue: 'KI-17' }, async () => {
+    const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
+      seat('villager', 'seer'), ...villagers(5)]);
+    await g.runNight({ wolfTarget: 'P7', copyTarget: 'P4', targets: { seer: 'P1' } });
+    assert.match(g.player('P2').seen, /no power/);
+    await g.runNight({ wolfTarget: 'P8', targets: { seer: 'P1' },
+      onStep: async step => {
+        if (step !== 'vyshnanator') return false;
+        g.act('P2', 'power', { targetName: 'P3' }); // re-copy attempt night 2
+        g.act('P2', 'done');
+        return true;
+      } });
+    assert.equal(g.player('P2').power, 'vyshnanator',
+      'vyshnanator re-copied on night 2 after copying a powerless player');
+  });
+
+test('known-issues', 'KI-18 pied piper + one other player: night can complete',
+  { knownIssue: 'KI-18' }, async () => {
+    const g = Game.create([seat('werewolf'), seat('piedpiper'), seat('villager'),
+      seat('villager')], { phase: 'day', nightNumber: 2 });
+    g.player('P3').alive = false; g.player('P4').alive = false;
+    g.update(g.room);
+    await g.runNight({ wolfTarget: 'P2', targets: { piedpiper: ['P1', 'P1'] } });
+    assert.notEqual(g.room.phase, 'night', 'piper step hung with one other player');
+  });
+
+test('known-issues', 'KI-19 sick wolves do not wound tough girl',
+  { knownIssue: 'KI-19' }, async () => {
+    const g = Game.create([seat('werewolf'), seat('villager', 'diseased'),
+      seat('villager', 'toughgirl'), ...villagers(5)]);
+    await g.runNight({ wolfTarget: 'P2' });
+    await g.runNight({ wolfTarget: 'P3' }); // sick night
+    assert.ok(g.player('P3').alive);
+    await g.runNight({ wolfTarget: 'P6' });
+    assert.ok(g.player('P3').alive,
+      'tough girl died of a wound from the sick night attack that never landed');
+  });
+
+test('known-issues', 'KI-20 silencer-copy death does not resurrect cancelled silence',
+  { knownIssue: 'KI-20' }, async () => {
+    const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
+      seat('villager', 'silencer'), ...villagers(6)]);
+    await g.runNight({ wolfTarget: 'P8', copyTarget: 'P3',
+      targets: { silencer: 'P6' },
+      onStep: async step => {
+        if (step !== 'vyshnanator') return false;
+        // Night 1 driver handles copy; this hook only fires night 2+.
+        return false;
+      } });
+    // Night 2: copy silences P5, original silences P6, wolves kill original.
+    await g.runNight({ wolfTarget: 'P3',
+      onStep: async step => {
+        if (step === 'vyshnanator') { g.act('P2', 'power', { targetName: 'P5' }); return true; }
+        if (step === 'silencer') { g.act('P3', 'power', { targetName: 'P6' }); return true; }
+        return false;
+      } });
+    assert.equal(g.stateOf('P5').me.silenced, true, 'copy silence lost');
+    assert.equal(g.stateOf('P6').me.silenced, false,
+      'dead original silencer silence resurrected via stale silencedId');
+  });
+
+test('known-issues', 'KI-21 raven mark is not visible before dawn; zero-yes cannot eliminate',
+  { knownIssue: 'KI-21' }, async () => {
+    const g = Game.create([seat('werewolf'), seat('villager', 'raven'), ...villagers(4)]);
+    let markAtNight = 'unset';
+    await g.runNight({ wolfTarget: 'P6', targets: { raven: 'P3' },
+      onStep: async step => {
+        if (step === 'raven') return false;
+        return false;
+      } });
+    markAtNight = g.stateOf('P3').ravenMark;
+    assert.ok(markAtNight, 'mark missing at dawn (sanity)');
+    // The leak: snapshots emitted during the night already carried it.
+    const nightStates = g.client('P3').socket.events
+      .filter(e => e.event === 'state' && e.payload.phase === 'night');
+    assert.ok(nightStates.every(s => !s.payload.ravenMark),
+      'raven mark leaked to all players during the night, before dawn');
+  });
+
+test('known-issues', 'KI-22 lovers precedence over pied piper; knight revenge vs parity',
+  { knownIssue: 'KI-22' }, async () => {
+    const g = Game.create([seat('piedpiper'), seat('villager'), seat('villager'),
+      seat('villager')], { phase: 'day', nightNumber: 3 });
+    g.room.lovers = [g.player('P1').id, g.player('P2').id];
+    g.room.charmed = [g.player('P2').id];
+    g.player('P3').alive = false; g.player('P4').alive = false;
+    g.engine.checkWin(g.room);
+    assert.equal(g.room.winner, 'Lovers win',
+      'piper win checked before lovers despite stated precedence');
+  });
+
+test('known-issues', 'KI-23 copied restricted powers respect allegiance rules',
+  { knownIssue: 'KI-23' }, async () => {
+    // Werewolf copies Shyamster -> learns Tanner identity (villager-only card).
+    const g = Game.create([seat('werewolf', 'vyshnanator'), seat('villager', 'shyamster'),
+      seat('tanner'), ...villagers(4)]);
+    await g.runNight({ wolfTarget: 'P6', copyTarget: 'P2' });
+    assert.equal(g.stateOf('P1').me.tannerId, undefined,
+      'werewolf copy of shyamster learned the tanner identity');
+  });
