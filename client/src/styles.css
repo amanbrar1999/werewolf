@@ -382,3 +382,9 @@ h3 { margin-bottom: 7px; font-size: 20px; }
 .log-copy { flex: 1 1 auto; min-width: 0; }
 .log-vote { display: block; margin-top: 6px; }
 .log-vote .ballot-row { margin-top: 4px; }
+
+/* Reveal ready check */
+.player-row.is-ready { border-color: rgba(143,191,111,.45); }
+.player-row.not-ready { opacity: .62; }
+.status-dot.ready { background: #8fbf6f; box-shadow: 0 0 0 3px rgba(143,191,111,.16); }
+.status-dot.waiting { background: #c9a44e; box-shadow: 0 0 0 3px rgba(201,164,78,.16); }

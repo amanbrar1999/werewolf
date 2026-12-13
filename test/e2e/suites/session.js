@@ -119,3 +119,21 @@ test('session', 'restart during hunter-pending does not resurrect deaths into lo
   assert.equal(g.room.phase, 'lobby');
   assert.ok(g.room.players.every(p => p.alive), 'lobby players not restored alive');
 });
+
+test('session', 'ready status visible to everyone during reveal (mixed ready states)', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'seer'), ...villagers(4)]);
+  assert.equal(g.room.phase, 'reveal');
+  g.act('P1', 'ready');
+  g.act('P3', 'ready');
+  // Every player's payload lists who has and has not readied up,
+  // so the leader (and everyone) can see who is holding things up.
+  for (const viewer of ['P1', 'P2', 'P6']) {
+    const players = g.stateOf(viewer).players;
+    const readyNames = players.filter(p => p.ready).map(p => p.name).sort();
+    const waitingNames = players.filter(p => !p.ready).map(p => p.name).sort();
+    assert.deepEqual(readyNames, ['P1', 'P3'], `${viewer} cannot see who is ready`);
+    assert.deepEqual(waitingNames, ['P2', 'P4', 'P5', 'P6'], `${viewer} cannot see who is not ready`);
+  }
+  assert.equal(g.room.phase, 'reveal', 'night started before everyone readied');
+  g.assertNoViolations();
+});

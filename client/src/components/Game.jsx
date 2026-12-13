@@ -19,6 +19,7 @@ export function Game({ g }) {
   const [title, detail] = phaseCopy[S.phase] || ['The village waits', ''];
   const icon = S.phase === 'night' ? '☾' : S.phase === 'day' ? '☀' : S.phase === 'vote' ? '⚖' : '✦';
   const alive = S.players.filter(p => p.alive);
+  const readyCount = S.players.filter(p => p.ready).length;
   const showLeaderTabs = S.me.host && !['lobby', 'over'].includes(S.phase);
   const showDeadTabs = !S.me.alive && S.spectate;
   return (
@@ -58,8 +59,8 @@ export function Game({ g }) {
         <aside className="stack">
           <section className="panel">
             <div className="panel-head">
-              <div><p className="eyebrow">The village</p><h3 className="panel-title">Still standing</h3></div>
-              <span className="count-pill">{alive.length} alive</span>
+              <div><p className="eyebrow">The village</p><h3 className="panel-title">{S.phase === 'reveal' ? 'Ready check' : 'Still standing'}</h3></div>
+              <span className="count-pill">{S.phase === 'reveal' ? `${readyCount}/${S.players.length} ready` : `${alive.length} alive`}</span>
             </div>
             <PlayerList g={g} showCards={false} />
           </section>
