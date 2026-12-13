@@ -61,7 +61,7 @@ export function VotePanel({ g, alive, findName }) {
         Your ballot is locked in. Keep it private until the village is done.</Notice>;
     }
     return (
-      <Panel eyebrow={`Village vote · ${Math.max(0, 2 - Number(S.dayEliminations || 0))} eliminations remaining today`}
+      <Panel eyebrow={`Village vote · ${Math.max(0, 2 - Number(S.dayEliminations || 0))} deaths remaining today`}
         title={`Vote on ${findName(n.target)}.`}
         lede={`A majority is ${threshold} of ${eligibleTotal} eligible living voters. Silenced players do not count toward the threshold. Your ballot stays private until everyone eligible votes.`}>
         <div className="vote-meter"><span style={{ width: `${progress}%` }} /></div>

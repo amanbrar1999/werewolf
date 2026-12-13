@@ -666,11 +666,14 @@ async function game2(browser) {
   alive = await aliveNames(host);
   const dayDeaths = beforeVote - alive.length;
   cover(`game2 day1 terrorist vote: ${dayDeaths} deaths in one vote`);
-  if (dayDeaths > 2)
-    observe(`>2 deaths in a single day action: voting out Terrorist ${terrorist} ` +
-      `killed ${dayDeaths} players (explosion neighbors${dayDeaths > 3 ? ' + Hunter chain' : ''}), ` +
-      `yet dayEliminations only counted 1 and the day continued — two-deaths-per-day ` +
-      `limit does not cap chain deaths. Intended?`);
+  // Ruling (Dec 12): limit is TOTAL deaths; chain may exceed 2 but then
+  // the day must end — no nomination panel, night begins automatically.
+  if (dayDeaths >= 2) {
+    await sleep(1500);
+    if (await hasText(host, 'Who should face the vote'))
+      bug(`day continued after ${dayDeaths} chain deaths (limit is total deaths)`);
+    else cover(`day ended after ${dayDeaths} chain deaths (total-deaths limit)`);
+  }
   console.log('  alive after explosion:', alive.join(', '));
 
   // Night 2: wolves attack someone else; Witch blanket-saves. Per #52 the
