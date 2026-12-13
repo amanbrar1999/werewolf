@@ -253,6 +253,13 @@ const POWERS = {
   cursed: {
     name: 'Cursed', passive: true, allegiance: 'villager',
   },
+  villagedrunk: {
+    // Passive, villager-only (Masons eligible, like the other villager-only
+    // powers). No night call. During the day the Drunk may only gesture and
+    // make noises; if the party leader reports that they talked
+    // (handlers.js 'drunkTalked'), they die the following night.
+    name: 'Village Drunk', passive: true, allegiance: 'villager',
+  },
 };
 
 module.exports = { POWERS };

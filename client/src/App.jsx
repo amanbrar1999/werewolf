@@ -20,6 +20,7 @@ export default function App() {
   const [armedCutthroat, setArmedCutthroat] = useState(null);
   const [armedVishvegas, setArmedVishvegas] = useState(false);
   const [armedMasonReport, setArmedMasonReport] = useState(null);
+  const [armedDrunkReport, setArmedDrunkReport] = useState(null);
   const [armedLeaderAction, setArmedLeaderAction] = useState(null);
   const [leaderTab, setLeaderTab] = useState('game');
   const [deadTab, setDeadTab] = useState('hand');
@@ -71,7 +72,7 @@ export default function App() {
       if (prev && prev.phase !== state.phase) {
         // Two-tap arms never carry across a phase change.
         setArmedNomination(null); setArmedCutthroat(null);
-        setArmedVishvegas(false); setArmedMasonReport(null);
+        setArmedVishvegas(false); setArmedMasonReport(null); setArmedDrunkReport(null);
         if (['lobby', 'over'].includes(state.phase)) cancelNarrator();
         if (state.phase === 'reveal' && narratorRef.current) preloadNarratorClips();
       }
@@ -112,7 +113,7 @@ export default function App() {
     S, roleName, vanillaText,
     narratorOn, soundOn: sound,
     firstPick, setFirstPick,
-    armedNomination, armedCutthroat, armedVishvegas, armedMasonReport, armedLeaderAction,
+    armedNomination, armedCutthroat, armedVishvegas, armedMasonReport, armedDrunkReport, armedLeaderAction,
     leaderTab, setLeaderTab, deadTab, setDeadTab,
     goHome: () => setS(null),
     toggleNarrator() {
@@ -143,6 +144,10 @@ export default function App() {
     masonReportTap(id) {
       if (armedMasonReport === id) { setArmedMasonReport(null); act('saidMason', { target: id }); }
       else setArmedMasonReport(id);
+    },
+    drunkReportTap(id) {
+      if (armedDrunkReport === id) { setArmedDrunkReport(null); act('drunkTalked', { target: id }); }
+      else setArmedDrunkReport(id);
     },
     leaderTap(action) {
       if (armedLeaderAction === action) {

@@ -60,6 +60,7 @@ const NAME_TO_ID = {
   Vytlingwolf: 'vytlingwolf', "Wolf in Sheep's Clothing": 'vytlingwolf',
   Binillionaire: 'binillionaire', Billionaire: 'binillionaire',
   Shyamster: 'shyamster', 'Tanner-Knower': 'shyamster', Cutthroat: 'cutthroat',
+  'Village Drunk': 'villagedrunk',
   'Tough Girl': 'toughgirl', 'Kamikaze Wolf': 'kamikazewolf',
 };
 

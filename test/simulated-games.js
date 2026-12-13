@@ -427,7 +427,7 @@ async function bearAdjacency() {
     }
     return null;
   };
-  for (let attempt = 1; attempt <= 40 && !wolfRoom; attempt++) {
+  for (let attempt = 1; attempt <= 200 && !wolfRoom; attempt++) {
     wolfRoom = await makeRoom(7, 0, `BW${attempt}`, 2,
       candidate => Boolean(wolfLayout(candidate)),
       { bear: true, witch: true });
@@ -453,10 +453,16 @@ async function roleNeutralNightCalls() {
     assert.ok(!prompts.includes(`${roleName}, open your eyes`), `${roleName} prompt played though not selected`);
   }
   // A selected power keeps being called after its holder dies.
-  const seerRoom = await makeRoom(6, 0, 'SD', 1, candidate => {
-    const seer = candidate.players.find(p => p.state.me.power === 'seer');
-    return seer && seer.state.me.allegiance !== 'werewolf';
-  }, { seer: true });
+  // Retry the deal: a single attempt fails whenever the Seer lands on
+  // the werewolf (~1 in 6), which made npm test flaky.
+  let seerRoom;
+  for (let attempt = 1; attempt <= 40 && !seerRoom; attempt++) {
+    seerRoom = await makeRoom(6, 0, `SD${attempt}`, 1, candidate => {
+      const seer = candidate.players.find(p => p.state.me.power === 'seer');
+      return seer && seer.state.me.allegiance !== 'werewolf';
+    }, { seer: true });
+  }
+  assert.ok(seerRoom, 'could not deal a non-werewolf Seer');
   const seer = seerRoom.players.find(p => p.state.me.power === 'seer');
   await finishNightWithPowers(seerRoom, seer.state.me.id);
   assert.equal(seer.state.me.alive, false);
