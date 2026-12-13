@@ -12,11 +12,12 @@ export function PlayerList({ g, showCards, seatControls = false }) {
         const power = player.cards?.[1];
         const status = showCards
           ? `${allegiance ? g.roleName(allegiance) : 'No allegiance'} · ${power ? g.roleName(power) : 'No power'}`
-          : S.phase === 'lobby' ? (player.ready ? 'Ready' : 'At the table')
+          : S.phase === 'reveal' ? (player.ready ? '✓ Ready' : 'Not ready yet')
+          : S.phase === 'lobby' ? 'At the table'
           : player.alive === false ? 'Eliminated'
           : player.silenced ? 'Silenced today' : 'Alive';
         return (
-          <div className="player-row" key={player.id}>
+          <div className={`player-row${S.phase === 'reveal' ? (player.ready ? ' is-ready' : ' not-ready') : ''}`} key={player.id}>
             <span className="avatar" aria-label={`Seat ${index + 1}`}>{index + 1}</span>
             <span className="player-copy">
               <span className="player-name">{player.name}
@@ -25,8 +26,9 @@ export function PlayerList({ g, showCards, seatControls = false }) {
               </span>
               <span className="player-meta">{status}{player.id === S.players[0].id ? ' · Leader' : ''}</span>
             </span>
-            <span className={`status-dot${player.alive === false ? ' out' : ''}`}
-              aria-label={player.alive === false ? 'eliminated' : 'living'} />
+            <span className={`status-dot${player.alive === false ? ' out' : ''}${S.phase === 'reveal' ? (player.ready ? ' ready' : ' waiting') : ''}`}
+              aria-label={S.phase === 'reveal' ? (player.ready ? 'ready' : 'not ready yet')
+                : player.alive === false ? 'eliminated' : 'living'} />
             {showCards ? (
               <span className="player-cards">
                 {(player.cards || []).filter(Boolean).map(card => (
