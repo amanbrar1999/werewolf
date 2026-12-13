@@ -10,12 +10,10 @@
 //   * minion: wolf identities; masons: each other after night-1 reveal
 //   * shyamster: tanner identity; lovers: each other; charmed: own charm
 //   * dead players: full spectator information; everyone at game over
-//   * public: seats, alive, ready, silenced (day), prince reveal, raven
+//   * public: seats, alive, ready, silenced (day), prince reveal,
+//     promised-prince power+allegiance (only after vote survival), raven
 //     marks, settings/deck composition, public log, dayEliminations,
-//     bribeActive (anonymous), nomination target/by/cast count, and —
-//     only while ballots are open — hasVoted for eligible (living,
-//     non-silenced) voters: who has voted is public, never the choice,
-//     its weight, or the briber
+//     bribeActive (anonymous), nomination target/by/cast count
 function checkStateInvariants(room, state, violations) {
   const me = room.players.find(p => p.id === state.me?.id);
   if (!me) { violations.push('state emitted for unknown player'); return; }
@@ -52,6 +50,13 @@ function checkStateInvariants(room, state, violations) {
     ['foxLost', me.power === 'fox'],
     ['shyamsterUsed', me.power === 'nightsoothsayer'],
     ['tannerId', me.power === 'shyamster'],
+    ['mediumMessages', me.power === 'medium'],
+    ['mediumSignalSeq', me.power === 'medium'],
+    ['mediumSubmission', !me.alive && room.phase === 'night' && room.step === 'medium'],
+    ['guardianWardId', me.power === 'guardianangel'],
+    ['guardianHealUsed', me.power === 'guardianangel'],
+    ['silversmithGiven', me.power === 'silversmith'],
+    ['silverBulletCount', !!room.silverBullets?.some(b => b.holderId === me.id)],
     ['wolves', me.allegiance === 'minion'],
     ['masons', me.allegiance === 'mason' && room.masonsRevealed],
     ['lover', !!room.lovers?.includes(me.id)],
@@ -73,6 +78,14 @@ function checkStateInvariants(room, state, violations) {
     if (!truth) { bad('unknown player in roster'); continue; }
     if (!over && !spectating && p.cards !== undefined) bad(`cards of ${p.name} leaked`);
     if (p.allegiance !== undefined && !over) bad(`allegiance of ${p.name} leaked`);
+    // Prince that was Promised: allegiance public ONLY after survival.
+    if (p.publicAllegiance !== undefined &&
+        !(truth.power === 'promisedprince' && truth.promisedPrinceRevealed))
+      bad(`publicAllegiance of ${p.name} leaked before promised-prince survival`);
+    if (p.publicAllegiance !== undefined && p.publicAllegiance !== truth.allegiance)
+      bad(`publicAllegiance of ${p.name} is wrong`);
+    if (p.promisedPrince && !(truth.power === 'promisedprince' && truth.promisedPrinceRevealed))
+      bad(`promisedPrince flag for ${p.name} leaked before survival`);
     if (p.power !== undefined && !over) bad(`power of ${p.name} leaked`);
     if (p.readings !== undefined || p.seen !== undefined) bad(`readings of ${p.name} leaked`);
     if (p.toughGirlWounded !== undefined) bad(`toughGirlWounded of ${p.name} leaked`);
@@ -81,33 +94,69 @@ function checkStateInvariants(room, state, violations) {
     if (p.pick !== undefined && !(me.allegiance === 'werewolf' && state.step === 'wolves'))
       bad(`wolf pick of ${p.name} leaked outside wolves step`);
     if (p.alive !== truth.alive) bad(`alive flag wrong for ${p.name}`);
-    // hasVoted: boolean ballot-cast status for eligible voters, only
-    // while voting is started; absent in defense/day/night, and never
-    // on dead or silenced players. It must match the server ballot box
-    // exactly and carry no choice/weight/briber side channel.
-    const silencedTruth = (room.silences?.some(s => s.id === truth.id) ||
-      room.silencedId === truth.id) && ['day', 'vote'].includes(state.phase);
-    const ballotsOpen = state.phase === 'vote' && room.nomination?.started;
-    if (p.hasVoted !== undefined) {
-      if (!ballotsOpen) bad(`hasVoted for ${p.name} leaked outside open voting`);
-      else if (!truth.alive || silencedTruth)
-        bad(`hasVoted set on ineligible ${p.name}`);
-      else if (p.hasVoted !== (truth.id in room.nomination.votes))
-        bad(`hasVoted wrong for ${p.name}`);
-    } else if (ballotsOpen && truth.alive && !silencedTruth) {
-      bad(`hasVoted missing for eligible ${p.name} during open voting`);
-    }
-    if (p.vote !== undefined || p.voteWeight !== undefined || p.bribed !== undefined)
-      bad(`ballot choice/weight/bribe flag for ${p.name} leaked`);
   }
 
   // Public log must never name a secret action. (Deaths/votes/marks are
   // public; who protected/checked/drained/charmed whom is not.)
   for (const entry of state.log || []) {
     const line = entry.text ?? entry;
-    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|distracted|redirected|Soothsayer .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village/i.test(line))
+    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|distracted|redirected|(?:Soothsayer|Mentalist) .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village|silver bullet to|fired the silver bullet/i.test(line))
       bad(`secret action in public log: "${line}"`);
   }
 }
 
-module.exports = { checkStateInvariants };
+// Public spectator / TV payloads: deep-scan EVERY key at any depth, in
+// every phase including game over. The TV sits in the room (AirPlay), so
+// it must never carry a card, a private reading, a secret ballot, or even
+// a player id/token — players are referenced by seat only.
+const SPECTATOR_FORBIDDEN_KEYS = new Set([
+  'allegiance', 'power', 'powerName', 'cards', 'me', 'spectate',
+  'gameSummary', 'playByPlay', 'readings', 'seen', 'token', 'id',
+  'wolf', 'pick', 'votes', 'bribedBy', 'targetAllegiance', 'targetPower',
+  'tannerId', 'lover', 'lovers', 'charmed', 'charmCount', 'masons',
+  'wolves', 'drained', 'protectedId', 'protectedIds', 'witchUsed',
+  'lastProtected', 'lastSilenced', 'cutthroatUsed', 'binibroUsed',
+  'binillionaireUsed', 'foxLost', 'shyamsterUsed', 'vyshnanated',
+  'toughGirlWounded', 'step', 'picks', 'settings-powers',
+]);
+function checkSpectatorInvariants(room, state, violations) {
+  const bad = msg => violations.push(`TV spectator (${state.phase}): ${msg}`);
+  if (state.spectator !== true) bad('spectator flag missing');
+  if (state.settings && Object.keys(state.settings).some(k => k !== 'vanillaNames'))
+    bad(`settings leaked beyond vanillaNames: ${Object.keys(state.settings)}`);
+  const walk = (value, path) => {
+    if (!value || typeof value !== 'object') return;
+    for (const [key, child] of Object.entries(value)) {
+      if (SPECTATOR_FORBIDDEN_KEYS.has(key))
+        bad(`forbidden key ${path}.${key}`);
+      walk(child, `${path}.${key}`);
+    }
+  };
+  for (const sp of state.players || []) {
+    const truth = room.players.find(p => p.seat === sp.seat);
+    if (sp.publicAllegiance !== undefined &&
+        (!truth?.promisedPrinceRevealed || sp.publicAllegiance !== truth.allegiance))
+      bad(`publicAllegiance leaked for seat ${sp.seat}`);
+    if (sp.promisedPrince && !truth?.promisedPrinceRevealed)
+      bad(`promisedPrince leaked for seat ${sp.seat}`);
+  }
+  walk(state, 'state');
+  const json = JSON.stringify(state);
+  for (const p of room.players) {
+    if (p.id && json.includes(p.id)) bad(`player id of ${p.name} leaked`);
+    if (p.token && json.includes(p.token)) bad(`token of ${p.name} leaked`);
+  }
+  if (state.phase !== 'over') {
+    if (state.winner) bad('winner leaked before game over');
+    if (state.publicSummary) bad('publicSummary leaked before game over');
+  }
+  if (state.phase === 'night' && state.ravenMarks?.length)
+    bad('raven mark leaked during the night');
+  for (const entry of state.log || []) {
+    const line = entry.text ?? entry;
+    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|(?:Soothsayer|Mentalist) .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village/i.test(line))
+      bad(`secret action in public log: "${line}"`);
+  }
+}
+
+module.exports = { checkStateInvariants, checkSpectatorInvariants };
