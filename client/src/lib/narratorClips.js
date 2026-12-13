@@ -4,11 +4,13 @@
 // Lines not listed here (dynamic announcements with player names) fall
 // back to device text-to-speech, sentence by sentence.
 export const NARRATOR_CLIPS = {
+  "Distractor, open your eyes and choose someone to distract.": "distractor-open-your-eyes-and-choose-someone-to-distract.mp3",
+  "Distractor, close your eyes.": "distractor-close-your-eyes.mp3",
   "Seer, open your eyes and choose someone to check.": "seer-open-your-eyes-and-choose-someone-to-check.mp3",
   "Seer, close your eyes.": "seer-close-your-eyes.mp3",
-  "Vyshnanator, open your eyes.": "vyshnanator-open-your-eyes.mp3",
+  "Vyshnanator, choose someone to copy or use your ability.": "vyshnanator-choose-someone-to-copy-or-use-your-ability.mp3",
   "Vyshnanator, close your eyes.": "vyshnanator-close-your-eyes.mp3",
-  "Copycat, open your eyes.": "copycat-open-your-eyes.mp3",
+  "Copycat, choose someone to copy or use your ability.": "copycat-choose-someone-to-copy-or-use-your-ability.mp3",
   "Copycat, close your eyes.": "copycat-close-your-eyes.mp3",
   "Terrorist, open your eyes.": "terrorist-open-your-eyes.mp3",
   "Terrorist, close your eyes.": "terrorist-close-your-eyes.mp3",
@@ -50,8 +52,10 @@ export const NARRATOR_CLIPS = {
   "Silencer, close your eyes.": "silencer-close-your-eyes.mp3",
   "Raven, open your eyes and choose someone to mark.": "raven-open-your-eyes-and-choose-someone-to-mark.mp3",
   "Raven, close your eyes.": "raven-close-your-eyes.mp3",
-  "Guardian Angel, open your eyes and learn who you are guarding.": "guardian-angel-open-your-eyes-and-learn-who-you-are-guarding.mp3",
-  "Guardian Angel, close your eyes.": "guardian-angel-close-your-eyes.mp3",
+  "Silversmith, open your eyes and choose someone to receive the silver bullet.": "silversmith-open-your-eyes-and-choose-someone-to-receive-the-silver-bullet.mp3",
+  "Silversmith, close your eyes.": "silversmith-close-your-eyes.mp3",
+  "Silver bullet holder, open your eyes.": "silver-bullet-holder-open-your-eyes.mp3",
+  "Silver bullet holder, close your eyes.": "silver-bullet-holder-close-your-eyes.mp3",
   "Night falls. Everyone, close your eyes.": "night-falls-everyone-close-your-eyes.mp3",
   "Werewolves, open your eyes and recognize your pack. There is no kill on the first night. Tap ready when you know your pack.": "werewolves-open-your-eyes-and-recognize-your-pack-there-is-n.mp3",
   "Werewolves, open your eyes and choose a victim.": "werewolves-open-your-eyes-and-choose-a-victim.mp3",

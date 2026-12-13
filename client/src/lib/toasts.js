@@ -11,16 +11,12 @@ export function diffToasts(prev, next, toast) {
     toast('🎵', prevCharmCount
       ? `You have been charmed AGAIN by the Pied Piper (charmed ${charmCount} times).`
       : 'You have been charmed by the Pied Piper.');
+  if ((next.me.silverBulletCount || 0) > (prev.me.silverBulletCount || 0))
+    toast('✦', 'You received a silver bullet. On any night you may shoot one player, or hold it.');
   if (next.me.silenced && !prev.me.silenced)
     toast('⊘', 'You are silenced today — no speaking, voting, or daytime powers.');
   if (next.ravenMark === next.me.id && prev.ravenMark !== next.me.id)
     toast('🐦‍⬛', 'The Raven marked you. Votes against you count double today.');
-  if (next.me.guardianWardId && !prev.me.guardianWardId)
-    toast('🪽', `Your ward is ${name(next.me.guardianWardId)}. Your heal negates their first death; keep them alive to additionally win.`);
-  if ((next.me.guardianSavedCount || 0) > (prev.me.guardianSavedCount || 0))
-    toast('🪽', 'A guardian angel saved you from death.');
-  if (next.me.guardianHealUsed && !prev.me.guardianHealUsed)
-    toast('🪽', 'Your Guardian Angel heal was spent saving your ward.');
   if (next.me.lover && !prev.me.lover)
     toast('💘', `You and ${name(next.me.lover)} are lovers.`);
   if ((next.me.masons || []).length && !(prev.me.masons || []).length)
@@ -42,7 +38,7 @@ export function diffToasts(prev, next, toast) {
     return true;
   });
   for (const line of newLog.slice(0, 3)) {
-    if (/killed|died|voted out|silenced|Raven marked|Bear growl|Prince|guardian angel saved/.test(line))
+    if (/killed|died|voted out|silenced|Raven marked|Bear growl|Prince/.test(line))
       toast('✦', line);
   }
 }

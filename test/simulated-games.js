@@ -427,7 +427,7 @@ async function bearAdjacency() {
     }
     return null;
   };
-  for (let attempt = 1; attempt <= 40 && !wolfRoom; attempt++) {
+  for (let attempt = 1; attempt <= 200 && !wolfRoom; attempt++) {
     wolfRoom = await makeRoom(7, 0, `BW${attempt}`, 2,
       candidate => Boolean(wolfLayout(candidate)),
       { bear: true, witch: true });
@@ -453,10 +453,16 @@ async function roleNeutralNightCalls() {
     assert.ok(!prompts.includes(`${roleName}, open your eyes`), `${roleName} prompt played though not selected`);
   }
   // A selected power keeps being called after its holder dies.
-  const seerRoom = await makeRoom(6, 0, 'SD', 1, candidate => {
-    const seer = candidate.players.find(p => p.state.me.power === 'seer');
-    return seer && seer.state.me.allegiance !== 'werewolf';
-  }, { seer: true });
+  // Retry the deal: a single attempt fails whenever the Seer lands on
+  // the werewolf (~1 in 6), which made npm test flaky.
+  let seerRoom;
+  for (let attempt = 1; attempt <= 40 && !seerRoom; attempt++) {
+    seerRoom = await makeRoom(6, 0, `SD${attempt}`, 1, candidate => {
+      const seer = candidate.players.find(p => p.state.me.power === 'seer');
+      return seer && seer.state.me.allegiance !== 'werewolf';
+    }, { seer: true });
+  }
+  assert.ok(seerRoom, 'could not deal a non-werewolf Seer');
   const seer = seerRoom.players.find(p => p.state.me.power === 'seer');
   await finishNightWithPowers(seerRoom, seer.state.me.id);
   assert.equal(seer.state.me.alive, false);
@@ -1111,32 +1117,6 @@ async function angelWin() {
   assert.match(room.players[0].state.winner, /Angel wins/);
 }
 
-async function guardianAngelSave() {
-  const room = await createPowerRoom('GA', 'guardianangel', 7);
-  const guardian = room.players.find(p => p.state.me.power === 'guardianangel');
-  assert.equal(guardian.state.me.allegiance, 'villager',
-    'Guardian Angel was not dealt to a villager');
-  const ward = room.players.find(p => p.state.me.id === guardian.state.me.guardianWardId);
-  assert.ok(ward && ward !== guardian, 'Guardian Angel has no ward');
-  assert.ok(['villager', 'mason'].includes(ward.state.me.allegiance),
-    'ward is not villager-side');
-  for (const player of room.players)
-    if (player !== guardian)
-      assert.equal(player.state.me.guardianWardId, undefined, 'ward pairing leaked');
-  await finishNightWithPowers(room, ward.state.me.id);
-  assert.equal(ward.state.me.alive, true, 'guardian heal did not save the ward');
-  assert.equal(guardian.state.me.guardianHealUsed, true);
-  assert.ok(room.players[0].state.log.some(line =>
-    line.text === `A guardian angel saved ${ward.name}.`),
-    'public guardian save line missing');
-  const wolf = room.players.find(p => p.state.me.allegiance === 'werewolf');
-  const status = await callVote(room, wolf.state.me.id, new Set(living(room)));
-  assert.equal(status, 'over');
-  assert.equal(room.players[0].state.winner, 'Villagers win');
-  assert.deepEqual(room.players[0].state.gameSummary.guardianAngelWins,
-    [{ guardian: guardian.name, ward: ward.name }]);
-}
-
 async function diseasedSickWolves() {
   const room = await createPowerRoom('DI', 'diseased', 6);
   const diseased = room.players.find(p => p.state.me.power === 'diseased');
@@ -1210,7 +1190,6 @@ async function main() {
   await cursedTurns();
   await ravenMark();
   await angelWin();
-  await guardianAngelSave();
   await diseasedSickWolves();
   await roleNeutralNightCalls();
   await masonPairing();
