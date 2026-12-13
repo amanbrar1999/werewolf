@@ -297,7 +297,7 @@ class Game {
     const done = () => this.act(actor.name, 'done');
     const planned = plan.targets?.[step] ?? plan.targets?.[power];
     switch (power) {
-      case 'cupid': case 'soothsayer': case 'nightsoothsayer': {
+      case 'cupid': case 'soothsayer': case 'nightsoothsayer': case 'seedhir': {
         if (power === 'nightsoothsayer' && (plan.waitNightSoothsayer || actor.shyamsterUsed)) { done(); return; }
         const pool = living.filter(p => power === 'cupid' || p !== actor);
         const [a, b] = Array.isArray(planned) ? planned : [pool[0]?.name, pool[1]?.name];

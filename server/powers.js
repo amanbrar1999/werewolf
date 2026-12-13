@@ -1,3 +1,4 @@
+const { randomInt } = require('crypto');
 const { recordSecret } = require('./log');
 const { living, readsWerewolf } = require('./util');
 
@@ -23,6 +24,34 @@ const POWERS = {
         recordSecret(room, `Night ${room.nightNumber}: Key moment: Seer ${actor.name} checked ${target.name}, the Kamikaze Wolf — the trigger marks both of them to die.`, { key: true });
       }
       return true; // night continues once the Seer taps Done
+    },
+  },
+  seedhir: {
+    // A Seer who checks two players each night and is told both
+    // readings — but exactly one of the two is guaranteed incorrect,
+    // and the Seedhir does not know which. Same rules as the Seer
+    // otherwise: any allegiance may hold it, targets are two distinct
+    // living players other than the Seedhir, repeats across nights are
+    // allowed, and readings are binary via readsWerewolf (Lycan reads
+    // werewolf, Vytlingwolf/Minion/Tanner/Piper/Mason read not).
+    // Checking a Kamikaze Wolf does NOT trigger it — that card names
+    // the Seer only.
+    name: 'Seedhir', nightOrder: 21,
+    wake: 'Seedhir, open your eyes and choose two players to check.',
+    sleep: 'Seedhir, close your eyes.',
+    act(room, actor, first, second) {
+      if (!first || !second || first === actor || second === actor ||
+          first === second) return false;
+      const targets = [first, second];
+      const inverted = randomInt(2);
+      const shown = targets.map((target, i) =>
+        readsWerewolf(target) !== (i === inverted));
+      actor.seen = targets.map((target, i) =>
+        `${target.name} is ${shown[i] ? '' : 'not '}a werewolf.`).join(' ') +
+        ' Exactly one of these readings is incorrect.';
+      actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
+      recordSecret(room, `Night ${room.nightNumber}: Seedhir ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen} (the ${targets[inverted].name} reading was the incorrect one.)`);
+      return true; // night continues once the Seedhir taps Done
     },
   },
   vyshnanator: {

@@ -6,6 +6,10 @@
 export const NARRATOR_CLIPS = {
   "Seer, open your eyes and choose someone to check.": "seer-open-your-eyes-and-choose-someone-to-check.mp3",
   "Seer, close your eyes.": "seer-close-your-eyes.mp3",
+  "Seedhir, open your eyes and choose two players to check.": "seedhir-open-your-eyes-and-choose-two-players-to-check.mp3",
+  "Seedhir, close your eyes.": "seedhir-close-your-eyes.mp3",
+  "Double Seer, open your eyes and choose two players to check.": "double-seer-open-your-eyes-and-choose-two-players-to-check.mp3",
+  "Double Seer, close your eyes.": "double-seer-close-your-eyes.mp3",
   "Vyshnanator, open your eyes.": "vyshnanator-open-your-eyes.mp3",
   "Vyshnanator, close your eyes.": "vyshnanator-close-your-eyes.mp3",
   "Copycat, open your eyes.": "copycat-open-your-eyes.mp3",
