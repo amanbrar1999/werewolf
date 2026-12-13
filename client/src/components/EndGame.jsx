@@ -57,7 +57,7 @@ function GameSummary({ g }) {
                 {v.passed && !v.princeSurvived && v.targetAllegiance === 'werewolf'
                   ? ' — 🐺 a wolf was voted out!' : ''}
               </p>
-              <VoteResult vote={v} compact />
+              <VoteResult g={g} vote={v} compact />
             </div>
           ))}
           {timeline.filter(d => d.round === round && d.phase === 'day' && d.cause !== 'Village vote').map((d, i) => (

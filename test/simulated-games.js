@@ -1038,8 +1038,8 @@ async function princeSurvivesVote() {
   let status = await callVote(room, prince.state.me.id, everyone);
   assert.equal(prince.state.me.alive, true, 'Prince died to the first vote');
   assert.equal(status, 'day');
-  assert.ok(room.players[0].state.log.some(line => line.text.includes('is the Prince')),
-    'Prince was not publicly revealed');
+  assert.ok(room.players[0].state.log.some(line => line.text.includes('is Prince Naman')),
+    'Prince Naman was not publicly revealed');
   assert.equal(room.players[0].state.players.find(p => p.id === prince.state.me.id).prince, true);
   // The second vote the same day eliminates them for real.
   status = await callVote(room, prince.state.me.id, everyone);

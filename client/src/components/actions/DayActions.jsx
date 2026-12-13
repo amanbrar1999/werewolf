@@ -15,7 +15,7 @@ export function DayActions({ g, others, findName }) {
   return (
     <Panel eyebrow="Day · open discussion" title="Who should face the vote?"
       lede={`Up to two deaths today — chains can exceed it, then the day ends. ${remaining} ${remaining === 1 ? 'death' : 'deaths'} remaining. Several players can be nominated at once; the first nomination seconded goes to a defense, then the party leader opens the vote.`}>
-      {S.lastVote ? <VoteResult vote={S.lastVote} compact /> : null}
+      {S.lastVote ? <VoteResult g={g} vote={S.lastVote} compact /> : null}
       {nominations.length ? (
         <div className="nomination-list">
           {nominations.map(x => {

@@ -705,14 +705,14 @@ module.exports = function createEngine({ io, update }) {
       room.dayEliminations = (room.dayEliminations || 0) + 1;
       emitSound(room, 'prince');
       if (target.power === 'promisedprince') {
-        // Survival publicly reveals power AND allegiance (unlike Prince).
+        // Survival publicly reveals power AND allegiance (unlike Prince Naman).
         target.promisedPrinceRevealed = true;
         pushLog(room, `${target.name} is the Prince that was Promised and survives the vote! Their allegiance is ${target.allegiance === 'piedpiper' ? 'Pied Piper' : target.allegiance[0].toUpperCase() + target.allegiance.slice(1)}.`);
         recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} revealed as the Prince that was Promised (${target.allegiance}) and survived the vote.`);
       } else {
         target.princeRevealed = true;
-        pushLog(room, `${target.name} is the Prince and survives the vote!`);
-        recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} revealed as the Prince and survived the vote.`);
+        pushLog(room, `${target.name} is Prince Naman and survives the vote!`);
+        recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} revealed as Prince Naman and survived the vote.`);
       }
       update(room);
       if (room.dayEliminations >= 2) return night(room);
