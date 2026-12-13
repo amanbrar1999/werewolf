@@ -11,8 +11,9 @@ async function voteScenario(seats, { target = 'P1', yes = [], room = {}, bribe =
   const nominator = living.find(p => p.name !== target);
   const seconder = living.find(p => p.name !== target && p !== nominator);
   g.act(nominator.name, 'nominate', { targetName: target });
-  g.act(seconder.name, 'second');
+  g.act(seconder.name, 'second', { targetName: target });
   await g.waitPhase('vote');
+  g.act('P1', 'startVote');
   if (bribe) g.act(bribe, 'bribe');
   for (const p of living) {
     if (g.stateOf(p.name).me.silenced) continue;
@@ -61,6 +62,7 @@ test('voting', 'raven +2 and bribe +2/+2 weighted threshold; bribe anonymous', a
   g.act('P3', 'nominate', { targetName: 'P1' });
   g.act('P4', 'second');
   await g.waitPhase('vote');
+  g.act('P1', 'startVote');
   g.act('P2', 'bribe');
   await tick(3);
   // Anonymity: nobody sees bribedBy; bribeActive is public; only P2 sees bribed.
@@ -84,6 +86,7 @@ test('voting', 'bribe after voting rejected; bribe once per game; bribe no-vote 
   g.act('P3', 'nominate', { targetName: 'P1' });
   g.act('P4', 'second');
   await g.waitPhase('vote');
+  g.act('P1', 'startVote');
   g.act('P2', 'vote', { value: true });
   g.act('P2', 'bribe'); // too late
   await tick(3);
@@ -95,6 +98,7 @@ test('voting', 'bribe after voting rejected; bribe once per game; bribe no-vote 
   g.act('P3', 'nominate', { targetName: 'P1' });
   g.act('P4', 'second');
   await g.waitPhase('vote');
+  g.act('P1', 'startVote');
   g.act('P2', 'bribe');
   for (const p of g.room.players) g.act(p.name, 'vote', { value: ['P3', 'P4'].includes(p.name) });
   await tick(5);
@@ -107,19 +111,19 @@ test('voting', 'nomination guards: self, dead, silenced, second by nominator/tar
   const g = Game.create([seat('werewolf'), ...villagers(5)],
     { phase: 'day', nightNumber: 1 });
   g.act('P2', 'nominate', { targetName: 'P2' });
-  assert.equal(g.room.nomination, null, 'self-nomination accepted');
+  assert.equal((g.room.nominations || []).length, 0, 'self-nomination accepted');
   g.act('P2', 'nominate', { targetName: 'P1' });
   g.act('P2', 'second');
   assert.equal(g.room.phase, 'day', 'nominator seconded own nomination');
   g.act('P1', 'second');
   assert.equal(g.room.phase, 'day', 'target seconded own nomination');
-  g.act('P4', 'withdraw'); // neither nominator nor host
-  assert.ok(g.room.nomination, 'bystander withdrew nomination');
-  g.act('P2', 'withdraw');
-  assert.equal(g.room.nomination, null);
+  g.act('P4', 'withdraw', { targetName: 'P1' }); // neither nominator nor host
+  assert.equal(g.room.nominations.length, 1, 'bystander withdrew nomination');
+  g.act('P2', 'withdraw', { targetName: 'P1' });
+  assert.equal(g.room.nominations.length, 0);
   g.act('P3', 'nominate', { targetName: 'P1' });
-  g.act('P1', 'withdraw'); // host may withdraw
-  assert.equal(g.room.nomination, null);
+  g.act('P1', 'withdraw', { targetName: 'P1' }); // host may withdraw
+  assert.equal(g.room.nominations.length, 0);
   g.assertNoViolations();
 });
 
@@ -129,6 +133,7 @@ test('voting', 'ballot is final; votes secret until resolution; cast count publi
   g.act('P2', 'nominate', { targetName: 'P1' });
   g.act('P3', 'second');
   await g.waitPhase('vote');
+  g.act('P1', 'startVote');
   g.act('P2', 'vote', { value: true });
   g.act('P2', 'vote', { value: false }); // change attempt ignored
   await tick(3);
@@ -164,5 +169,77 @@ test('voting', 'silenced excluded from threshold denominator', async () => {
   g.update(g.room);
   await g.voteOut('P1', ['P2', 'P3', 'P4']);
   assert.equal(g.player('P1').alive, false);
+  g.assertNoViolations();
+});
+
+test('voting', 'multiple nominations: first seconded wins, rest superseded', async () => {
+  const g = Game.create([seat('werewolf'), ...villagers(6)],
+    { phase: 'day', nightNumber: 1 });
+  g.act('P2', 'nominate', { targetName: 'P1' });
+  g.act('P3', 'nominate', { targetName: 'P4' });
+  g.act('P5', 'nominate', { targetName: 'P6' });
+  assert.equal(g.room.nominations.length, 3, 'simultaneous nominations not kept');
+  assert.equal(g.stateOf('P7').nominations.length, 3, 'nominations not public');
+  // One open nomination per nominator; no duplicate target.
+  g.act('P2', 'nominate', { targetName: 'P7' });
+  g.act('P7', 'nominate', { targetName: 'P1' });
+  assert.equal(g.room.nominations.length, 3);
+  // Second the middle one: it goes to defense, others clear.
+  g.act('P7', 'second', { targetName: 'P4' });
+  await g.waitPhase('vote');
+  assert.equal(g.player('P4').id, g.room.nomination.target);
+  assert.equal(g.room.nominations.length, 0, 'superseded nominations not cleared');
+  assert.equal(g.room.nomination.started, false);
+  g.assertNoViolations();
+});
+
+test('voting', 'defense: ballots locked until leader starts; leader can dismiss', async () => {
+  const g = Game.create([seat('werewolf'), ...villagers(5)],
+    { phase: 'day', nightNumber: 1 });
+  g.act('P2', 'nominate', { targetName: 'P1' });
+  g.act('P3', 'second', { targetName: 'P1' });
+  await g.waitPhase('vote');
+  g.act('P2', 'vote', { value: true }); // too early: defense
+  g.act('P4', 'startVote'); // not the leader
+  await tick(3);
+  assert.equal(g.room.nomination.started, false, 'non-leader opened the vote');
+  assert.deepEqual(g.room.nomination.votes, {}, 'ballot cast during defense');
+  g.act('P1', 'dismissVote'); // leader backs out
+  assert.equal(g.room.phase, 'day');
+  assert.equal(g.room.nomination, null);
+  // Re-nominate and run it properly.
+  g.act('P2', 'nominate', { targetName: 'P1' });
+  g.act('P3', 'second', { targetName: 'P1' });
+  await g.waitPhase('vote');
+  g.act('P1', 'startVote');
+  assert.equal(g.room.nomination.started, true);
+  for (const p of g.room.players) g.act(p.name, 'vote', { value: p.name !== 'P1' });
+  await tick(5);
+  assert.equal(g.player('P1').alive, false);
+  // Revealed ballot breakdown is public and color-ready.
+  const last = g.stateOf('P2').lastVote;
+  assert.equal(last.target, 'P1');
+  assert.equal(last.targetAllegiance, 'werewolf');
+  assert.deepEqual(last.no, ['P1']);
+  assert.ok(last.yes.includes('P2') && last.passed);
+  g.assertNoViolations();
+});
+
+test('voting', 'end summary: timeline, votes, wolf fate recorded', async () => {
+  const g = Game.create([seat('werewolf'), seat('werewolf'), ...villagers(5)],
+    { phase: 'day', nightNumber: 2 });
+  await g.voteOut('P1'); // wolf voted out day 2
+  assert.equal(g.room.phase, 'day');
+  await g.voteOut('P2'); // second wolf: villagers win
+  assert.equal(g.room.phase, 'over');
+  const summary = g.stateOf('P3').gameSummary;
+  assert.ok(summary, 'no game summary');
+  assert.equal(summary.votes.length, 2);
+  assert.ok(summary.votes.every(v => v.passed && v.targetAllegiance === 'werewolf'));
+  const wolfDeaths = summary.timeline.filter(d => d.allegiance === 'werewolf');
+  assert.deepEqual(wolfDeaths.map(d => [d.player, d.cause, d.round]),
+    [['P1', 'Village vote', 2], ['P2', 'Village vote', 2]]);
+  assert.ok(summary.cards.filter(c => c.allegiance === 'werewolf')
+    .every(c => c.alive === false));
   g.assertNoViolations();
 });

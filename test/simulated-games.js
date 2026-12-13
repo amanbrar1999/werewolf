@@ -190,9 +190,11 @@ async function callVote(room, targetId, yesIds) {
     p.state.me.id !== targetId && p.state.me.id !== proposer.state.me.id);
   assert.ok(proposer && seconder, 'not enough eligible players to nominate and second');
   act(proposer, 'nominate', { target: targetId });
-  await waitUntil(() => room.players.every(p => p.state.nomination?.target === targetId), 'nomination');
+  await waitUntil(() => room.players.every(p => p.state.nominations?.some(x => x.target === targetId)), 'nomination');
   act(seconder, 'second');
-  await waitUntil(() => room.players.every(p => p.state.phase === 'vote'), 'vote starts');
+  await waitUntil(() => room.players.every(p => p.state.phase === 'vote'), 'defense starts');
+  act(room.players[0], 'startVote');
+  await waitUntil(() => room.players.every(p => p.state.nomination?.started), 'leader opens vote');
   assertNoLeaks(room);
   const first = room.players.find(p => aliveIds.includes(p.state.me.id) && !p.state.me.silenced);
   act(first, 'vote', { value: yesIds.has(first.state.me.id) });
@@ -640,9 +642,11 @@ async function newPowerRules() {
   assert.equal(eligibleVillagers.length, 2, 'test setup should leave two eligible Villager voters');
   const [proposer, seconder] = eligibleVillagers;
   act(proposer, 'nominate', { target: wolfId });
-  await waitUntil(() => room.players.every(p => p.state.nomination?.target === wolfId), 'silencer test nomination');
+  await waitUntil(() => room.players.every(p => p.state.nominations?.some(x => x.target === wolfId)), 'silencer test nomination');
   act(seconder, 'second');
-  await waitUntil(() => room.players.every(p => p.state.phase === 'vote'), 'silencer test vote');
+  await waitUntil(() => room.players.every(p => p.state.phase === 'vote'), 'silencer test defense');
+  act(room.players[0], 'startVote');
+  await waitUntil(() => room.players.every(p => p.state.nomination?.started), 'silencer test vote opens');
   act(silentTarget, 'vote', { value: true });
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(silentTarget.state.me.vote, undefined, 'Silenced player cast a ballot');
@@ -776,11 +780,13 @@ async function wolfWinAndStrictMajority() {
   const aliveIds = living(room);
   const proposer = room.players.find(p => aliveIds.includes(p.state.me.id) && p.state.me.id !== target);
   act(proposer, 'nominate', { target });
-  await waitUntil(() => room.players.every(p => p.state.nomination?.target === target), 'nomination');
+  await waitUntil(() => room.players.every(p => p.state.nominations?.some(x => x.target === target)), 'nomination');
   const seconder = room.players.find(p => aliveIds.includes(p.state.me.id) &&
     p.state.me.id !== target && p.state.me.id !== proposer.state.me.id);
   act(seconder, 'second');
-  await waitUntil(() => room.players.every(p => p.state.phase === 'vote'), 'vote starts');
+  await waitUntil(() => room.players.every(p => p.state.phase === 'vote'), 'defense starts');
+  act(room.players[0], 'startVote');
+  await waitUntil(() => room.players.every(p => p.state.nomination?.started), 'leader opens vote');
   const yes = new Set([proposer.state.me.id, seconder.state.me.id]);
   for (const player of room.players) {
     if (aliveIds.includes(player.state.me.id)) act(player, 'vote', { value: yes.has(player.state.me.id) });

@@ -89,8 +89,12 @@ module.exports = function createEngine({ io, update }) {
       cards: room.players.map(player => ({
         player: player.name,
         allegiance: player.allegiance,
-        power: player.power ? (POWERS[player.power]?.name || player.power) + (player.isVyshnanator ? ' (Vyshnanator)' : '') : null,
+        power: player.power,
+        powerName: player.power ? (POWERS[player.power]?.name || player.power) + (player.isVyshnanator ? ' (Vyshnanator)' : '') : null,
+        alive: player.alive,
       })),
+      timeline: room.timeline || [],
+      votes: room.voteHistory || [],
       events: compactEvents(room.playByPlay),
     };
   }
@@ -146,6 +150,14 @@ module.exports = function createEngine({ io, update }) {
     return lovers.some(p => p && !p.alive) && lovers.some(p => p && p.alive);
   }
 
+  function recordDeath(room, player, cause) {
+    room.timeline = room.timeline || [];
+    room.timeline.push({ round: room.nightNumber || 0,
+      phase: room.phase === 'night' ? 'night' : 'day',
+      player: player.name, allegiance: player.allegiance,
+      power: player.power, cause });
+  }
+
   async function resolveDeaths(room, deaths, afterDeaths = async () => {}) {
     const gen = room.gen || 0;
     const stale = () => (room.gen || 0) !== gen;
@@ -158,6 +170,7 @@ module.exports = function createEngine({ io, update }) {
       player.alive = false;
       player.toughGirlWounded = false;
       killed.push(player.name);
+      recordDeath(room, player, death.cause || 'Unknown');
       recordSecret(room, `${player.name} died${death.cause ? ` from ${death.cause}` : ''}.`);
       if (death.message !== false) room.log.unshift(death.message || `${player.name} was killed in the night.`);
       if (player.power === 'hunter') hunterQueue.push(player.id);
@@ -181,6 +194,7 @@ module.exports = function createEngine({ io, update }) {
           neighbor.alive = false;
           neighbor.toughGirlWounded = false;
           killed.push(neighbor.name);
+          recordDeath(room, neighbor, `Terrorist explosion (${bomber.name})`);
           room.log.unshift(`${neighbor.name} was caught in ${bomber.name}'s explosion.`);
           recordSecret(room, `${neighbor.name} died in Terrorist ${bomber.name}'s explosion.`);
           if (neighbor.power === 'hunter') hunterQueue.push(neighbor.id);
@@ -195,6 +209,7 @@ module.exports = function createEngine({ io, update }) {
         partner.alive = false;
         partner.toughGirlWounded = false;
         killed.push(partner.name);
+        recordDeath(room, partner, 'Broken heart (lover died)');
         room.log.unshift(`${partner.name} died of a broken heart.`);
         recordSecret(room, `${partner.name} died of a broken heart after their lover died.`);
         if (partner.power === 'hunter') hunterQueue.push(partner.id);
@@ -220,6 +235,7 @@ module.exports = function createEngine({ io, update }) {
       target.alive = false;
       target.toughGirlWounded = false;
       killed.push(target.name);
+      recordDeath(room, target, `Hunter shot (${hunter.name})`);
       emitSound(room, 'shot');
       room.log.unshift(room.phase === 'night' ? `${target.name} was killed in the night.` : `${target.name} was taken by the Hunter.`);
       recordSecret(room, `${hunter.name} the Hunter took ${target.name} with them.`);
@@ -249,7 +265,7 @@ module.exports = function createEngine({ io, update }) {
   async function night(room) {
     const gen = room.gen || 0;
     const stale = () => (room.gen || 0) !== gen;
-    Object.assign(room, { phase: 'night', step: null, nomination: null, picks: {},
+    Object.assign(room, { phase: 'night', step: null, nomination: null, nominations: [], lastVote: null, picks: {},
       nightDeaths: [], nightSave: false, silencedId: null, silences: [], drainedId: null, drainedIds: [], protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
       nightNumber: (room.nightNumber || 0) + 1 });
     recordPublicEvent(room, `Night ${room.nightNumber} begins.`);
@@ -444,7 +460,19 @@ module.exports = function createEngine({ io, update }) {
     recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} Yes${ravenBonus ? ` + ${ravenBonus} Raven votes` : ''}${bribeBonus ? ' + 2 bribed votes' : ''} of ${eligibleVoters.length + bribeExtra} weighted votes).`);
     emitSound(room, passed ? 'vote-out' : 'vote-survived');
     room.log.unshift(`${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length}${ravenBonus ? ` + ${ravenBonus} Raven votes` : ''}${bribeBonus ? ' + 2 bribed votes' : ''} of ${eligibleVoters.length + bribeExtra} weighted votes). Yes: ${yes.map(p => p.name).join(', ') || 'nobody'}.`);
+    const princeSurvived = passed && target.power === 'prince' && !target.princeRevealed;
+    const voteRecord = { day: room.nightNumber, target: target.name,
+      targetAllegiance: target.allegiance, targetPower: target.power,
+      nominatedBy: room.players.find(p => p.id === n.by)?.name,
+      secondedBy: room.players.find(p => p.id === n.secondedBy)?.name,
+      yes: yes.map(p => p.name), no: no.map(p => p.name),
+      weightedYes: yes.length + ravenBonus + bribeBonus,
+      weightedTotal: eligibleVoters.length + bribeExtra,
+      ravenBonus, bribeBonus, passed, princeSurvived };
+    room.voteHistory = [...(room.voteHistory || []), voteRecord];
+    room.lastVote = voteRecord;
     room.nomination = null;
+    room.nominations = [];
     room.phase = 'day';
     if (!passed) { update(room); return; }
     if (target.power === 'prince' && !target.princeRevealed) {

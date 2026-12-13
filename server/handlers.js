@@ -84,7 +84,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           recordPublicEvent(room, 'The party leader ended the game.');
           revealGameSummary(room);
         } else {
-          Object.assign(room, { phase: 'lobby', winner: null, nomination: null, log: [],
+          Object.assign(room, { phase: 'lobby', winner: null, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [], log: [],
             dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
             protectedId: null, protectedIds: [], silences: [], drainedId: null, drainedIds: [], lastProtectedId: null, lovers: null, knightRevenge: null,
             playByPlay: [], gameSummary: null, charmed: [], ravenMark: null, ravenMarks: [], wolvesSickDue: null, lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0 });
@@ -110,7 +110,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           const victim = pool[randomInt(pool.length)];
           recordPublicEvent(room, `Day ${room.nightNumber}: The Vishvegas spun the wheel and it landed on ${victim.name}.`);
           room.log.unshift(`🎰 The Vishvegas spun the wheel… it landed on ${victim.name}.`);
-          room.nomination = null;
+          room.nomination = null; room.nominations = [];
           room.phase = 'day';
           await resolveDeaths(room, [{ id: victim.id, cause: 'Vishvegas roulette',
             message: `${victim.name} was taken by the Vishvegas's wheel.` }], async killed => {
@@ -166,7 +166,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             ? `${me2.name} said "Mason" — both Masons die.`
             : `${me2.name} said "Mason" and died.`);
           emitSound(room, 'vote-out');
-          room.nomination = null;
+          room.nomination = null; room.nominations = [];
           room.phase = 'day';
           await resolveDeaths(room, doomed.map(p => ({
             id: p.id, cause: 'Said "Mason"',
@@ -260,7 +260,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         }
         room.masons = room.players.filter(p => p.allegiance === 'mason').map(p => p.id);
         emitSound(room, 'deal');
-        Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0,
+        Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
           dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null,
           protectedId: null, protectedIds: [], silences: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], ravenMark: null, ravenMarks: [], wolvesSickDue: null, knightRevenge: null });
       } else if (type === 'ready' && room.phase === 'reveal') {
@@ -319,23 +319,56 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} kept the potion.`);
           room.done?.();
         }
-      } else if (type === 'nominate' && room.phase === 'day' && !n && (room.dayEliminations || 0) < 2 && me.alive && !isSilenced(room, me) && t && t !== me) {
-        room.nomination = { target: t.id, by: me.id, votes: {} };
-        emitSound(room, 'nominate');
-        recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} nominated ${t.name}.`);
-      } else if (type === 'second' && room.phase === 'day' && n && me.alive && !isSilenced(room, me) && me.id !== n.by && me.id !== n.target) {
-        room.phase = 'vote';
+      } else if (type === 'nominate' && room.phase === 'day' && (room.dayEliminations || 0) < 2 && me.alive && !isSilenced(room, me) && t && t !== me) {
+        // Multiple nominations can be open at once; the first one to be
+        // seconded goes to a vote and supersedes the rest. One open
+        // nomination per nominator, and a target is nominated once
+        // (second the existing nomination instead of duplicating it).
+        room.nominations = room.nominations || [];
+        if (!room.nominations.some(x => x.by === me.id || x.target === t.id)) {
+          room.nominations.push({ target: t.id, by: me.id });
+          emitSound(room, 'nominate');
+          recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} nominated ${t.name}.`);
+        }
+      } else if (type === 'second' && room.phase === 'day' && me.alive && !isSilenced(room, me)) {
+        const open = room.nominations || [];
+        const chosen = t ? open.find(x => x.target === t.id)
+          : open.length === 1 ? open[0] : null;
+        if (chosen && me.id !== chosen.by && me.id !== chosen.target) {
+          // Defense phase: phase 'vote' with started=false. Ballots stay
+          // locked until the party leader starts the vote, so the
+          // nominated player has time to defend themselves.
+          room.nomination = { target: chosen.target, by: chosen.by, secondedBy: me.id, votes: {}, started: false };
+          room.nominations = [];
+          room.phase = 'vote';
+          emitSound(room, 'nominate');
+          recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} seconded the nomination of ${room.players.find(p => p.id === chosen.target)?.name}. The village hears their defense before voting.`);
+        }
+      } else if (type === 'startVote' && host && room.phase === 'vote' && n && !n.started) {
+        n.started = true;
         emitSound(room, 'vote-start');
-        recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} seconded the nomination of ${room.players.find(p => p.id === n.target)?.name}.`);
-      } else if (type === 'withdraw' && room.phase === 'day' && n && !isSilenced(room, me) && (me.id === n.by || host)) {
-        recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} withdrew the nomination of ${room.players.find(p => p.id === n.target)?.name}.`);
+        recordPublicEvent(room, `Day ${room.nightNumber}: The party leader opened the vote on ${room.players.find(p => p.id === n.target)?.name}.`);
+      } else if (type === 'dismissVote' && host && room.phase === 'vote' && n && !n.started) {
+        // Leader backs out before ballots open: back to discussion with
+        // a clean nominations slate.
+        recordPublicEvent(room, `Day ${room.nightNumber}: The party leader dismissed the nomination of ${room.players.find(p => p.id === n.target)?.name} and returned the village to discussion.`);
         room.nomination = null;
-      } else if (type === 'bribe' && room.phase === 'vote' && me.alive &&
+        room.nominations = [];
+        room.phase = 'day';
+      } else if (type === 'withdraw' && room.phase === 'day' && !isSilenced(room, me)) {
+        const open = room.nominations || [];
+        const chosen = t ? open.find(x => x.target === t.id)
+          : open.find(x => x.by === me.id) || (host && open.length === 1 ? open[0] : null);
+        if (chosen && (me.id === chosen.by || host)) {
+          recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} withdrew the nomination of ${room.players.find(p => p.id === chosen.target)?.name}.`);
+          room.nominations = open.filter(x => x !== chosen);
+        }
+      } else if (type === 'bribe' && room.phase === 'vote' && n?.started && me.alive &&
           me.power === 'binillionaire' && !isSilenced(room, me) && !me.binillionaireUsed && !n.bribedBy && !(me.id in n.votes)) {
         me.binillionaireUsed = true;
         n.bribedBy = me.id;
         recordSecret(room, `Day ${room.nightNumber}: Binillionaire ${me.name} bribed the village; their ballot counts as three votes.`);
-      } else if (type === 'vote' && room.phase === 'vote' && me.alive && !isSilenced(room, me)) {
+      } else if (type === 'vote' && room.phase === 'vote' && n?.started && me.alive && !isSilenced(room, me)) {
         // A ballot is final once cast, even if a client sends another event.
         if (me.id in n.votes) return;
         // The Village Idiot always votes yes and the Pacifist always votes no,
@@ -344,7 +377,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         n.votes[me.id] = ballot;
         recordSecret(room, `Day ${room.nightNumber}: ${me.name} voted ${ballot ? 'Yes' : 'No'} on ${room.players.find(p => p.id === n.target)?.name}.`);
         await resolveVote(room);
-      } else if (type === 'endDay' && host && room.phase === 'day') {
+      } else if (type === 'endDay' && host && (room.phase === 'day' || (room.phase === 'vote' && n && !n.started))) {
         recordPublicEvent(room, `Day ${room.nightNumber} ended.`);
         return night(room);
       }

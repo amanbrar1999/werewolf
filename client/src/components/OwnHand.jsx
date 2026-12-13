@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { CardFace, Notice } from './primitives.jsx';
 
 export function OwnHand({ g }) {
   const { S } = g;
+  // Privacy cover: hide cards + private notices from nearby eyes.
+  const [hidden, setHidden] = useState(false);
   const nameOf = id => S.players.find(p => p.id === id)?.name;
   const masonNames = (S.me.masons || []).map(id => nameOf(id) || 'Mason');
   const charmedNotice = S.me.charmed && S.me.allegiance !== 'piedpiper';
@@ -17,6 +20,16 @@ export function OwnHand({ g }) {
           <p>Your cards are face-up on your phone. Other players can only see their own.</p></div>
         <span className="count-pill">{S.me.alive ? 'In play' : 'Eliminated'}</span>
       </div>
+      <button className="button full hand-toggle" aria-pressed={hidden}
+        onClick={() => setHidden(h => !h)}>
+        {hidden ? '👁 Show my card' : '🙈 Hide my card'}</button>
+      {hidden ? (
+        <div className="hand-cover">
+          <p>🙈</p>
+          <p>Your card is hidden.</p>
+          <p className="footnote">Tap “Show my card” when it is safe to look.</p>
+        </div>
+      ) : <>
       <p className="hand-label">Allegiance card</p>
       <div className="hand">
         <CardFace g={g} id={S.me.allegiance} shake={S.phase === 'reveal'} />
@@ -65,6 +78,7 @@ export function OwnHand({ g }) {
           ))}
         </div>
       ) : null}
+    </>}
     </section>
   );
 }

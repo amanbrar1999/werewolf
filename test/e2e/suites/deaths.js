@@ -184,6 +184,7 @@ test('deaths', 'cutthroat: adjacent only, once, day only, counts to cap, interru
   g.act('P3', 'nominate', { targetName: 'P6' });
   g.act('P4', 'second');
   await g.waitPhase('vote');
+  g.act('P1', 'startVote');
   g.act('P2', 'cutthroat', { targetName: 'P3' }); // adjacent, interrupts vote
   await g.waitFor(x => !x.player('P3').alive, 'cutthroat kill');
   assert.equal(g.room.nomination, null);
