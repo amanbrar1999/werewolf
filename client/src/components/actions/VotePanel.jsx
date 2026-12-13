@@ -10,11 +10,11 @@ export function VotePanel({ g, alive, findName }) {
     const eligibleTotal = alive.filter(p => !p.silenced).length;
     // Weighted tally, matching the server pass condition exactly. Raven
     // mark is public; a bribe shows only as anonymous extra weight.
-    const ravenBonus = (S.ravenMarks?.includes(n.target) || S.ravenMark === n.target) ? 2 : 0;
+    const ravenMarked = S.ravenMarks?.includes(n.target) || S.ravenMark === n.target;
     const bribeExtra = n.bribeActive ? 2 : 0;
     const weightedTotal = eligibleTotal + bribeExtra;
     const threshold = Math.floor(weightedTotal / 2) + 1;
-    const yesBallotsNeeded = Math.max(1, threshold - ravenBonus - bribeExtra);
+    const yesBallotsNeeded = Math.max(1, Math.ceil((threshold - bribeExtra) / (ravenMarked ? 2 : 1)));
     const progress = eligibleTotal ? Math.min(100, voted / eligibleTotal * 100) : 0;
     const bribe = me.power === 'binillionaire' && !me.binillionaireUsed &&
         me.vote === undefined && !me.silenced ? (
@@ -73,11 +73,11 @@ export function VotePanel({ g, alive, findName }) {
         <div className="vote-meter"><span style={{ width: `${progress}%` }} /></div>
         <div className="deck-summary" style={{ margin: 0, padding: 0, border: 0 }}>
           <span>{voted} of {eligibleTotal} eligible ballots in</span>
-          <span>{threshold} weighted yes needed{ravenBonus || bribeExtra ? ` (as few as ${yesBallotsNeeded} yes ballots with bonuses)` : ''}</span>
+          <span>{threshold} weighted yes needed{ravenMarked || bribeExtra ? ` (as few as ${yesBallotsNeeded} yes ballots with bonuses)` : ''}</span>
         </div>
-        {ravenBonus ? (
+        {ravenMarked ? (
           <Notice icon="🐦‍⬛" style={{ marginTop: 12 }}>
-            The Raven marked this player — +2 weighted yes votes against them today.</Notice>
+            The Raven marked this player — yes votes against them count double today.</Notice>
         ) : null}
         {n.bribeActive && !me.bribed ? (
           <Notice icon="💰" style={{ marginTop: 12 }}>

@@ -20,7 +20,9 @@ module.exports = function createView(io) {
     } : undefined,
     powers: Object.entries(POWERS).map(([id, p]) => ({ id, name: p.name })),
     step: room.step,
-    ravenMark: room.ravenMark || undefined, ravenMarks: room.ravenMarks || [],
+    // Raven mark is public at dawn, hidden during the night.
+    ravenMark: room.phase === 'night' ? undefined : room.ravenMark || undefined,
+    ravenMarks: room.phase === 'night' ? [] : room.ravenMarks || [],
     dayEliminations: room.dayEliminations || 0,
     nightNumber: room.nightNumber || 0,
     me: { id: me.id, host: me.id === room.players[0].id, alive: me.alive,
