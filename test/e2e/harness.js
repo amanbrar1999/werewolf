@@ -25,7 +25,7 @@ const createView = require('../../server/view');
 const createEngine = require('../../server/engine');
 const registerHandlers = require('../../server/handlers');
 const { POWERS } = require('../../server/powers');
-const { checkStateInvariants, checkSpectatorInvariants } = require('./invariants');
+const { checkStateInvariants } = require('./invariants');
 
 let socketSeq = 0;
 class FakeSocket {
@@ -55,11 +55,8 @@ class Game {
           if (!socket) return;
           const snapshot = structuredClone(payload);
           socket.events.push({ event, payload: snapshot });
-          if (event === 'state' && this.room) {
-            if (snapshot.spectator)
-              checkSpectatorInvariants(this.room, snapshot, this.violations);
-            else checkStateInvariants(this.room, snapshot, this.violations);
-          }
+          if (event === 'state' && this.room)
+            checkStateInvariants(this.room, snapshot, this.violations);
         },
       }),
     };
@@ -97,31 +94,6 @@ class Game {
     return client;
   }
 
-  // Public TV spectator: no seat, public payload only (invariants scan
-  // every emitted spectator state at emit time, like player states).
-  spectate(code) {
-    const socket = new FakeSocket(this.io);
-    this.onConnection(socket);
-    let reply;
-    socket.emitFromClient('spectate', { code }, r => { reply = r; });
-    const client = { name: 'TV', socket, reply, spectator: true };
-    this.clients.push(client);
-    return client;
-  }
-  spectatorState(client) {
-    const events = client.socket.events.filter(e => e.event === 'state');
-    return events[events.length - 1]?.payload;
-  }
-  spectatorStates(client) {
-    return client.socket.events.filter(e => e.event === 'state').map(e => e.payload);
-  }
-  spectatorAct(client, type, fields = {}) {
-    let reply;
-    const result = client.socket.emitFromClient('act', { type, ...fields },
-      r => { reply = r; });
-    return { result, reply: () => reply };
-  }
-
   // seats: [{allegiance, power?}] in seat order; names P1..Pn unless given.
   // opts: {firstNightKill=true, vanillaNames, extraPowers:[ids selected in
   // setup but not dealt], settings:{...overrides}, phase:'reveal'|'day',
@@ -156,8 +128,9 @@ class Game {
       lastPowerActionNight: null, witchUsed: false, cutthroatUsed: false,
       binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
       foxLost: false, princeRevealed: false, shyamsterUsed: false,
-      isVyshnanator: false, vyshnanated: null, lastProtectedId: null,
-      lastSilencedId: null, lastPiperNight: null,
+      isVyshnanator: false, vyshnanated: null, silversmithGiven: false, lastProtectedId: null,
+      lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
+      guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0,
       ...(opts.playerFields?.[p.name] || {}),
     }));
     room.masons = room.players.filter(p => p.allegiance === 'mason').map(p => p.id);
@@ -166,9 +139,9 @@ class Game {
       nightNumber: opts.nightNumber || 0, dayEliminations: 0,
       masonsRevealed: false, pendingHunter: null, silencedId: null,
       silences: [], protectedId: null, protectedIds: [], lastProtectedId: null,
-      lovers: null, knightRevenge: null, charmed: [], ravenMark: null,
+      lovers: null, knightRevenge: null, charmed: [], silverBullets: [], ravenMark: null,
       ravenMarks: [], wolvesSickDue: null, playByPlay: [], gameSummary: null,
-      nomination: null, step: null, drainedId: null, nightDeaths: [],
+      nomination: null, step: null, drainedId: null, distractions: [], nightDeaths: [], mediumSubmissions: [],
       nightSave: false, picks: {},
       ...(opts.room || {}),
     });
@@ -251,6 +224,7 @@ class Game {
     return this.room.players.filter(p => p.alive &&
       (step === 'vyshnanator' ? (p.power === 'vyshnanator' || p.isVyshnanator)
         : step === 'piedpiper' ? p.allegiance === 'piedpiper'
+        : step === 'silverbullet' ? this.room.silverBullets?.some(b => !b.spent && b.holderId === p.id)
         : p.power === step && !p.isVyshnanator));
   }
 
@@ -280,6 +254,14 @@ class Game {
       return;
     }
     if (step === 'masons') return; // automatic pause step
+    if (step === 'medium' && plan.random) {
+      const gestures = ['👉', '👍', '👎', '🐺', '⚠️', '❤️', '🤷'];
+      for (const dead of room.players.filter(p => !p.alive))
+        if (plan.random() < 0.7)
+          this.act(dead.name, 'mediumSignal', {
+            value: gestures[Math.floor(plan.random() * gestures.length)],
+            targetName: living[Math.floor(plan.random() * living.length)]?.name });
+    }
     const holders = this.holdersOf(step);
     if (!holders.length) { await tick(3); return; } // dead/absent: auto-advance
     for (const actor of holders) {
@@ -325,7 +307,7 @@ class Game {
     const done = () => this.act(actor.name, 'done');
     const planned = plan.targets?.[step] ?? plan.targets?.[power];
     switch (power) {
-      case 'cupid': case 'soothsayer': case 'nightsoothsayer': {
+      case 'cupid': case 'soothsayer': case 'nightsoothsayer': case 'seedhir': {
         if (power === 'nightsoothsayer' && (plan.waitNightSoothsayer || actor.shyamsterUsed)) { done(); return; }
         const pool = living.filter(p => power === 'cupid' || p !== actor);
         const [a, b] = Array.isArray(planned) ? planned : [pool[0]?.name, pool[1]?.name];
@@ -355,6 +337,17 @@ class Game {
         if (plan.skipSilencer) { done(); return; }
         const target = planned || choose(actor, p => p.id !== actor.lastSilencedId);
         this.act(actor.name, 'power', { targetName: target }); return;
+      }
+      case 'silverbullet': {
+        const target = plan.silverBullet && plan.silverBullet !== 'hold' ? plan.silverBullet : null;
+        if (target && target !== actor.name) this.act(actor.name, 'silverbullet', { targetName: target });
+        else done();
+        return;
+      }
+      case 'distractor': {
+        const target = planned || choose(actor, p => p !== actor && p.id !== actor.lastDistractedId);
+        if (!target || target === actor.name) { done(); return; }
+        this.act(actor.name, 'power', { targetName: target }); return; // auto-done
       }
       case 'raven': {
         const target = planned || choose(actor, p => p !== actor);

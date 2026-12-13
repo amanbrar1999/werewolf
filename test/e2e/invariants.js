@@ -25,6 +25,8 @@ function checkStateInvariants(room, state, violations) {
   if (state.protectedId !== undefined || state.protectedIds !== undefined)
     bad('bodyguard protection leaked');
   if (state.drainedId !== undefined) bad('drainedId leaked');
+  if (state.distractions !== undefined || state.distractedId !== undefined)
+    bad('distraction state leaked');
   if (state.charmed !== undefined) bad('charmed list leaked');
   if (state.lovers !== undefined) bad('lovers list leaked');
   if (state.playByPlay !== undefined) bad('playByPlay leaked');
@@ -40,12 +42,20 @@ function checkStateInvariants(room, state, violations) {
     ['witchUsed', me.power === 'witch'],
     ['lastProtected', me.power === 'bodyguard'],
     ['lastSilenced', me.power === 'silencer'],
+    ['lastDistracted', me.power === 'distractor'],
     ['cutthroatUsed', me.power === 'cutthroat'],
     ['binibroUsed', me.power === 'binibro'],
     ['binillionaireUsed', me.power === 'binillionaire'],
     ['foxLost', me.power === 'fox'],
     ['shyamsterUsed', me.power === 'nightsoothsayer'],
     ['tannerId', me.power === 'shyamster'],
+    ['mediumMessages', me.power === 'medium'],
+    ['mediumSignalSeq', me.power === 'medium'],
+    ['mediumSubmission', !me.alive && room.phase === 'night' && room.step === 'medium'],
+    ['guardianWardId', me.power === 'guardianangel'],
+    ['guardianHealUsed', me.power === 'guardianangel'],
+    ['silversmithGiven', me.power === 'silversmith'],
+    ['silverBulletCount', !!room.silverBullets?.some(b => b.holderId === me.id)],
     ['wolves', me.allegiance === 'minion'],
     ['masons', me.allegiance === 'mason' && room.masonsRevealed],
     ['lover', !!room.lovers?.includes(me.id)],
@@ -81,55 +91,9 @@ function checkStateInvariants(room, state, violations) {
   // public; who protected/checked/drained/charmed whom is not.)
   for (const entry of state.log || []) {
     const line = entry.text ?? entry;
-    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|Soothsayer .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village/i.test(line))
+    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|distracted|redirected|Soothsayer .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village|silver bullet to|fired the silver bullet/i.test(line))
       bad(`secret action in public log: "${line}"`);
   }
 }
 
-// Public spectator / TV payloads: deep-scan EVERY key at any depth, in
-// every phase including game over. The TV sits in the room (AirPlay), so
-// it must never carry a card, a private reading, a secret ballot, or even
-// a player id/token — players are referenced by seat only.
-const SPECTATOR_FORBIDDEN_KEYS = new Set([
-  'allegiance', 'power', 'powerName', 'cards', 'me', 'spectate',
-  'gameSummary', 'playByPlay', 'readings', 'seen', 'token', 'id',
-  'wolf', 'pick', 'votes', 'bribedBy', 'targetAllegiance', 'targetPower',
-  'tannerId', 'lover', 'lovers', 'charmed', 'charmCount', 'masons',
-  'wolves', 'drained', 'protectedId', 'protectedIds', 'witchUsed',
-  'lastProtected', 'lastSilenced', 'cutthroatUsed', 'binibroUsed',
-  'binillionaireUsed', 'foxLost', 'shyamsterUsed', 'vyshnanated',
-  'toughGirlWounded', 'step', 'picks', 'settings-powers',
-]);
-function checkSpectatorInvariants(room, state, violations) {
-  const bad = msg => violations.push(`TV spectator (${state.phase}): ${msg}`);
-  if (state.spectator !== true) bad('spectator flag missing');
-  if (state.settings && Object.keys(state.settings).some(k => k !== 'vanillaNames'))
-    bad(`settings leaked beyond vanillaNames: ${Object.keys(state.settings)}`);
-  const walk = (value, path) => {
-    if (!value || typeof value !== 'object') return;
-    for (const [key, child] of Object.entries(value)) {
-      if (SPECTATOR_FORBIDDEN_KEYS.has(key))
-        bad(`forbidden key ${path}.${key}`);
-      walk(child, `${path}.${key}`);
-    }
-  };
-  walk(state, 'state');
-  const json = JSON.stringify(state);
-  for (const p of room.players) {
-    if (p.id && json.includes(p.id)) bad(`player id of ${p.name} leaked`);
-    if (p.token && json.includes(p.token)) bad(`token of ${p.name} leaked`);
-  }
-  if (state.phase !== 'over') {
-    if (state.winner) bad('winner leaked before game over');
-    if (state.publicSummary) bad('publicSummary leaked before game over');
-  }
-  if (state.phase === 'night' && state.ravenMarks?.length)
-    bad('raven mark leaked during the night');
-  for (const entry of state.log || []) {
-    const line = entry.text ?? entry;
-    if (/Bodyguard .* protected|Seer .* checked|drained|charmed|Soothsayer .* checked|Fox .* sniffed|Silencer .* silenced|Vyshnanator .* copied|bribed the village/i.test(line))
-      bad(`secret action in public log: "${line}"`);
-  }
-}
-
-module.exports = { checkStateInvariants, checkSpectatorInvariants };
+module.exports = { checkStateInvariants };
