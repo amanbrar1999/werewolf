@@ -53,7 +53,6 @@ export function Lobby({ g }) {
     wolves + tanners + minions + piedpiper + masons <= count &&
     wolves < count - wolves && !wolfOnlyNeedsWerewolves && powerCardCount <= count;
   const deckCount = wolves + tanners + minions + piedpiper + masons + villagers;
-  const readyCount = players.filter(player => player.ready).length;
 
   const changeRole = (id, delta) => {
     const next = { ...settings, powers: { ...settings.powers } };
@@ -147,7 +146,7 @@ export function Lobby({ g }) {
           act('settings', { value: { ...settings, firstNightKill: !settings.firstNightKill } })}>
           {settings.firstNightKill ? 'Turn kill off' : 'Allow first-night kill'}</button>
       </div>
-      <p className="footnote">Everyone else receives a Villager card. Masons are villagers who recognize each other and can hold powers. Wolf-only powers go to Werewolves; other powers may land on any allegiance.</p>
+      <p className="footnote">Everyone else receives a Villager card. Masons are villagers who recognize each other and can hold powers — but nobody may claim to be a Mason or say the word during the day. Wolf-only powers go to Werewolves; other powers may land on any allegiance.</p>
     </section>
   ) : (
     <section className="panel">
@@ -195,7 +194,7 @@ export function Lobby({ g }) {
                 <p>{me.host
                   ? 'Arrange these seats to match your circle around the table.'
                   : 'Seat numbers follow the circle around the table.'}</p></div>
-              <span className="count-pill">{readyCount}/{count} ready</span>
+              <span className="count-pill">{count} at the table</span>
             </div>
             <PlayerList g={g} showCards={false} seatControls={me.host} />
           </section>

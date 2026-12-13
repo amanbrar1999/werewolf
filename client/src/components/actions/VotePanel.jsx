@@ -44,13 +44,15 @@ export function VotePanel({ g, alive, findName }) {
     const yesBallotsNeeded = Math.max(1, Math.ceil((threshold - bribeExtra) / (ravenMarked ? 2 : 1)));
     const progress = eligibleTotal ? Math.min(100, voted / eligibleTotal * 100) : 0;
     const bribe = me.power === 'binillionaire' && !me.binillionaireUsed &&
-        me.vote === undefined && !me.silenced ? (
+        me.vote === undefined ? (
       <>
-        <Notice icon="💰" style={{ marginTop: 16 }}>
-          {g.roleName('binillionaire')}: secretly bribe the village and your ballot counts as
-          three votes. Once per game.</Notice>
+        <Notice icon={me.silenced ? '⊘' : '💰'} style={{ marginTop: 16 }}>
+          {me.silenced
+            ? 'You are silenced today — silence blocks daytime powers, so you cannot bribe.'
+            : `${g.roleName('binillionaire')}: secretly bribe the village and your ballot counts as three votes. Once per game.`}</Notice>
         <div className="actions">
-          <button className="button full" onClick={() => act('bribe')}>💰 Bribe the village</button>
+          <button className="button full" disabled={me.silenced}
+            onClick={() => act('bribe')}>💰 Bribe the village</button>
         </div>
       </>
     ) : me.bribed ? (

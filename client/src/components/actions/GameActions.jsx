@@ -18,9 +18,13 @@ export function GameActions({ g }) {
       <Panel eyebrow="First night is near" title="Read your cards."
         lede="Your cards stay visible on this phone. When you’re ready, tap below and turn your attention to the table.">
         {me.ready
-          ? <Notice icon="✓">You’re ready. Waiting for everyone else to settle in.</Notice>
+          ? <Notice icon="✓">You’re ready. Waiting on {S.players.filter(p => !p.ready).map(p => p.name).join(', ') || 'everyone else'}.</Notice>
           : <button className="button primary full" onClick={() => act('ready')}>
               I’m ready for nightfall <span aria-hidden="true">→</span></button>}
+        <p className="footnote">{S.players.filter(p => p.ready).length}/{S.players.length} ready
+          {S.players.some(p => !p.ready)
+            ? ` — still to ready up: ${S.players.filter(p => !p.ready && p.id !== me.id).map(p => p.name).join(', ') || 'just you'}`
+            : ''}</p>
       </Panel>
     );
   }

@@ -39,7 +39,7 @@ function RoleReference({ g }) {
         <h3>Edge-case rules</h3>
         <div className="role-entry-list">
           {[
-            ['Win precedence', 'Angel (first round) and Tanner (voted out) win on the spot. Last-two Lovers beat the Pied Piper. Piper wins when everyone else living is charmed. Wolves-only left standing is a Werewolves win, even a lone ' + g.roleName('vytlingwolf') + '.'],
+            ['Win precedence', 'If everyone dies, it is a draw — no faction wins, even if the same chain would have triggered another win. Angel (first round) and Tanner (voted out) win on the spot. Last-two Lovers beat the Pied Piper. Piper wins when everyone else living is charmed. Wolves-only left standing is a Werewolves win, even a lone ' + g.roleName('vytlingwolf') + '.'],
             ['Two deaths a day', 'The limit caps total deaths, not just votes. A chain (' + g.roleName('terrorist') + ' explosion, Hunter, lover) may exceed two and completes — then night falls and no more deaths are allowed that day.'],
             ['Parity', 'Werewolves win at parity unless the village can still kill a wolf: wolf-side ' + g.roleName('villageidiot') + ', Tanner/Piper wildcard, or a village Hunter, unused Cutthroat/Witch, ' + g.roleName('knight') + ' (or its pending revenge), Silencer, or Raven.'],
             ['Silence', 'A silenced player cannot speak, nominate, second, vote, bribe, or use daytime powers (Cutthroat, ' + g.roleName('binibro') + ').'],
@@ -49,6 +49,7 @@ function RoleReference({ g }) {
             ['Pied Piper', 'Charms two a night (one if only one other player remains) and may also use a power the same night. Piper + one uncharmed villager goes to night; Piper + one wolf is a Werewolves win.'],
             ['First night', 'Werewolves recognize their pack and do not kill (unless the lobby toggle allows it). The Witch may still kill on night one.'],
             ['Detectors', 'Every check is binary: werewolf or not. Lycan reads as werewolf; ' + g.roleName('vytlingwolf') + ', Minion, Tanner, Piper, and Masons read as not.'],
+            ['Masons', 'You cannot claim to be a Mason. Nobody may say "Mason" out loud during the day or a vote — the party leader reports whoever does. A Mason who says it dooms all Masons; anyone else dies alone.'],
             ['Leader recovery', 'The party leader can restart or end the game in any phase, even mid-night.'],
           ].map(([title, text]) => (
             <div className="role-entry" key={title}>

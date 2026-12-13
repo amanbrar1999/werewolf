@@ -1,4 +1,4 @@
-import { Choice } from './primitives.jsx';
+import { Choice, Notice } from './primitives.jsx';
 
 // Daytime once-per-game power panels shown above the game actions.
 export function CutthroatPanel({ g }) {
@@ -17,11 +17,12 @@ export function CutthroatPanel({ g }) {
     <section className="panel">
       <p className="eyebrow">Cutthroat · once per game</p><h3>Strike at an adjacent seat</h3>
       <p className="lede">You may use this during discussion or voting — daytime only. This kill interrupts an active vote.</p>
+      {me.silenced ? <Notice icon="⊘">You are silenced today — silence blocks daytime powers, so you cannot strike.</Notice> : null}
       {targets.length ? (
         <div className="choice-grid">
           {targets.map(player => (
-            <Choice key={player.id} player={player} glyph="🗡"
-              selected={g.armedCutthroat === player.id}
+            <Choice key={player.id} player={player} glyph="🗡" disabled={me.silenced}
+              selected={!me.silenced && g.armedCutthroat === player.id}
               note={g.armedCutthroat === player.id ? 'tap again to strike' : ''}
               mark={g.armedCutthroat === player.id ? '⚠' : '→'}
               onClick={() => g.cutthroatTap(player.id)} />
@@ -41,9 +42,10 @@ export function BinibroPanel({ g }) {
     <section className="panel">
       <p className="eyebrow">{g.roleName('binibro')} · once per game</p><h3>Spin the wheel</h3>
       <p className="lede">A random living player dies. It could be anyone — including you. This interrupts an active vote.</p>
+      {me.silenced ? <Notice icon="⊘">You are silenced today — silence blocks daytime powers, so you cannot spin.</Notice> : null}
       <div className="actions">
-        <button className="button danger full" onClick={g.binibroTap}>
-          {g.armedVishvegas ? '🎰 Tap again to spin — no take-backs' : '🎰 Spin the wheel'}</button>
+        <button className="button danger full" disabled={me.silenced} onClick={g.binibroTap}>
+          {!me.silenced && g.armedVishvegas ? '🎰 Tap again to spin — no take-backs' : '🎰 Spin the wheel'}</button>
       </div>
     </section>
   );

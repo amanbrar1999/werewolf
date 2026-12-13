@@ -12,7 +12,7 @@ export function diffToasts(prev, next, toast) {
       ? `You have been charmed AGAIN by the Pied Piper (charmed ${charmCount} times).`
       : 'You have been charmed by the Pied Piper.');
   if (next.me.silenced && !prev.me.silenced)
-    toast('⊘', 'You are silenced today — no speaking or voting.');
+    toast('⊘', 'You are silenced today — no speaking, voting, or daytime powers.');
   if (next.ravenMark === next.me.id && prev.ravenMark !== next.me.id)
     toast('🐦‍⬛', 'The Raven marked you. Votes against you count double today.');
   if (next.me.lover && !prev.me.lover)

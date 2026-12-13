@@ -44,7 +44,7 @@ export function DayActions({ g, others, findName }) {
         </div>
       ) : null}
       {me.silenced
-        ? <Notice icon="⊘">You are silenced today. You cannot speak, nominate, second, or vote.</Notice>
+        ? <Notice icon="⊘">You are silenced today. You cannot speak, nominate, second, vote, or use daytime powers.</Notice>
         : myNomination
           ? <Notice icon="✦">Your nomination of {findName(myNomination.target)} is open.
               Withdraw it if you want to nominate someone else.</Notice>

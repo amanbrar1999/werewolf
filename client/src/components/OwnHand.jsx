@@ -4,7 +4,14 @@ import { CardFace, Notice } from './primitives.jsx';
 export function OwnHand({ g }) {
   const { S } = g;
   // Privacy cover: hide cards + private notices from nearby eyes.
-  const [hidden, setHidden] = useState(false);
+  // Persisted per tab (sessionStorage, like ww_narrator) so a refresh
+  // does not flash the cards back into view.
+  const [hidden, setHidden] = useState(
+    () => sessionStorage.getItem('ww_hide_card') === '1');
+  const toggleHidden = () => setHidden(h => {
+    sessionStorage.setItem('ww_hide_card', h ? '0' : '1');
+    return !h;
+  });
   const nameOf = id => S.players.find(p => p.id === id)?.name;
   const masonNames = (S.me.masons || []).map(id => nameOf(id) || 'Mason');
   const charmedNotice = S.me.charmed && S.me.allegiance !== 'piedpiper';
@@ -21,7 +28,7 @@ export function OwnHand({ g }) {
         <span className="count-pill">{S.me.alive ? 'In play' : 'Eliminated'}</span>
       </div>
       <button className="button full hand-toggle" aria-pressed={hidden}
-        onClick={() => setHidden(h => !h)}>
+        onClick={toggleHidden}>
         {hidden ? '👁 Show my card' : '🙈 Hide my card'}</button>
       {hidden ? (
         <div className="hand-cover">
