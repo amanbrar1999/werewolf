@@ -23,13 +23,18 @@ const POWERS = {
     },
   },
   vyshnanator: {
-    name: 'Vyshnanator', nightOrder: 6, firstNightOnly: true,
-    wake: 'Vyshnanator, open your eyes and choose someone to copy.',
+    // Called every night: night one they copy, then at this same step
+    // (and every later night) they perform the stolen power's action.
+    // The narrator never names the stolen power. The original holder
+    // still acts at their own step — both get to act.
+    name: 'Vyshnanator', nightOrder: 6,
+    wake: 'Vyshnanator, open your eyes.',
     sleep: 'Vyshnanator, close your eyes.',
     act(room, actor, target) {
       if (!target || target === actor) return false;
       const copied = target.power;
       actor.vyshnanated = copied || 'none';
+      actor.isVyshnanator = true;
       if (copied) actor.power = copied;
       actor.seen = copied
         ? `You copied ${target.name} and gained their power. Check your hand.`
@@ -152,8 +157,10 @@ const POWERS = {
     wake: 'Bodyguard, open your eyes and choose someone to protect.',
     sleep: 'Bodyguard, close your eyes.',
     act(room, actor, target) {
-      if (!target || target.id === room.lastProtectedId) return false;
+      if (!target || target.id === actor.lastProtectedId) return false;
+      room.protectedIds = [...new Set([...(room.protectedIds || []), target.id])];
       room.protectedId = target.id;
+      actor.lastProtectedId = target.id;
       room.lastProtectedId = target.id;
       recordSecret(room, `Night ${room.nightNumber}: Bodyguard ${actor.name} protected ${target.name} from the werewolves.`);
       return true;
@@ -169,8 +176,11 @@ const POWERS = {
     wake: 'Silencer, open your eyes and choose someone to silence.',
     sleep: 'Silencer, close your eyes.',
     act(room, actor, target) {
-      if (!target || target.id === room.lastSilencedId) return false;
+      if (!target || target.id === actor.lastSilencedId) return false;
+      room.silences = [...(room.silences || []).filter(s => s.by !== actor.id),
+        { by: actor.id, id: target.id }];
       room.silencedId = target.id;
+      actor.lastSilencedId = target.id;
       room.lastSilencedId = target.id;
       recordSecret(room, `Night ${room.nightNumber}: Silencer ${actor.name} silenced ${target.name} for the day.`);
       return true;
@@ -218,6 +228,7 @@ const POWERS = {
     sleep: 'Raven, close your eyes.',
     act(room, actor, target) {
       if (!target || target === actor) return false;
+      room.ravenMarks = [...new Set([...(room.ravenMarks || []), target.id])];
       room.ravenMark = target.id;
       recordSecret(room, `Night ${room.nightNumber}: Raven ${actor.name} marked ${target.name}.`);
       return true;

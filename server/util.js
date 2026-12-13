@@ -29,7 +29,7 @@ function areAdjacent(room, a, b) {
 }
 
 function isSilenced(room, player) {
-  return room.silencedId === player.id && ['day', 'vote'].includes(room.phase);
+  return (room.silences?.some(s => s.id === player.id) || room.silencedId === player.id) && ['day', 'vote'].includes(room.phase);
 }
 
 module.exports = { readsWerewolf,

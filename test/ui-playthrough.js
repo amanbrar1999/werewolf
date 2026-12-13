@@ -341,7 +341,17 @@ async function game1(browser) {
   cover('night1 pack confirm (all wolves)');
   // Masons step is automatic; Cupid is first active power.
   await t.twoChoice('cupid', 'Choose two lovers', seer, fox, { shotName: '37-playthrough-cupid' });
-  await t.nightPick('vyshnanator', 'Choose someone to copy', binibro);
+  // Vyshnanator copies the Seer: at the Vyshnanator step they immediately
+  // perform the stolen Seer action; the original Seer still acts (here:
+  // drained panel) at the Seer step. Both get to act (ruling Dec 12).
+  const vysh = t.holder('vyshnanator');
+  await t.nightPick('vyshnanator', 'Choose someone to copy', seer, { closeEyes: false });
+  await waitText(t.pages[vysh], 'Choose one to inspect');
+  await shot(t.pages[vysh], '57-playthrough-vyshnanator-stolen-seer');
+  await clickChoice(t.pages[vysh], wolves.find(w => w !== vysh) || fox);
+  await waitText(t.pages[vysh], 'The answer is yours');
+  await clickButton(t.pages[vysh], 'Close your eyes');
+  cover('vyshnanator acted with stolen Seer power at Vyshnanator step');
   await t.nightPick('vishvampire', 'Choose someone to drain', seer,
     { shotName: '38-playthrough-vampire' });
   await t.nightButton('whitewolf', 'Not tonight', 'Close your eyes');

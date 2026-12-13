@@ -4,7 +4,11 @@ import { ActionChoice, Choice, Notice, Panel, SeenPanel, TwoChoice } from '../pr
 // Every night step panel: pack, each active power, Pied Piper.
 export function NightActions({ g, alive, others, findName }) {
   const { S } = g;
-  const { me, step } = S;
+  const { me } = S;
+  // At the Vyshnanator step, the Vyshnanator performs the stolen power's
+  // action; the original holder acts later at their own step.
+  const step = S.step === 'vyshnanator' && me.vyshnanated && me.power !== 'vyshnanator'
+    ? me.power : S.step;
   const powerPick = id => act('power', { target: id });
     if (step === 'masons' && me.allegiance === 'mason') {
       const partnerNames = (me.masons || []).map(findName);
@@ -57,9 +61,12 @@ export function NightActions({ g, alive, others, findName }) {
         </Panel>
       );
     }
-    if (step === 'vyshnanator' && (me.power === 'vyshnanator' || me.vyshnanated)) {
-      if (me.vyshnanated)
-        return <SeenPanel g={g} eyebrow={g.roleName('vyshnanator')} title="Copy complete." seen={me.seen} />;
+    if (S.step === 'vyshnanator' && me.vyshnanated &&
+        (me.power === 'vyshnanator' || !['vishvampire','seer','whitewolf','fox','raven','cupid','soothsayer','nightsoothsayer','witch','bodyguard','silencer'].includes(me.power))) {
+      // Copied a passive power (or nothing): nothing to do at this step.
+      return <SeenPanel g={g} eyebrow={g.roleName('vyshnanator')} title="Copy complete." seen={me.seen} />;
+    }
+    if (step === 'vyshnanator' && me.power === 'vyshnanator') {
       return (
         <Panel eyebrow={`${g.roleName('vyshnanator')} · first night`} title="Choose someone to copy."
           lede="You gain a copy of their power card for the rest of the game. If they have none, you get nothing.">
