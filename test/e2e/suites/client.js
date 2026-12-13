@@ -152,3 +152,123 @@ test('client', 'narrator clips cover every wake/sleep line in both name modes', 
     'Everyone, open your eyes. Ana was killed in the night. The Bear growls. Villagers win');
   assert.deepEqual(dawn.map(s => !!s.clip), [true, false, true, true]);
 });
+
+test('client', 'wake lock held in game phases, released lobby/over, reacquires on visible', async () => {
+  const { wakeLockWantedForPhase, createWakeLockController } = await lib('wakeLock.js');
+  // Phase mapping: live game holds the lock; lobby/over/no-state release.
+  for (const phase of ['reveal', 'night', 'day', 'vote'])
+    assert.equal(wakeLockWantedForPhase(phase), true, phase);
+  for (const phase of ['lobby', 'over', undefined, null])
+    assert.equal(wakeLockWantedForPhase(phase), false, String(phase));
+
+  const flush = () => new Promise(r => setImmediate(r));
+  class FakeSentinel extends EventTarget {
+    constructor() { super(); this.released = false; }
+    async release() {
+      if (this.released) return;
+      this.released = true;
+      this.dispatchEvent(new Event('release'));
+    }
+  }
+  const makeEnv = request => {
+    const doc = new EventTarget();
+    doc.visibilityState = 'visible';
+    const changes = [];
+    const controller = createWakeLockController({
+      navigator: { wakeLock: { request } }, document: doc,
+      onChange: active => changes.push(active),
+    });
+    return { doc, changes, controller };
+  };
+
+  // Requested when the game starts, released back in the lobby / over.
+  const sentinels = [];
+  const kinds = [];
+  const { doc, changes, controller } = makeEnv(async kind => {
+    kinds.push(kind);
+    const s = new FakeSentinel(); sentinels.push(s); return s;
+  });
+  controller.setWanted(wakeLockWantedForPhase('lobby'));
+  await flush();
+  assert.equal(sentinels.length, 0, 'no lock in the lobby');
+  controller.setWanted(wakeLockWantedForPhase('night'));
+  await flush();
+  assert.deepEqual(kinds, ['screen']);
+  assert.equal(controller.active, true);
+  // Phase churn within the game never double-requests.
+  controller.setWanted(wakeLockWantedForPhase('day'));
+  controller.setWanted(wakeLockWantedForPhase('vote'));
+  await flush();
+  assert.equal(sentinels.length, 1);
+  // System auto-release (tab hidden), then visible again: re-acquire.
+  doc.visibilityState = 'hidden';
+  await sentinels[0].release();
+  assert.equal(controller.active, false);
+  doc.dispatchEvent(new Event('visibilitychange'));
+  await flush();
+  assert.equal(sentinels.length, 1, 'no re-acquire while hidden');
+  doc.visibilityState = 'visible';
+  doc.dispatchEvent(new Event('visibilitychange'));
+  await flush();
+  assert.equal(sentinels.length, 2, 're-acquired on visibilitychange -> visible');
+  assert.equal(controller.active, true);
+  // Game over releases; a later visible does not re-acquire.
+  controller.setWanted(wakeLockWantedForPhase('over'));
+  await flush();
+  assert.equal(sentinels[1].released, true);
+  assert.equal(controller.active, false);
+  doc.dispatchEvent(new Event('visibilitychange'));
+  await flush();
+  assert.equal(sentinels.length, 2, 'no lock after game over');
+  assert.deepEqual(changes, [true, false, true, false]);
+  controller.dispose();
+
+  // Dispose (unmount) releases and stops listening.
+  const env2 = makeEnv(async () => { const s = new FakeSentinel(); sentinels.push(s); return s; });
+  env2.controller.setWanted(true);
+  await flush();
+  env2.controller.dispose();
+  await flush();
+  assert.equal(sentinels.at(-1).released, true);
+  env2.doc.dispatchEvent(new Event('visibilitychange'));
+  await flush();
+  assert.equal(env2.controller.active, false);
+
+  // Unsupported and rejected are silent no-ops, never throws.
+  const unsupported = createWakeLockController({
+    navigator: {}, document: new EventTarget(), onChange: () => {},
+  });
+  unsupported.setWanted(true);
+  await flush();
+  assert.equal(unsupported.active, false);
+  unsupported.dispose();
+  const rejecting = makeEnv(async () => { throw new Error('NotAllowedError'); });
+  rejecting.controller.setWanted(true);
+  await flush();
+  assert.equal(rejecting.controller.active, false);
+  rejecting.controller.dispose();
+
+  // Request resolving after the phase moved on releases immediately.
+  let resolveRequest;
+  const racing = makeEnv(() => new Promise(r => { resolveRequest = r; }));
+  racing.controller.setWanted(true);
+  racing.controller.setWanted(false);
+  const late = new FakeSentinel();
+  resolveRequest(late);
+  await flush();
+  assert.equal(late.released, true, 'late sentinel released, not held');
+  assert.equal(racing.controller.active, false);
+  racing.controller.dispose();
+});
+
+test('client', 'App wires wake lock by phase, Shell shows subtle awake chip', async () => {
+  const fs = require('node:fs');
+  const read = rel => fs.readFileSync(path.join(__dirname, '../../../', rel), 'utf8');
+  const app = read('client/src/App.jsx');
+  assert.match(app, /useWakeLock\(wakeLockWantedForPhase\(S\?\.phase\)\)/);
+  assert.match(app, /wakeLockActive/);
+  const shell = read('client/src/components/Shell.jsx');
+  assert.match(shell, /g\.wakeLockActive \? \(/);
+  assert.match(shell, /wake-chip/);
+  assert.match(read('client/src/styles.css'), /\.wake-chip \{/);
+});

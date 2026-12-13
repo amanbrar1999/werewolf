@@ -82,6 +82,11 @@ export function Shell({ g, code, children }) {
               {g.narratorOn ? '🔊' : '🔇'} Narrator</button>
             <button className="button small" onClick={g.toggleSound} aria-pressed={g.soundOn}>
               {g.soundOn ? '🎵' : '🔇'} Sound</button>
+            {g.wakeLockActive ? (
+              <span className="wake-chip" role="status"
+                title="Screen wake lock held — this phone won't sleep during the game"
+                aria-label="Screen will stay awake during the game">☀ awake</span>
+            ) : null}
           </>
         ) : null}
         {code
