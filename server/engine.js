@@ -155,7 +155,8 @@ module.exports = function createEngine({ io, update }) {
 
     while (hunterQueue.length || terroristQueue.length || loverDeathPending(room)) {
       if (!hunterQueue.length && terroristQueue.length) {
-        const bomber = room.players.find(p => p.id === terroristQueue.shift());
+        const bomberId = terroristQueue.shift();
+        const bomber = room.players.find(p => p.id === bomberId);
         const seats = [...room.players].sort((a, b) => a.seat - b.seat);
         const index = seats.indexOf(bomber);
         const neighbors = [seats[(index - 1 + seats.length) % seats.length],
