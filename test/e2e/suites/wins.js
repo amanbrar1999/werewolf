@@ -166,3 +166,20 @@ test('wins', 'no draw when a villager survives the mutual kill', async () => {
   assert.equal(g.room.winner, 'Villagers win');
   g.assertNoViolations();
 });
+
+test('wins', 'parity: unspent silver bullet is a village path, spent is not', async () => {
+  const seats = () => [seat('werewolf'), seat('werewolf'),
+    seat('villager'), seat('villager')];
+  const live = Game.create(seats(), { phase: 'day', nightNumber: 2 });
+  live.room.silverBullets = [{ holderId: live.player('P3').id, byId: 'x', spent: false }];
+  live.engine.checkWin(live.room);
+  assert.equal(live.room.winner, null);
+  const spent = Game.create(seats(), { phase: 'day', nightNumber: 2 });
+  spent.room.silverBullets = [{ holderId: spent.player('P3').id, byId: 'x', spent: true }];
+  spent.engine.checkWin(spent.room);
+  assert.equal(spent.room.winner, 'Werewolves win');
+  const wolfHolder = Game.create(seats(), { phase: 'day', nightNumber: 2 });
+  wolfHolder.room.silverBullets = [{ holderId: wolfHolder.player('P1').id, byId: 'x', spent: false }];
+  wolfHolder.engine.checkWin(wolfHolder.room);
+  assert.equal(wolfHolder.room.winner, 'Werewolves win');
+});

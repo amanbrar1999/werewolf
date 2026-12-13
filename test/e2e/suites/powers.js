@@ -263,3 +263,319 @@ test('powers', 'minion knows wolves from deal; wolves do not know minion', async
   assert.equal(g.stateOf('P3').me.wolves, undefined);
   g.assertNoViolations();
 });
+
+test('powers', 'medium: dead signal live with name, revise, secrecy, history', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'medium'),
+    seat('villager'), seat('villager'), ...villagers(3)],
+    { playerFields: { P3: { alive: false } } });
+  let liveSeen = null;
+  await g.runNight({ wolfTarget: 'P7', onStep: async step => {
+    if (step !== 'medium') return false;
+    // Living players cannot signal; invalid gestures are rejected.
+    g.act('P4', 'mediumSignal', { value: '🐺', targetName: 'P1' });
+    g.act('P3', 'mediumSignal', { value: 'hello', targetName: 'P1' });
+    g.act('P3', 'mediumSignal', { value: '👉', targetName: 'P1' });
+    await new Promise(r => setTimeout(r, 10));
+    liveSeen = structuredClone(g.stateOf('P2').me.mediumMessages);
+    // Revise: one signal per dead player per night, last one counts.
+    g.act('P3', 'mediumSignal', { value: '🐺', targetName: 'P1' });
+    await new Promise(r => setTimeout(r, 10));
+    assert.equal(g.stateOf('P2').me.mediumMessages.length, 1, 'revision duplicated signal');
+    g.act('P2', 'done');
+    return true;
+  } });
+  assert.deepEqual(liveSeen, [{ night: 1, fromId: g.player('P3').id, fromName: 'P3',
+    gesture: '👉', targetId: g.player('P1').id, targetName: 'P1' }],
+    'medium did not see the signal live with the dead player name');
+  const messages = g.stateOf('P2').me.mediumMessages;
+  assert.equal(messages[0].gesture, '🐺', 'revised gesture not kept');
+  assert.equal(g.stateOf('P4').me.mediumMessages, undefined, 'signals leaked to a living player');
+  assert.equal(g.stateOf('P3').me.mediumSubmission, undefined,
+    'dead panel state persisted outside the medium step');
+  // History survives into the day (hand), and signaling outside the step fails.
+  assert.equal(g.room.phase, 'day');
+  g.act('P3', 'mediumSignal', { value: '👍' });
+  assert.equal(g.stateOf('P2').me.mediumMessages.length, 1, 'daytime signal accepted');
+  assert.equal(g.stateOf('P2').me.mediumMessages[0].fromName, 'P3');
+  g.assertNoViolations();
+});
+
+test('powers', 'medium: still called when dead; dead may signal during the step', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'medium'),
+    ...villagers(5)]);
+  await g.runNight({ wolfTarget: 'P2' }); // Medium dies night 1
+  assert.equal(g.player('P2').alive, false);
+  // Night 2 manually: wolves kill P7, then the Medium step must still run.
+  g.act('P1', 'endDay');
+  await g.waitStep('wolves');
+  g.act('P1', 'pick', { targetName: 'P7' });
+  // Test pauses are pinned to 0, so poll tightly to catch the step open.
+  for (let i = 0; i < 10000 && g.room.step !== 'medium' && g.room.phase === 'night'; i++)
+    await new Promise(r => setImmediate(r));
+  assert.equal(g.room.step, 'medium', 'medium step never opened with dead medium');
+  g.act('P2', 'mediumSignal', { value: '⚠️', targetName: 'P1' });
+  await g.waitPhase('day');
+  assert.ok(g.saysOf('P3').filter(s => /Medium, open your eyes/.test(s)).length >= 2,
+    'dead medium not called on night 2');
+  assert.equal(g.stateOf('P2').me.mediumMessages.length, 1,
+    'dead medium did not receive the signal');
+  assert.equal(g.stateOf('P3').me.mediumMessages, undefined);
+  g.assertNoViolations();
+});
+
+test('powers', 'medium: drained medium receives nothing that night', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'vishvampire'),
+    seat('villager', 'medium'), seat('villager'), ...villagers(3)],
+    { playerFields: { P4: { alive: false } } });
+  await g.runNight({ wolfTarget: 'P7', targets: { vishvampire: 'P3' },
+    onStep: async step => {
+      if (step !== 'medium') return false;
+      g.act('P4', 'mediumSignal', { value: '👎', targetName: 'P1' });
+      g.act('P3', 'done');
+      return true;
+    } });
+  assert.deepEqual(g.stateOf('P3').me.mediumMessages, [],
+    'drained medium received a signal');
+  // Next night undrained: signals arrive again; the drained night is lost.
+  await g.runNight({ wolfTarget: 'P6', targets: { vishvampire: 'P5' },
+    onStep: async step => {
+      if (step !== 'medium') return false;
+      g.act('P4', 'mediumSignal', { value: '❤️' });
+      g.act('P3', 'done');
+      return true;
+    } });
+  const messages = g.stateOf('P3').me.mediumMessages;
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].night, 2);
+  assert.equal(messages[0].gesture, '❤️');
+  assert.equal(messages[0].targetName, null);
+});
+
+test('powers', 'guardian angel: ward assigned secretly, heal negates wolf kill once', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'guardianangel'),
+    seat('mason'), seat('mason'), ...villagers(2), seat('tanner')]);
+  // Exact deal bypasses the deal-time assignment; night 1 assigns.
+  // P7 is a Tanner so the random ward can never be the night-1 victim
+  // (which would spend the heal before the test's ward attack).
+  await g.runNight({ wolfTarget: 'P7' });
+  const wardId = g.stateOf('P2').me.guardianWardId;
+  assert.ok(wardId && wardId !== g.player('P2').id, 'no ward assigned');
+  const ward = g.room.players.find(p => p.id === wardId);
+  assert.ok(['villager', 'mason'].includes(ward.allegiance),
+    `ward allegiance ${ward.allegiance} is not villager-side`);
+  assert.equal(g.stateOf('P4').me.guardianWardId, undefined, 'ward leaked to another player');
+  assert.equal(g.stateOf(ward.name).me.guardianWardId, undefined, 'ward learned the pairing');
+  // Wolves attack the ward: heal negates it, public line names no Guardian.
+  await g.runNight({ wolfTarget: ward.name });
+  assert.ok(ward.alive, 'guardian heal did not save the ward from the wolves');
+  assert.equal(g.player('P2').guardianHealUsed, true);
+  assert.ok(g.stateOf('P4').log.some(e => e.text === `A guardian angel saved ${ward.name}.`),
+    'public guardian save line missing');
+  assert.ok(!g.stateOf('P4').log.some(e => /saved/.test(e.text) && e.text.includes('P2')),
+    'public log named the Guardian');
+  assert.ok(g.saysOf('P4').some(s => s.includes(`A guardian angel saved ${ward.name}.`)),
+    'dawn narration omitted the guardian save');
+  // Second attack: heal spent, ward dies.
+  await g.runNight({ wolfTarget: ward.name });
+  assert.equal(ward.alive, false, 'ward survived a second death with heal spent');
+  g.assertNoViolations();
+});
+
+test('powers', 'guardian angel: vote save spends no day slot; second vote kills', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'guardianangel'),
+    ...villagers(5)], { phase: 'day', nightNumber: 1 });
+  g.player('P2').guardianWardId = g.player('P3').id;
+  await g.voteOut('P3');
+  assert.ok(g.player('P3').alive, 'guardian heal did not negate the vote');
+  assert.equal(g.room.dayEliminations, 0, 'guardian save spent a day-elimination slot');
+  assert.equal(g.room.lastVote.guardianSaved, true);
+  assert.equal(g.room.phase, 'day');
+  await g.voteOut('P3');
+  assert.equal(g.player('P3').alive, false, 'ward survived second vote');
+  assert.equal(g.room.dayEliminations, 1);
+  g.assertNoViolations();
+});
+
+test('powers', 'guardian angel: chain deaths save only the ward (explosion, hunter, lover)', async () => {
+  // Terrorist explosion: ward neighbor saved, other neighbor dies.
+  const g = Game.create([seat('werewolf'), seat('villager', 'guardianangel'),
+    seat('villager'), seat('villager', 'terrorist'), seat('villager'),
+    ...villagers(2)], { phase: 'day', nightNumber: 1 });
+  g.player('P2').guardianWardId = g.player('P3').id;
+  await g.voteOut('P4');
+  assert.ok(g.player('P3').alive, 'ward died in explosion despite heal');
+  assert.equal(g.player('P5').alive, false, 'non-ward neighbor survived explosion');
+  g.assertNoViolations();
+
+  // Hunter shot at the ward is negated.
+  const g3 = Game.create([seat('werewolf'), seat('villager', 'guardianangel'),
+    seat('villager'), seat('villager', 'hunter'), ...villagers(3)],
+    { phase: 'day', nightNumber: 1 });
+  g3.player('P2').guardianWardId = g3.player('P3').id;
+  const living = g3.room.players.filter(p => p.alive);
+  g3.act('P5', 'nominate', { targetName: 'P4' });
+  g3.act('P6', 'second', { targetName: 'P4' });
+  await g3.waitPhase('vote');
+  g3.act('P1', 'startVote');
+  for (const p of living) { g3.act(p.name, 'vote', { value: true }); await new Promise(r => setTimeout(r, 2)); }
+  await g3.waitFor(x => x.room.pendingHunter, 'hunter pending');
+  g3.act('P4', 'hunter', { targetName: 'P3' });
+  await g3.waitFor(x => !x.room.pendingHunter, 'hunter resolved');
+  assert.ok(g3.player('P3').alive, 'ward died to hunter shot despite heal');
+  g3.assertNoViolations();
+
+  // Broken heart: lover dies, ward saved; and ward voted out first means
+  // the lover does not die at all.
+  const g4 = Game.create([seat('werewolf'), seat('villager', 'guardianangel'),
+    seat('villager'), seat('villager'), ...villagers(3)],
+    { phase: 'day', nightNumber: 1 });
+  g4.player('P2').guardianWardId = g4.player('P3').id;
+  g4.room.lovers = [g4.player('P3').id, g4.player('P4').id];
+  await g4.voteOut('P4');
+  assert.ok(g4.player('P3').alive, 'ward died of broken heart despite heal');
+  g4.assertNoViolations();
+
+  const g5 = Game.create([seat('werewolf'), seat('villager', 'guardianangel'),
+    seat('villager'), seat('villager'), ...villagers(3)],
+    { phase: 'day', nightNumber: 1 });
+  g5.player('P2').guardianWardId = g5.player('P3').id;
+  g5.room.lovers = [g5.player('P3').id, g5.player('P4').id];
+  await g5.voteOut('P3');
+  assert.ok(g5.player('P3').alive && g5.player('P4').alive,
+    'saved ward still triggered lover death');
+  g5.assertNoViolations();
+});
+
+test('powers', 'guardian angel: additionally wins with ward alive even when dead; draw grants none', async () => {
+  // Villagers win, Guardian dead, ward alive.
+  const g = Game.create([seat('werewolf'), seat('villager', 'guardianangel'),
+    seat('villager'), ...villagers(3)]);
+  g.player('P2').guardianWardId = g.player('P3').id;
+  await g.runNight({ wolfTarget: 'P2' }); // Guardian dies night 1
+  await g.voteOut('P1');
+  assert.equal(g.room.winner, 'Villagers win');
+  assert.deepEqual(g.room.gameSummary.guardianAngelWins,
+    [{ guardian: 'P2', ward: 'P3' }]);
+  assert.ok(g.room.gameSummary.events.some(e =>
+    /P2 the Guardian Angel additionally wins/.test(e.text)),
+    'play-by-play omitted Guardian Angel additional win');
+  g.assertNoViolations();
+
+  // Werewolves win at parity, Guardian dead, ward alive: still additional.
+  const g2 = Game.create([seat('werewolf'), seat('villager', 'guardianangel'),
+    seat('villager'), seat('villager')], { phase: 'day', nightNumber: 2 });
+  g2.player('P2').guardianWardId = g2.player('P3').id;
+  g2.player('P2').alive = false;
+  await g2.voteOut('P4'); // wolf vs ward at parity, no village path
+  assert.equal(g2.room.winner, 'Werewolves win');
+  assert.deepEqual(g2.room.gameSummary.guardianAngelWins,
+    [{ guardian: 'P2', ward: 'P3' }]);
+  g2.assertNoViolations();
+
+  // Ward dead at game end: no additional win.
+  const g3 = Game.create([seat('werewolf'), seat('villager', 'guardianangel'),
+    seat('villager'), ...villagers(3)]);
+  g3.player('P2').guardianWardId = g3.player('P3').id;
+  g3.player('P2').guardianHealUsed = true;
+  await g3.runNight({ wolfTarget: 'P3' });
+  await g3.voteOut('P1');
+  assert.equal(g3.room.winner, 'Villagers win');
+  assert.deepEqual(g3.room.gameSummary.guardianAngelWins, []);
+  g3.assertNoViolations();
+
+  // Draw: everyone dies, no Guardian win.
+  const g4 = Game.create([seat('werewolf'), seat('villager', 'guardianangel'),
+    seat('villager', 'terrorist')], { phase: 'day', nightNumber: 2 });
+  g4.player('P2').guardianWardId = g4.player('P3').id;
+  g4.player('P2').guardianHealUsed = true;
+  await g4.voteOut('P3'); // explosion takes both neighbors
+  assert.equal(g4.room.winner, 'Draw — everyone died');
+  assert.deepEqual(g4.room.gameSummary.guardianAngelWins, []);
+  g4.assertNoViolations();
+});
+
+test('powers', 'guardian angel: heal works while guardian dead; copy assigns own ward', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'guardianangel'),
+    seat('villager'), ...villagers(4)]);
+  g.player('P2').guardianWardId = g.player('P3').id;
+  await g.runNight({ wolfTarget: 'P2' }); // Guardian dies
+  await g.runNight({ wolfTarget: 'P3' }); // ward attacked after Guardian death
+  assert.ok(g.player('P3').alive, 'dead Guardian heal did not save ward');
+  g.assertNoViolations();
+
+  const g2 = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
+    seat('villager', 'guardianangel'), ...villagers(4)]);
+  await g2.runNight({ wolfTarget: 'P7', copyTarget: 'P3' });
+  assert.equal(g2.player('P2').power, 'guardianangel');
+  assert.ok(g2.player('P2').guardianWardId, 'copied Guardian Angel got no ward');
+  assert.notEqual(g2.player('P2').guardianWardId, g2.player('P2').id);
+  g2.assertNoViolations();
+});
+
+test('powers', 'silversmith: give night 1, hold, shoot anonymously night 2', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'silversmith'),
+    ...villagers(5)]);
+  await g.runNight({ wolfTarget: 'P7', targets: { silversmith: 'P3' }, silverBullet: 'hold' });
+  assert.equal(g.player('P7').alive, false);
+  assert.equal(g.stateOf('P3').me.silverBulletCount, 1, 'holder privately notified');
+  assert.equal(g.stateOf('P4').me.silverBulletCount, undefined, 'bullet leaked');
+  assert.match(g.stateOf('P2').me.seen, /gave the silver bullet to P3/);
+  await g.runNight({ wolfTarget: 'P6', silverBullet: 'P1' });
+  assert.equal(g.player('P1').alive, false, 'silver bullet did not kill the wolf');
+  assert.equal(g.room.winner, 'Villagers win');
+  const publicLog = g.room.log.map(e => e.text ?? e).join('\n');
+  assert.ok(!/silver bullet|P3 fired/i.test(publicLog), `shot not anonymous: ${publicLog}`);
+  assert.ok(JSON.stringify(g.room.playByPlay).includes('fired the silver bullet at P1'),
+    'secret log missing the shot');
+  g.assertNoViolations();
+});
+
+test('powers', 'silversmith: self-give rejected; holder death loses bullet, step still called', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'silversmith'),
+    ...villagers(5)]);
+  await g.runNight({ wolfTarget: 'P3', silverBullet: 'P4',
+    onStep: async step => {
+      if (step !== 'silversmith') return false;
+      g.act('P2', 'power', { targetName: 'P2' });
+      await new Promise(r => setTimeout(r, 10));
+      assert.equal(g.room.step, 'silversmith', 'self-give accepted');
+      g.act('P2', 'power', { targetName: 'P3' });
+      g.act('P2', 'done');
+      return true;
+    } });
+  assert.equal(g.player('P3').alive, false, 'wolves killed the holder');
+  // Like every power, the holder acts on the night they are killed:
+  // the shot lands, then they die at dawn.
+  assert.equal(g.player('P4').alive, false, 'holder did not shoot on death night');
+  const before = g.saysOf('P4').filter(s => /Silver bullet holder, open/.test(s)).length;
+  await g.runNight({ wolfTarget: 'P7' });
+  const after = g.saysOf('P4').filter(s => /Silver bullet holder, open/.test(s)).length;
+  assert.equal(after, before + 1, 'bullet step not called after holder death');
+  assert.ok(!g.saysOf('P4').some(s => /Silversmith, open/.test(s) && g.room.nightNumber > 1) ||
+    g.saysOf('P4').filter(s => /Silversmith, open/.test(s)).length === 1,
+    'silversmith called after night 1');
+  g.assertNoViolations();
+});
+
+test('powers', 'silversmith: witch save stops the shot but spends the bullet', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'silversmith'),
+    seat('villager', 'witch'), ...villagers(4)]);
+  await g.runNight({ wolfTarget: 'P7', targets: { silversmith: 'P4' },
+    witch: 'save', silverBullet: 'P1' });
+  assert.equal(g.player('P1').alive, true, 'blanket save did not stop silver bullet');
+  assert.equal(g.player('P7').alive, true);
+  assert.equal(g.stateOf('P4').me.silverBulletCount, 0, 'bullet not spent');
+  g.assertNoViolations();
+});
+
+test('powers', 'silversmith: drained holder cannot shoot, keeps bullet for later', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'silversmith'),
+    seat('villager', 'vishvampire'), ...villagers(4)]);
+  await g.runNight({ wolfTarget: 'P7', targets: { silversmith: 'P4', vishvampire: 'P4' },
+    silverBullet: 'P1' });
+  assert.equal(g.player('P1').alive, true, 'drained holder shot');
+  assert.equal(g.stateOf('P4').me.silverBulletCount, 1, 'drained shot spent the bullet');
+  await g.runNight({ wolfTarget: 'P6', targets: { vishvampire: 'P5' }, silverBullet: 'P1' });
+  assert.equal(g.player('P1').alive, false);
+  g.assertNoViolations();
+});

@@ -1,11 +1,11 @@
 'use strict';
-// Binary detector matrix: Seer / Fox / Bear / Soothsayer / Night Soothsayer
+// Binary detector matrix: Seer / Fox / Bear / Soothsayer / Mentalist
 // x every allegiance and detector-relevant power. Rule (Aman, #31/#58):
 // everything reads werewolf-or-Lycan vs not-werewolf, except Vytlingwolf
 // reads not-werewolf. Tanner/Minion/Piper/Mason read not-werewolf.
 const assert = require('node:assert/strict');
 const { test } = require('../runner');
-const { Game, seat, villagers } = require('../harness');
+const { Game, seat, villagers, POWERS } = require('../harness');
 
 // Subject variants: [label, allegiance, power, readsWerewolf]
 const SUBJECTS = [
@@ -23,6 +23,8 @@ const SUBJECTS = [
   ['whitewolf (werewolf)', 'werewolf', 'whitewolf', true],
   ['shyamster (villager)', 'villager', 'shyamster', false],
   ['diseased (tanner)', 'tanner', 'diseased', false],
+  ['medium (villager)', 'villager', 'medium', false],
+  ['guardianangel (villager)', 'villager', 'guardianangel', false],
 ];
 
 for (const [label, allegiance, power, reads] of SUBJECTS) {
@@ -150,7 +152,7 @@ test('detectors', 'silenced bear does not growl; drained bear does not growl', a
   g1.assertNoViolations(); g2.assertNoViolations();
 });
 
-// Soothsayer / Night Soothsayer pair matrix vs a werewolf and vs a villager.
+// Soothsayer / Mentalist pair matrix vs a werewolf and vs a villager.
 for (const [label, allegiance, power, reads] of SUBJECTS) {
   test('detectors', `soothsayer groups ${label} with ${reads ? 'werewolves' : 'villagers'}`, async () => {
     const seats = [seat('werewolf'), seat('villager', 'soothsayer'),
@@ -165,7 +167,7 @@ for (const [label, allegiance, power, reads] of SUBJECTS) {
   });
 }
 
-test('detectors', 'night soothsayer: wait, then use once, then spent but still called', async () => {
+test('detectors', 'mentalist: wait, then use once, then spent but still called', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'nightsoothsayer'),
     ...villagers(5)]);
   await g.runNight({ wolfTarget: 'P5', waitNightSoothsayer: true });
@@ -173,11 +175,11 @@ test('detectors', 'night soothsayer: wait, then use once, then spent but still c
   await g.runNight({ wolfTarget: 'P6', targets: { nightsoothsayer: ['P1', 'P3'] } });
   assert.match(g.player('P2').seen, /do not share/);
   assert.equal(g.player('P2').shyamsterUsed, true);
-  const saysBefore = g.saysOf('P1').filter(s => /Night Soothsayer, open/.test(s)).length;
+  const saysBefore = g.saysOf('P1').filter(s => /Mentalist, open/.test(s)).length;
   await g.runNight({ wolfTarget: 'P7', targets: { nightsoothsayer: ['P1', 'P3'] } });
-  assert.equal(g.player('P2').readings.length, 1, 'spent night soothsayer read again');
-  assert.ok(g.saysOf('P1').filter(s => /Night Soothsayer, open/.test(s)).length > saysBefore,
-    'spent night soothsayer not called (leaks spent status)');
+  assert.equal(g.player('P2').readings.length, 1, 'spent mentalist read again');
+  assert.ok(g.saysOf('P1').filter(s => /Mentalist, open/.test(s)).length > saysBefore,
+    'spent mentalist not called (leaks spent status)');
   g.assertNoViolations();
 });
 
@@ -186,5 +188,144 @@ test('detectors', 'soothsayer is first-night only; cannot include self or repeat
   await g.runNight({ wolfTarget: 'P5', targets: { soothsayer: ['P3', 'P4'] } });
   await g.runNight({ wolfTarget: 'P6' });
   assert.equal(g.saysOf('P1').filter(s => /Soothsayer, open/.test(s)).length, 1);
+  g.assertNoViolations();
+});
+
+
+// Seedhir: two readings a night, exactly one guaranteed incorrect.
+// Binary via readsWerewolf, same target rules as the Seer (two distinct
+// living others, any allegiance may hold it, repeats allowed).
+const seedhirTruth = p => p.power !== 'vytlingwolf' &&
+  (p.allegiance === 'werewolf' || p.power === 'lycan');
+function parseSeedhirSeen(seen, a, b) {
+  const m = seen.match(new RegExp(
+    `^${a} is (not )?a werewolf\\. ${b} is (not )?a werewolf\\.` +
+    ' Exactly one of these readings is incorrect\\.$'));
+  assert.ok(m, `unparseable seedhir reading: ${seen}`);
+  return [!m[1], !m[2]];
+}
+
+test('detectors', 'seedhir: exactly one reading inverted across many trials', async () => {
+  const combos = [
+    [{ name: 'A', allegiance: 'werewolf' }, { name: 'B', allegiance: 'villager' }],
+    [{ name: 'A', allegiance: 'villager' }, { name: 'B', allegiance: 'villager' }],
+    [{ name: 'A', allegiance: 'werewolf' }, { name: 'B', allegiance: 'werewolf' }],
+    [{ name: 'A', allegiance: 'villager', power: 'lycan' },
+     { name: 'B', allegiance: 'werewolf', power: 'vytlingwolf' }],
+    [{ name: 'A', allegiance: 'minion' }, { name: 'B', allegiance: 'tanner' }],
+  ];
+  const invertedAt = [0, 0];
+  for (let trial = 0; trial < 400; trial++) {
+    const [a, b] = combos[trial % combos.length];
+    const actor = { name: 'S', power: 'seedhir', readings: [] };
+    const room = { nightNumber: 1 };
+    assert.equal(POWERS.seedhir.act(room, actor, a, b), true);
+    const shown = parseSeedhirSeen(actor.seen, 'A', 'B');
+    const truth = [seedhirTruth(a), seedhirTruth(b)];
+    const wrong = shown.map((v, i) => v !== truth[i]);
+    assert.equal(wrong.filter(Boolean).length, 1,
+      `trial ${trial}: shown=${shown} truth=${truth}`);
+    invertedAt[wrong.indexOf(true)]++;
+    assert.equal(actor.readings.length, 1);
+    assert.equal(actor.readings[0].power, 'seedhir');
+  }
+  // The inverted slot is random: both positions occur over many trials.
+  assert.ok(invertedAt[0] > 20 && invertedAt[1] > 20,
+    `inverted position not random: ${invertedAt}`);
+});
+
+test('detectors', 'seedhir in game: readings stored, private, repeat targets allowed', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'seedhir'),
+    ...villagers(6)]);
+  await g.runNight({ wolfTarget: 'P7', targets: { seedhir: ['P1', 'P3'] } });
+  const shown = parseSeedhirSeen(g.player('P2').seen, 'P1', 'P3');
+  assert.equal([shown[0] !== true, shown[1] !== false].filter(Boolean).length, 1);
+  assert.equal(g.player('P2').readings.length, 1);
+  assert.equal(g.player('P2').readings[0].night, 1);
+  assert.equal(g.stateOf('P3').me.readings.length, 0, 'reading leaked to target');
+  assert.equal(g.stateOf('P1').me.readings.length, 0, 'reading leaked to wolf');
+  // Same pair again next night is allowed, like the Seer.
+  await g.runNight({ wolfTarget: 'P8', targets: { seedhir: ['P1', 'P3'] } });
+  assert.equal(g.player('P2').readings.length, 2);
+  assert.equal(g.player('P2').readings[1].night, 2);
+  g.assertNoViolations();
+});
+
+test('detectors', 'seedhir: distinct living others enforced server-side', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'seedhir'),
+    ...villagers(6)], { playerFields: { P8: { alive: false } } });
+  await g.runNight({ wolfTarget: 'P7',
+    onStep: async step => {
+      if (step !== 'seedhir') return false;
+      for (const [a, b] of [['P3', 'P3'], ['P2', 'P3'], ['P3', 'P2'],
+                            ['P3', 'P8'], ['P8', 'P3']]) {
+        g.act('P2', 'power', { targetName: a, target2Name: b });
+        await new Promise(r => setTimeout(r, 10));
+        assert.equal(g.player('P2').seen, null, `${a}/${b} was accepted`);
+        assert.equal(g.player('P2').readings.length, 0);
+      }
+      g.act('P2', 'power', { targetName: 'P1', target2Name: 'P3' });
+      g.act('P2', 'done');
+      return true;
+    } });
+  assert.equal(g.player('P2').readings.length, 1);
+  g.assertNoViolations();
+});
+
+test('detectors', 'seedhir: dead or drained holder still called, no reading', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'seedhir'),
+    ...villagers(6)]);
+  await g.runNight({ wolfTarget: 'P2', targets: { seedhir: ['P1', 'P3'] } });
+  assert.equal(g.player('P2').alive, false);
+  assert.equal(g.player('P2').readings.length, 1, 'acts on the night they die');
+  await g.runNight({ wolfTarget: 'P7' });
+  assert.equal(g.saysOf('P1').filter(s => /Seedhir, open your eyes/.test(s)).length, 2,
+    'dead seedhir not called on night 2');
+  assert.equal(g.player('P2').readings.length, 1);
+  g.assertNoViolations();
+
+  const g2 = Game.create([seat('werewolf'), seat('villager', 'vishvampire'),
+    seat('villager', 'seedhir'), ...villagers(5)]);
+  await g2.runNight({ wolfTarget: 'P7',
+    targets: { vishvampire: 'P3', seedhir: ['P1', 'P4'] } });
+  assert.equal(g2.player('P3').readings.length, 0, 'drained seedhir read anyway');
+  assert.ok(g2.saysOf('P1').some(s => /Seedhir, open your eyes/.test(s)));
+  assert.equal(g2.room.phase, 'day');
+  g2.assertNoViolations();
+});
+
+test('detectors', 'seedhir checking kamikaze wolf does not trigger it', async () => {
+  const g = Game.create([seat('werewolf'), seat('werewolf', 'kamikazewolf'),
+    seat('villager', 'seedhir'), ...villagers(5)]);
+  await g.runNight({ wolfTarget: 'P7', targets: { seedhir: ['P2', 'P4'] } });
+  assert.ok(g.player('P2').alive && g.player('P3').alive,
+    'kamikaze triggered by a seedhir check');
+  g.assertNoViolations();
+});
+
+test('detectors', 'seedhir with fewer than two others: no reading, night advances', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'seedhir'),
+    ...villagers(4)],
+    { playerFields: { P3: { alive: false }, P4: { alive: false },
+                      P5: { alive: false }, P6: { alive: false } } });
+  await g.runNight({ wolfTarget: 'P2' });
+  assert.equal(g.player('P2').readings.length, 0);
+  assert.ok(g.saysOf('P1').some(s => /Seedhir, open your eyes/.test(s)),
+    'seedhir step not called in the endgame');
+  assert.notEqual(g.room.phase, 'night', 'night hung on the seedhir step');
+  g.assertNoViolations();
+});
+
+test('detectors', 'vyshnanator copies seedhir; both read the same night', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
+    seat('villager', 'seedhir'), ...villagers(6)]);
+  await g.runNight({ wolfTarget: 'P8', copyTarget: 'P3',
+    targets: { seedhir: ['P1', 'P4'] } });
+  for (const name of ['P2', 'P3']) {
+    const readings = g.player(name).readings.filter(r => r.power === 'seedhir');
+    assert.equal(readings.length, 1, `${name} got no seedhir reading`);
+    const shown = parseSeedhirSeen(readings[0].text, 'P1', 'P4');
+    assert.equal([shown[0] !== true, shown[1] !== false].filter(Boolean).length, 1);
+  }
   g.assertNoViolations();
 });

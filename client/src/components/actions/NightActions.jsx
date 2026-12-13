@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act } from '../../lib/socket.js';
 import { ActionChoice, Choice, Notice, Panel, SeenPanel, TwoChoice } from '../primitives.jsx';
 
@@ -62,7 +63,7 @@ export function NightActions({ g, alive, others, findName }) {
       );
     }
     if (S.step === 'vyshnanator' && me.vyshnanated &&
-        (me.power === 'vyshnanator' || !['distractor','vishvampire','seer','whitewolf','fox','raven','cupid','soothsayer','nightsoothsayer','witch','bodyguard','silencer'].includes(me.power))) {
+        (me.power === 'vyshnanator' || !['distractor','vishvampire','seer','whitewolf','fox','raven','cupid','soothsayer','nightsoothsayer','witch','bodyguard','silencer','silversmith','medium','seedhir'].includes(me.power))) {
       // Copied a passive power (or nothing): nothing to do at this step.
       return <SeenPanel g={g} eyebrow={g.roleName('vyshnanator')} title="Copy complete." seen={me.seen} />;
     }
@@ -121,6 +122,44 @@ export function NightActions({ g, alive, others, findName }) {
         </Panel>
       );
     }
+    if (step === 'silversmith' && me.power === 'silversmith') {
+      if (me.powerActed || me.silversmithGiven)
+        return <SeenPanel g={g} eyebrow="Silversmith · first night" title="The bullet is given." seen={me.seen} />;
+      return (
+        <Panel eyebrow="Silversmith · first night" title="Choose who receives the silver bullet."
+          lede="Another player — not yourself. On any night they may shoot one player, called last after the Pied Piper, or hold the bullet. If they die holding it, it is lost.">
+          <div className="choice-grid">
+            {others.map(p => <ActionChoice key={p.id} player={p} onPick={powerPick} />)}
+          </div>
+        </Panel>
+      );
+    }
+    if (step === 'silverbullet' && me.silverBulletCount > 0) {
+      if (me.drained) {
+        return (
+          <Panel eyebrow="Silver bullet · drained" title="Your hand will not obey tonight."
+            lede="Something fed on you in the dark. The bullet stays unspent.">
+            <div className="actions">
+              <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>
+            </div>
+          </Panel>
+        );
+      }
+      return (
+        <Panel eyebrow="Silver bullet holder awake" title="Shoot, or hold?"
+          lede="One shot, ever. The village will only learn that someone was killed in the night — not who fired. Or hold the bullet for a later night.">
+          <div className="choice-grid">
+            {others.map(p => (
+              <Choice key={p.id} player={p} glyph="✦"
+                onClick={() => act('silverbullet', { target: p.id })} />
+            ))}
+          </div>
+          <div className="actions">
+            <button className="button full" onClick={() => act('done')}>Hold the bullet tonight</button>
+          </div>
+        </Panel>
+      );
+    }
     if (step === 'seer' && me.power === 'seer') {
       if (me.powerActed)
         return <SeenPanel g={g} eyebrow="Seer’s vision" title="The answer is yours." seen={me.seen} />;
@@ -132,6 +171,26 @@ export function NightActions({ g, alive, others, findName }) {
           </div>
         </Panel>
       );
+    }
+    if (step === 'seedhir' && me.power === 'seedhir') {
+      if (me.powerActed)
+        return <SeenPanel g={g} eyebrow={`${g.roleName('seedhir')}’s vision`}
+          title="Two readings — one is wrong." seen={me.seen} />;
+      if (others.length < 2) {
+        return (
+          <Panel eyebrow={`${g.roleName('seedhir')} awake`} title="Too few players remain."
+            lede="You need two other living players to check, and the village is nearly empty. No reading tonight.">
+            <div className="actions">
+              <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>
+            </div>
+          </Panel>
+        );
+      }
+      return <TwoChoice g={g} eyebrow={`${g.roleName('seedhir')} awake`}
+        title="Choose two people to check."
+        lede="You’ll be told whether each is a werewolf — but exactly one of the two readings is incorrect, and you won’t know which."
+        pool={others} glyph="👁" secondTitle="Choose the second person."
+        firstLabel="First choice:" changeLabel="Change first choice" />;
     }
     if (step === 'whitewolf' && me.power === 'whitewolf') {
       if (S.nightNumber % 2 === 1 || me.powerActed) {
@@ -192,6 +251,31 @@ export function NightActions({ g, alive, others, findName }) {
         </Panel>
       );
     }
+    if (step === 'medium' && me.power === 'medium') {
+      const tonight = (me.mediumMessages || []).filter(m => m.night === S.nightNumber);
+      const copied = S.step === 'vyshnanator';
+      return (
+        <Panel eyebrow="Medium awake" title="Listen to the dead."
+          lede={copied
+            ? 'You copied the Medium. Tonight, during the Medium step, the dead may signal you — watch your hand for their gestures. You cannot reply.'
+            : 'Each dead player may signal one gesture and point at a living player. Signals appear here live, with their names. You cannot reply.'}>
+          {tonight.length ? (
+            <div className="reading-list" aria-label="Tonight's signals from the dead">
+              {tonight.map((message, i) => (
+                <div className="reading-row" key={i}>
+                  <strong>{message.fromName}</strong>
+                  {message.gesture}{message.targetName ? ` toward ${message.targetName}` : ''}</div>
+              ))}
+            </div>
+          ) : <Notice icon="👻">{copied ? 'No signals yet tonight.' : 'No signals yet — the dead are deciding.'}</Notice>}
+          <div className="actions">
+            {me.vyshnanated && !copied
+              ? <p className="footnote">The step closes on its own.</p>
+              : <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>}
+          </div>
+        </Panel>
+      );
+    }
     if (step === 'piedpiper' && me.allegiance === 'piedpiper') {
       return <TwoChoice g={g} eyebrow="Pied Piper awake" title="Choose two to charm."
         lede="Charmed players learn they are charmed — re-charming someone tells them they were charmed again. Charm every living player to win alone."
@@ -206,7 +290,7 @@ export function NightActions({ g, alive, others, findName }) {
     if (step === 'nightsoothsayer' && me.power === 'nightsoothsayer' &&
         me.shyamsterUsed && !me.powerActed) {
       return (
-        <Panel eyebrow="Night Soothsayer · power spent" title="Your one reading is done."
+        <Panel eyebrow="Mentalist · power spent" title="Your one reading is done."
           lede="Rest until dawn.">
           <div className="actions">
             <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>
@@ -217,7 +301,7 @@ export function NightActions({ g, alive, others, findName }) {
     if ((step === 'soothsayer' && me.power === 'soothsayer') ||
         (step === 'nightsoothsayer' && me.power === 'nightsoothsayer')) {
       const eyebrow = me.power === 'nightsoothsayer'
-        ? 'Night Soothsayer · once, any night' : 'Soothsayer · first night';
+        ? 'Mentalist · once, any night' : 'Soothsayer · first night';
       if (me.powerActed)
         return <SeenPanel g={g} eyebrow={eyebrow} title="Your reading is clear." seen={me.seen} />;
       return <TwoChoice g={g} eyebrow={eyebrow} title="Choose two people."
@@ -294,4 +378,49 @@ export function NightActions({ g, alive, others, findName }) {
           The night will move on its own.</Notice>
       </Panel>
     );
+}
+
+const MEDIUM_GESTURES = ['👉', '👍', '👎', '🐺', '⚠️', '❤️', '🤷'];
+
+// Shown to dead players only, and only while the Medium step is open.
+export function MediumDeadPanel({ g, alive }) {
+  const { S } = g;
+  const submitted = S.me.mediumSubmission;
+  const [gesture, setGesture] = useState(submitted?.gesture || null);
+  const [targetId, setTargetId] = useState(submitted?.targetId || null);
+  return (
+    <Panel eyebrow="Medium · the dead may speak" title="Signal the Medium."
+      lede="Pick one gesture, and optionally point at a living player. The Medium sees your name with your signal. You may revise it until the step ends.">
+      <div className="choice-grid" role="group" aria-label="Choose a gesture">
+        {MEDIUM_GESTURES.map(option => (
+          <button key={option} type="button"
+            className={`choice${gesture === option ? ' selected' : ''}`}
+            aria-pressed={gesture === option}
+            onClick={() => setGesture(option)}>
+            <span className="choice-name" style={{ fontSize: 26 }}>{option}</span>
+          </button>
+        ))}
+      </div>
+      <h3>Point at a living player (optional)</h3>
+      <div className="choice-grid">
+        {alive.map(player => (
+          <Choice key={player.id} player={player} glyph="👉"
+            selected={targetId === player.id}
+            mark={targetId === player.id ? '✓' : ''}
+            onClick={() => setTargetId(targetId === player.id ? null : player.id)} />
+        ))}
+      </div>
+      {submitted ? (
+        <Notice icon="👻" style={{ marginTop: 12 }}>
+          Signal sent: {submitted.gesture}
+          {submitted.targetName ? ` toward ${submitted.targetName}` : ''}.
+          Send again to revise it.</Notice>
+      ) : null}
+      <div className="actions">
+        <button className="button primary full" disabled={!gesture}
+          onClick={() => act('mediumSignal', { value: gesture, target: targetId || undefined })}>
+          {submitted ? 'Update my signal' : 'Send my signal'}</button>
+      </div>
+    </Panel>
+  );
 }
