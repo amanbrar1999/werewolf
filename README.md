@@ -85,6 +85,7 @@ too. The exceptions are noted.
 | **Knight with the Rusty Sword** | If the werewolves kill you, the nearest werewolf beside you dies at dawn after the following night. |
 | **White Wolf** | Werewolf only. Every second night, may kill another werewolf. Wins alone as the last player standing. |
 | **Kamikaze Wolf** | Werewolf-only. If the Seer checks them, both die that night. |
+| **Medium** | Villager only. Each night the dead may signal you one gesture (👉 👍 👎 🐺 ⚠️ ❤️ 🤷) and point at a living player. You see who signaled what, live and in your hand history — but you cannot reply. |
 
 ## Development
 

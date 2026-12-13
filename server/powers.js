@@ -251,6 +251,19 @@ const POWERS = {
   cursed: {
     name: 'Cursed', passive: true, allegiance: 'villager',
   },
+  medium: {
+    // No act(): the Medium does not choose a target. During this step
+    // each dead player may signal a gesture (and optionally point at a
+    // living player); the Medium only receives. See handlers.js
+    // 'mediumSignal'. The step is called every night the Medium is in
+    // setup, alive or dead, with the usual randomized pause.
+    name: 'Medium', nightOrder: 45, allegiance: 'villager',
+    wake: 'Medium, open your eyes and listen to the dead.',
+    sleep: 'Medium, close your eyes.',
+  },
 };
 
-module.exports = { POWERS };
+// Gestures a dead player may signal to the Medium.
+const MEDIUM_GESTURES = ['👉', '👍', '👎', '🐺', '⚠️', '❤️', '🤷'];
+
+module.exports = { POWERS, MEDIUM_GESTURES };

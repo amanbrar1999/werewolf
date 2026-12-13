@@ -130,6 +130,7 @@ class Game {
       foxLost: false, princeRevealed: false, shyamsterUsed: false,
       isVyshnanator: false, vyshnanated: null, lastProtectedId: null,
       lastSilencedId: null, lastPiperNight: null,
+      mediumMessages: [], mediumSignalSeq: 0,
       ...(opts.playerFields?.[p.name] || {}),
     }));
     room.masons = room.players.filter(p => p.allegiance === 'mason').map(p => p.id);
@@ -141,6 +142,7 @@ class Game {
       lovers: null, knightRevenge: null, charmed: [], ravenMark: null,
       ravenMarks: [], wolvesSickDue: null, playByPlay: [], gameSummary: null,
       nomination: null, step: null, drainedId: null, nightDeaths: [],
+      mediumSubmissions: [],
       nightSave: false, picks: {},
       ...(opts.room || {}),
     });
@@ -252,6 +254,14 @@ class Game {
       return;
     }
     if (step === 'masons') return; // automatic pause step
+    if (step === 'medium' && plan.random) {
+      const gestures = ['👉', '👍', '👎', '🐺', '⚠️', '❤️', '🤷'];
+      for (const dead of room.players.filter(p => !p.alive))
+        if (plan.random() < 0.7)
+          this.act(dead.name, 'mediumSignal', {
+            value: gestures[Math.floor(plan.random() * gestures.length)],
+            targetName: living[Math.floor(plan.random() * living.length)]?.name });
+    }
     const holders = this.holdersOf(step);
     if (!holders.length) { await tick(3); return; } // dead/absent: auto-advance
     for (const actor of holders) {

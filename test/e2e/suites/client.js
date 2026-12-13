@@ -64,6 +64,9 @@ test('client', 'toast diffing fires for readings/charmed/silenced/marked/lover/d
     [{ ...base, me: { ...base.me, alive: false } }, /You died/],
     [{ ...base, nominations: [{ target: 'a', by: 'b' }] }, /nominated you/],
     [{ ...base, nomination: { target: 'a', by: 'b', started: false } }, /defend yourself/],
+    [{ ...base, me: { ...base.me, mediumSignalSeq: 1,
+        mediumMessages: [{ night: 1, fromName: 'Bo', gesture: '🐺', targetName: 'Ana' }] } },
+      /Bo signaled 🐺 toward Ana/],
   ];
   for (const [next, pattern] of cases) {
     const toasts = [];

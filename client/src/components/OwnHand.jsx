@@ -79,6 +79,16 @@ export function OwnHand({ g }) {
         <Notice icon="🐺" style={{ marginTop: 12 }}>
           {packNames.length ? `Your pack: ${packNames.join(', ')}.` : 'You are the only werewolf.'}</Notice>
       ) : null}
+      {S.me.power === 'medium' && (S.me.mediumMessages || []).length ? (
+        <div className="reading-list" aria-label="Signals from the dead">
+          <p className="hand-label" style={{ margin: 0 }}>Signals from the dead</p>
+          {S.me.mediumMessages.map((message, i) => (
+            <div className="reading-row" key={i}>
+              <strong>Night {Number(message.night)} · {message.fromName}</strong>
+              {message.gesture}{message.targetName ? ` toward ${message.targetName}` : ''}</div>
+          ))}
+        </div>
+      ) : null}
       {readings.length ? (
         <div className="reading-list" aria-label="Your private role readings">
           <p className="hand-label" style={{ margin: 0 }}>Your private readings</p>

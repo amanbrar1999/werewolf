@@ -6,6 +6,7 @@ export const VANILLA_NAMES = {
   binibro: 'Roulette', binillionaire: 'Billionaire', shyamster: 'Tanner-Knower',
   vytlingwolf: "Wolf in Sheep's Clothing",
   knight: 'Knight with the Rusty Sword', villageidiot: 'Village Idiot',
+  medium: 'Medium',
 };
 export const PUN_TEXT = [
   [/Vyshnanator/g, 'Copycat'],
