@@ -70,6 +70,13 @@ test('client', 'toast diffing fires for readings/charmed/silenced/marked/lover/d
     diffToasts(structuredClone(base), next, (icon, text) => toasts.push(text));
     assert.ok(toasts.some(t => pattern.test(t)), `no toast matching ${pattern}: ${toasts}`);
   }
+  // Re-charm: count rising past 1 toasts explicitly as charmed AGAIN.
+  const recharmToasts = [];
+  diffToasts({ ...base, me: { ...base.me, charmed: true, charmCount: 1, lastCharmNight: 1 } },
+    { ...base, me: { ...base.me, charmed: true, charmCount: 2, lastCharmNight: 2 } },
+    (icon, text) => recharmToasts.push(text));
+  assert.ok(recharmToasts.some(t => /charmed AGAIN/.test(t) && /2 times/.test(t)),
+    `no explicit re-charm toast: ${recharmToasts}`);
   // No toasts across games / first state.
   const toasts = [];
   diffToasts(null, base, (i, t) => toasts.push(t));

@@ -59,7 +59,11 @@ export function OwnHand({ g }) {
       ) : null}
       {charmedNotice ? (
         <Notice icon="🎵" style={{ marginTop: 12 }}>
-          You have been charmed by the Pied Piper. If everyone living is charmed, the Piper wins.</Notice>
+          {S.me.charmCount > 1
+            ? <>You have been charmed <strong>again</strong> by the Pied Piper — charmed {S.me.charmCount} times
+                {S.me.lastCharmNight ? `, most recently on Night ${S.me.lastCharmNight}` : ''}.
+                If everyone living is charmed, the Piper wins.</>
+            : 'You have been charmed by the Pied Piper. If everyone living is charmed, the Piper wins.'}</Notice>
       ) : null}
       {loverName ? (
         <Notice icon="💘" style={{ marginTop: 12 }}>

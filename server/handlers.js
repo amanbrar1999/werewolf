@@ -87,7 +87,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           Object.assign(room, { phase: 'lobby', winner: null, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [], log: [],
             dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
             protectedId: null, protectedIds: [], silences: [], drainedId: null, drainedIds: [], lastProtectedId: null, lovers: null, knightRevenge: null,
-            playByPlay: [], gameSummary: null, charmed: [], ravenMark: null, ravenMarks: [], wolvesSickDue: null, lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0 });
+            playByPlay: [], gameSummary: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0 });
           room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
             foxLost: false, princeRevealed: false, shyamsterUsed: false, isVyshnanator: false, vyshnanated: null,
@@ -262,7 +262,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         emitSound(room, 'deal');
         Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
           dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null,
-          protectedId: null, protectedIds: [], silences: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], ravenMark: null, ravenMarks: [], wolvesSickDue: null, knightRevenge: null });
+          protectedId: null, protectedIds: [], silences: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, knightRevenge: null });
       } else if (type === 'ready' && room.phase === 'reveal') {
         me.ready = true;
         if (room.players.every(p => p.ready)) return night(room);
@@ -289,9 +289,18 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           const others = living(room).filter(p => p !== me);
           if (t !== me && (others.length === 1 && t === others[0] ||
               second && second !== t && second !== me)) {
-            room.charmed = [...new Set([...(room.charmed || []), t.id,
-              ...(second && second !== t ? [second.id] : [])])];
-            recordSecret(room, `Night ${room.nightNumber}: Pied Piper ${me.name} charmed ${t.name}${second && second !== t ? ` and ${second.name}` : ''}.`);
+            const targets = [t, ...(second && second !== t ? [second] : [])];
+            room.charmed = [...new Set([...(room.charmed || []), ...targets.map(p => p.id)])];
+            // Re-charming someone already charmed is allowed; count every
+            // charm so the target's notice can say they were charmed AGAIN.
+            room.charmCounts = room.charmCounts || {};
+            room.lastCharmNight = room.lastCharmNight || {};
+            const recharm = targets.filter(p => room.charmCounts[p.id]);
+            for (const p of targets) {
+              room.charmCounts[p.id] = (room.charmCounts[p.id] || 0) + 1;
+              room.lastCharmNight[p.id] = room.nightNumber;
+            }
+            recordSecret(room, `Night ${room.nightNumber}: Pied Piper ${me.name} charmed ${targets.map(p => p.name + (recharm.includes(p) ? ' (again)' : '')).join(' and ')}.`);
             me.lastPiperNight = room.nightNumber;
             room.done?.();
           }

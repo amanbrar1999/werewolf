@@ -44,6 +44,8 @@ module.exports = function createView(io) {
       shyamsterUsed: me.power === 'nightsoothsayer' ? !!me.shyamsterUsed : undefined,
       vyshnanated: me.vyshnanated || undefined,
       charmed: room.charmed?.includes(me.id) || undefined,
+      charmCount: room.charmCounts?.[me.id] || undefined,
+      lastCharmNight: room.lastCharmNight?.[me.id] || undefined,
       lover: room.lovers?.includes(me.id) ? room.lovers.find(id => id !== me.id) : undefined,
       wolves: me.allegiance === 'minion'
         ? room.players.filter(p => p.allegiance === 'werewolf').map(p => p.id) : undefined,

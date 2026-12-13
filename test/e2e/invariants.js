@@ -50,6 +50,8 @@ function checkStateInvariants(room, state, violations) {
     ['masons', me.allegiance === 'mason' && room.masonsRevealed],
     ['lover', !!room.lovers?.includes(me.id)],
     ['charmed', !!room.charmed?.includes(me.id)],
+    ['charmCount', !!room.charmed?.includes(me.id)],
+    ['lastCharmNight', !!room.charmed?.includes(me.id)],
     ['drained', (room.drainedIds?.includes(me.id) || room.drainedId === me.id)],
     ['bribed', room.nomination?.bribedBy === me.id],
   ];
