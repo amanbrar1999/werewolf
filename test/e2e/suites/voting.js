@@ -278,6 +278,47 @@ test('voting', 'end summary: timeline, votes, wolf fate recorded', async () => {
   g.assertNoViolations();
 });
 
+test('voting', 'hasVoted public during open ballots only; choice/briber secret', async () => {
+  const g = Game.create(
+    [seat('werewolf'), seat('villager', 'binillionaire'), ...villagers(4),
+     seat('villager'), { allegiance: 'villager', alive: false }],
+    { phase: 'day', nightNumber: 1 });
+  // P7 silenced, P8 dead: neither is an eligible voter.
+  g.room.silencedId = g.player('P7').id;
+  g.room.silences = [{ by: 'x', id: g.player('P7').id }];
+  g.update(g.room);
+  const statusOf = viewer => Object.fromEntries(
+    g.stateOf(viewer).players.map(p => [p.name, p.hasVoted]));
+  g.act('P2', 'nominate', { targetName: 'P1' });
+  g.act('P3', 'second', { targetName: 'P1' });
+  await g.waitPhase('vote');
+  // Defense: ballots locked, no vote status shown to anyone.
+  assert.ok(Object.values(statusOf('P4')).every(v => v === undefined),
+    'hasVoted shown during defense');
+  g.act('P1', 'startVote');
+  g.act('P2', 'bribe');
+  g.act('P2', 'vote', { value: true });
+  g.act('P3', 'vote', { value: false });
+  await tick(3);
+  const expected = { P1: false, P2: true, P3: true, P4: false,
+    P5: false, P6: false, P7: undefined, P8: undefined };
+  assert.deepEqual(statusOf('P4'), expected, 'waiting-on status wrong');
+  assert.deepEqual(statusOf('P8'), expected, 'dead spectator status differs');
+  // Status reveals neither choices nor who bribed / ballot weight.
+  const view = g.stateOf('P4');
+  assert.equal(view.nomination.votes, undefined);
+  assert.equal(view.nomination.bribedBy, undefined);
+  assert.equal(view.nomination.bribeActive, true);
+  assert.equal(view.me.bribed, undefined);
+  assert.ok(view.players.every(p => p.vote === undefined &&
+    p.voteWeight === undefined && p.bribed === undefined));
+  for (const n of ['P1', 'P4', 'P5', 'P6']) g.act(n, 'vote', { value: n !== 'P1' });
+  await tick(5);
+  assert.equal(g.player('P1').alive, false, 'vote did not resolve');
+  assert.ok(Object.values(statusOf('P4')).every(v => v === undefined),
+    'hasVoted lingered after resolution');
+});
+
 // Cutthroat mid-vote: strike adjusts the vote instead of cancelling it.
 async function cutthroatVoteGame(extraSeats = []) {
   // P1 wolf, P2 cutthroat, P3 adjacent victim-to-be, P4.. villagers.
