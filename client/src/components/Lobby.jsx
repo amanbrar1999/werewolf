@@ -1,0 +1,206 @@
+import { roleInfo, cardIllustration } from '../lib/cards.js';
+import { act } from '../lib/socket.js';
+import { CardFace, Notice } from './primitives.jsx';
+import { PlayerList } from './PlayerList.jsx';
+import { Shell } from './Shell.jsx';
+
+function QtyControls({ id, amount, onChange }) {
+  return (
+    <div className="quantity">
+      <button className="button icon-button" aria-label={`Remove one ${id}`}
+        onClick={() => onChange(id, -1)} disabled={amount <= 0}>−</button>
+      <strong>{amount} {amount === 1 ? 'card' : 'cards'}</strong>
+      <button className="button icon-button" aria-label={`Add one ${id}`}
+        onClick={() => onChange(id, 1)}>+</button>
+    </div>
+  );
+}
+
+function DeckFan({ count }) {
+  const n = Math.min(8, count);
+  return (
+    <span className="deck-fan" aria-label={`${count} cards`}>
+      {Array.from({ length: n }, (_, i) => (
+        <span className="deck-back" key={i}
+          style={{ zIndex: i, transform: `translateX(${i * -7}px) rotate(${(i - n / 2) * 3}deg)` }}>
+          {i === n - 1 ? '✦' : ''}</span>
+      ))}
+    </span>
+  );
+}
+
+export function Lobby({ g }) {
+  const { S } = g;
+  const { me, players, settings, code } = S;
+  const count = players.length;
+  const wolves = Number(settings.werewolves), tanners = Number(settings.tanners);
+  const minions = Number(settings.minions || 0), piedpiper = Number(settings.piedpiper || 0);
+  const masons = Number(settings.masons || 0);
+  const villagers = Math.max(0, count - wolves - tanners - minions - piedpiper - masons);
+  const selectedPowers = S.powers.filter(power => settings.powers[power.id]);
+  const powerGroups = [
+    { title: 'Villager-only powers', note: 'Always dealt with Villager allegiance.',
+      items: S.powers.filter(power => roleInfo[power.id]?.villagerOnly) },
+    { title: 'Werewolf-only powers', note: 'Always dealt with Werewolf allegiance.',
+      items: S.powers.filter(power => roleInfo[power.id]?.wolfOnly) },
+    { title: 'Powers for both sides', note: 'Can go to Villagers or Werewolves; they may also be dealt to a Tanner.',
+      items: S.powers.filter(power => !roleInfo[power.id]?.villagerOnly && !roleInfo[power.id]?.wolfOnly) },
+  ];
+  const powerCardCount = selectedPowers.length;
+  const wolfOnlyPowerCount = selectedPowers.filter(power => roleInfo[power.id]?.wolfOnly).length;
+  const wolfOnlyNeedsWerewolves = wolfOnlyPowerCount > wolves;
+  const canDeal = count >= 4 && wolves >= 1 &&
+    wolves + tanners + minions + piedpiper + masons <= count &&
+    wolves < count - wolves && !wolfOnlyNeedsWerewolves && powerCardCount <= count;
+  const deckCount = wolves + tanners + minions + piedpiper + masons + villagers;
+  const readyCount = players.filter(player => player.ready).length;
+
+  const changeRole = (id, delta) => {
+    const next = { ...settings, powers: { ...settings.powers } };
+    const key = id === 'werewolf' ? 'werewolves' : id === 'minion' ? 'minions'
+      : id === 'piedpiper' ? 'piedpiper' : id === 'mason' ? 'masons' : 'tanners';
+    next[key] = id === 'mason'
+      ? (delta > 0 ? 2 : 0)
+      : Math.max(0, Math.min(id === 'piedpiper' ? 1 : 20, Number(next[key] || 0) + delta));
+    act('settings', { value: next });
+  };
+  const togglePower = id => act('settings',
+    { value: { ...settings, powers: { ...settings.powers, [id]: !settings.powers[id] } } });
+  const deckItem = (id, n, controls) => (
+    <div className="deck-item" key={id}><CardFace g={g} id={id} quantity={n} />{controls}</div>
+  );
+
+  const setup = me.host ? (
+    <section className="panel">
+      <div className="panel-head">
+        <div><p className="eyebrow">Build the deck</p><h2 className="panel-title">Choose your cards</h2>
+          <p>Pick the allegiance cards, then add any powers you want in play. The deck is shuffled and dealt to every phone.</p></div>
+        <span className="count-pill">{count} {count === 1 ? 'seat' : 'seats'}</span>
+      </div>
+      <div className="deck-grid">
+        {deckItem('werewolf', wolves, <QtyControls id="werewolf" amount={wolves} onChange={changeRole} />)}
+        {deckItem('tanner', tanners, <QtyControls id="tanner" amount={tanners} onChange={changeRole} />)}
+        {deckItem('minion', minions, <QtyControls id="minion" amount={minions} onChange={changeRole} />)}
+        {deckItem('piedpiper', piedpiper, <QtyControls id="piedpiper" amount={piedpiper} onChange={changeRole} />)}
+        {deckItem('mason', masons, <QtyControls id="mason" amount={masons} onChange={changeRole} />)}
+        {deckItem('villager', villagers,
+          <div className="auto-count">{count >= wolves + tanners + minions + piedpiper
+            ? 'Fills the remaining seats' : 'Need more seats for this deck'}</div>)}
+      </div>
+      <div className="rule-line" />
+      <div className="panel-head"><div>
+        <p className="eyebrow">Optional cards</p><h3 className="panel-title">Powers in the deck</h3>
+        <p>Power cards are dealt separately, so Masons can hold powers too.</p></div></div>
+      <div className="power-groups">
+        {powerGroups.map(group => (
+          <section className="power-group" key={group.title}>
+            <div className="power-group-head"><h4>{group.title}</h4><p>{group.note}</p></div>
+            <div className="power-grid">
+              {group.items.map(power => (
+                <button type="button" key={power.id}
+                  className={`power-option${settings.powers[power.id] ? ' selected' : ''}`}
+                  aria-pressed={Boolean(settings.powers[power.id])}
+                  onClick={() => togglePower(power.id)}>
+                  <span className="power-art" aria-hidden="true"
+                    dangerouslySetInnerHTML={{ __html: cardIllustration(power.id) }} />
+                  <span><strong>{g.roleName(power.id)}</strong>
+                    <small>{g.vanillaText(roleInfo[power.id]?.caption || 'A secret ability for the night.')}</small></span>
+                  <span className="power-check" aria-hidden="true">{settings.powers[power.id] ? '✓' : '+'}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      <div className="deck-summary">
+        <span><strong>{deckCount}</strong> allegiance cards · <strong>{powerCardCount}</strong> power cards</span>
+        <DeckFan count={deckCount + powerCardCount} />
+      </div>
+      {!canDeal ? (
+        <Notice icon="!" style={{ marginTop: 14 }}>
+          {count < 4 ? 'Invite at least four players to begin.'
+            : wolves < 1 ? 'Choose at least one werewolf.'
+            : wolves + tanners + minions + piedpiper > count ? 'There are more allegiance cards than players.'
+            : wolfOnlyNeedsWerewolves ? 'Add one Werewolf for each wolf-only power.'
+            : powerCardCount > count ? 'There are more power cards than players.'
+            : 'Werewolves must start outnumbered by everyone else.'}
+        </Notice>
+      ) : null}
+      <div className="actions">
+        <button className="button primary full" onClick={() => act('start')} disabled={!canDeal}>
+          Shuffle &amp; deal the cards <span aria-hidden="true">↗</span></button>
+      </div>
+      <div className="notice" style={{ marginTop: 14 }}>
+        <span className="notice-icon">🏷️</span>
+        <span>Role names: {settings.vanillaNames
+          ? 'vanilla (Copycat, Bomb, Roulette…)'
+          : 'friend-group puns (Vyshnanator, Terrorist, Vishvegas…)'}</span>
+        <button className="button small" onClick={() =>
+          act('settings', { value: { ...settings, vanillaNames: !settings.vanillaNames } })}>
+          {settings.vanillaNames ? 'Use pun names' : 'Use vanilla names'}</button>
+      </div>
+      <div className="notice" style={{ marginTop: 14 }}>
+        <span className="notice-icon">🌙</span>
+        <span>First night: werewolves {settings.firstNightKill
+          ? 'may kill' : 'recognize each other but do not kill'}.</span>
+        <button className="button small" onClick={() =>
+          act('settings', { value: { ...settings, firstNightKill: !settings.firstNightKill } })}>
+          {settings.firstNightKill ? 'Turn kill off' : 'Allow first-night kill'}</button>
+      </div>
+      <p className="footnote">Everyone else receives a Villager card. Masons are villagers who recognize each other and can hold powers. Wolf-only powers go to Werewolves; other powers may land on any allegiance.</p>
+    </section>
+  ) : (
+    <section className="panel">
+      <p className="eyebrow">The party leader is building the deck</p>
+      <h2>Cards are on the table</h2>
+      <p className="lede">Once everyone has joined, the leader will choose the cards and deal the hands.</p>
+      <div className="hand" style={{ marginTop: 18 }}>
+        <CardFace g={g} id="werewolf" /><CardFace g={g} id="villager" /><CardFace g={g} id="seer" />
+      </div>
+    </section>
+  );
+
+  async function copyCode() {
+    try { await navigator.clipboard.writeText(code); alert(`Lobby code ${code} copied.`); }
+    catch { alert(`Share this lobby code: ${code}`); }
+  }
+
+  return (
+    <Shell g={g} code={code}>
+      <section className="hero">
+        <div className="hero-copy">
+          <p className="eyebrow">Lobby · {code}</p><h1>Set the table.</h1>
+          <p className="lede">{me.host
+            ? 'Build the card deck and deal when your village is ready.'
+            : 'You have a seat. Wait for the party leader to finish the deck.'}</p>
+        </div>
+        <div className="hero-aside">
+          <span className="phase-chip">{count} {count === 1 ? 'player' : 'players'} joined</span></div>
+      </section>
+      <div className="layout">
+        <div className="stack">
+          {setup}
+          <section className="panel">
+            <div className="panel-head"><div>
+              <p className="eyebrow">Share the invitation</p><h3 className="panel-title">Lobby code</h3>
+              <p>Everyone at the table joins with this code.</p></div></div>
+            <div className="code-box"><strong>{code}</strong>
+              <button className="button small" onClick={copyCode}>Copy code</button></div>
+          </section>
+        </div>
+        <aside className="stack">
+          <section className="panel">
+            <div className="panel-head">
+              <div><p className="eyebrow">Around the table</p><h3 className="panel-title">Seat order</h3>
+                <p>{me.host
+                  ? 'Arrange these seats to match your circle around the table.'
+                  : 'Seat numbers follow the circle around the table.'}</p></div>
+              <span className="count-pill">{readyCount}/{count} ready</span>
+            </div>
+            <PlayerList g={g} showCards={false} seatControls={me.host} />
+          </section>
+        </aside>
+      </div>
+    </Shell>
+  );
+}

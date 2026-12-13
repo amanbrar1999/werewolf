@@ -1,0 +1,51 @@
+import { cardIllustration } from '../lib/cards.js';
+import { act } from '../lib/socket.js';
+
+export function PlayerList({ g, showCards, seatControls = false }) {
+  const { S } = g;
+  const aroundTable = [...S.players].sort((a, b) => a.seat - b.seat);
+  return (
+    <div className="player-list">
+      {aroundTable.map((player, index) => {
+        const isMe = player.id === S.me.id;
+        const allegiance = player.cards?.[0];
+        const power = player.cards?.[1];
+        const status = showCards
+          ? `${allegiance ? g.roleName(allegiance) : 'No allegiance'} · ${power ? g.roleName(power) : 'No power'}`
+          : S.phase === 'lobby' ? (player.ready ? 'Ready' : 'At the table')
+          : player.alive === false ? 'Eliminated'
+          : player.silenced ? 'Silenced today' : 'Alive';
+        return (
+          <div className="player-row" key={player.id}>
+            <span className="avatar" aria-label={`Seat ${index + 1}`}>{index + 1}</span>
+            <span className="player-copy">
+              <span className="player-name">{player.name}
+                {isMe ? <span className="you-tag">You</span> : null}
+                {player.wolf && !isMe ? <span className="you-tag">🐺 Pack</span> : null}
+              </span>
+              <span className="player-meta">{status}{player.id === S.players[0].id ? ' · Leader' : ''}</span>
+            </span>
+            <span className={`status-dot${player.alive === false ? ' out' : ''}`}
+              aria-label={player.alive === false ? 'eliminated' : 'living'} />
+            {showCards ? (
+              <span className="player-cards">
+                {(player.cards || []).filter(Boolean).map(card => (
+                  <span className="mini-card" key={card} role="img" aria-label={g.roleName(card)}
+                    title={g.roleName(card)} dangerouslySetInnerHTML={{ __html: cardIllustration(card) }} />
+                ))}
+              </span>
+            ) : null}
+            {seatControls ? (
+              <span className="seat-controls">
+                <button className="seat-button" aria-label={`Move ${player.name} one seat earlier`}
+                  onClick={() => act('moveSeat', { target: player.id, value: -1 })}>↑</button>
+                <button className="seat-button" aria-label={`Move ${player.name} one seat later`}
+                  onClick={() => act('moveSeat', { target: player.id, value: 1 })}>↓</button>
+              </span>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

@@ -1,0 +1,64 @@
+import { act } from '../../lib/socket.js';
+import { Choice, Notice, Panel } from '../primitives.jsx';
+import { NightActions } from './NightActions.jsx';
+import { DayActions } from './DayActions.jsx';
+import { VotePanel } from './VotePanel.jsx';
+
+// Dispatcher for the main action panel: reveal, Hunter shot, dead
+// players, then the phase-specific panels.
+export function GameActions({ g }) {
+  const { S } = g;
+  const { me, phase, step } = S;
+  const alive = S.players.filter(p => p.alive);
+  const others = alive.filter(p => p.id !== me.id);
+  const findName = id => S.players.find(p => p.id === id)?.name || 'Unknown player';
+
+  if (phase === 'reveal') {
+    return (
+      <Panel eyebrow="First night is near" title="Read your cards."
+        lede="Your cards stay visible on this phone. When you’re ready, tap below and turn your attention to the table.">
+        {me.ready
+          ? <Notice icon="✓">You’re ready. Waiting for everyone else to settle in.</Notice>
+          : <button className="button primary full" onClick={() => act('ready')}>
+              I’m ready for nightfall <span aria-hidden="true">→</span></button>}
+      </Panel>
+    );
+  }
+  if (me.hunterPending) {
+    return (
+      <Panel eyebrow="Hunter’s last shot" title="Choose someone to take with you."
+        lede="You may choose any living player, no matter how you died.">
+        <div className="choice-grid">
+          {alive.map(player => (
+            <Choice key={player.id} player={player}
+              onClick={() => act('hunter', { target: player.id })} />
+          ))}
+        </div>
+      </Panel>
+    );
+  }
+  if (step === 'hunter') {
+    return <Panel eyebrow="A final shot" title="The Hunter is choosing."
+      lede="The village waits for their choice." />;
+  }
+  if (!me.alive) {
+    return (
+      <Panel eyebrow="Your story continues" title="You’re out of the village."
+        lede="Keep your cards to yourself and stay quiet while the living players finish the game.">
+        {me.host && phase === 'day' ? (
+          <div className="actions">
+            <button className="button primary full" onClick={() => act('endDay')}>Call the next night</button>
+          </div>
+        ) : null}
+      </Panel>
+    );
+  }
+
+  if (phase === 'night')
+    return <NightActions g={g} alive={alive} others={others} findName={findName} />;
+  if (phase === 'day')
+    return <DayActions g={g} others={others} findName={findName} />;
+  if (phase === 'vote')
+    return <VotePanel g={g} alive={alive} findName={findName} />;
+  return null;
+}

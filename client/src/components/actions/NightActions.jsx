@@ -1,0 +1,267 @@
+import { act } from '../../lib/socket.js';
+import { ActionChoice, Choice, Notice, Panel, SeenPanel, TwoChoice } from '../primitives.jsx';
+
+// Every night step panel: pack, each active power, Pied Piper.
+export function NightActions({ g, alive, others, findName }) {
+  const { S } = g;
+  const { me, step } = S;
+  const powerPick = id => act('power', { target: id });
+    if (step === 'masons' && me.allegiance === 'mason') {
+      const partnerNames = (me.masons || []).map(findName);
+      return (
+        <Panel eyebrow="Masons awake · first night" title="You know each other now.">
+          <div className="end-banner">
+            <p style={{ margin: 0, color: 'var(--cream)' }}>
+              Your fellow Mason is <strong>{partnerNames[0] || 'the other Mason'}</strong>.
+              Remember this for the rest of the game.</p>
+          </div>
+          <p className="footnote">The leader will close this night step shortly.</p>
+        </Panel>
+      );
+    }
+    if (step === 'wolves' && me.allegiance === 'werewolf' &&
+        S.nightNumber === 1 && S.settings.firstNightKill === false) {
+      const pack = S.players.filter(p => p.wolf && p.id !== me.id).map(p => p.name).join(', ') || 'just you';
+      return (
+        <Panel eyebrow="Werewolves awake · first night" title="Recognize your pack."
+          lede={`There is no kill on the first night. Your pack: ${pack}. Tap ready when you know them — the night continues once every werewolf is ready.`}>
+          <div className="actions">
+            {me.wolfReady
+              ? <Notice icon="✓">Ready. Waiting for the rest of the pack.</Notice>
+              : <button className="button primary full" onClick={() => act('wolfReady')}>
+                  I know my pack — ready</button>}
+          </div>
+        </Panel>
+      );
+    }
+    if (step === 'wolves' && me.allegiance === 'werewolf') {
+      const targets = alive.filter(p => p.id !== me.id);
+      const pickers = S.players.filter(p => p.wolf && p.pick);
+      const selected = pickers.length ? S.players.find(p => p.id === pickers[0].pick)?.id : null;
+      return (
+        <Panel eyebrow="Werewolves awake" title="Agree on a target."
+          lede="Every living werewolf must choose the same victim. Your picks are visible to the pack only.">
+          {pickers.length ? (
+            <Notice icon="✦" style={{ marginBottom: 15 }}>
+              {pickers.map(p => `${p.name} chose ${findName(p.pick)}`).join(' · ')}</Notice>
+          ) : null}
+          <div className="choice-grid">
+            {targets.map(player => (
+              <Choice key={player.id} player={player}
+                glyph={player.id === selected ? '✓' : '✦'}
+                selected={player.id === selected} mark=""
+                note={`${pickers.filter(p => p.pick === player.id).length} pack picks`}
+                onClick={() => act('pick', { target: player.id })} />
+            ))}
+          </div>
+        </Panel>
+      );
+    }
+    if (step === 'vyshnanator' && (me.power === 'vyshnanator' || me.vyshnanated)) {
+      if (me.vyshnanated)
+        return <SeenPanel g={g} eyebrow={g.roleName('vyshnanator')} title="Copy complete." seen={me.seen} />;
+      return (
+        <Panel eyebrow={`${g.roleName('vyshnanator')} · first night`} title="Choose someone to copy."
+          lede="You gain a copy of their power card for the rest of the game. If they have none, you get nothing.">
+          <div className="choice-grid">
+            {others.map(p => <ActionChoice key={p.id} player={p} onPick={powerPick} />)}
+          </div>
+        </Panel>
+      );
+    }
+    if (step === 'vishvampire' && me.power === 'vishvampire') {
+      if (me.powerActed)
+        return <SeenPanel g={g} eyebrow="Vampire" title="Drained." seen={me.seen} />;
+      return (
+        <Panel eyebrow="Vampire awake" title="Choose someone to drain."
+          lede="Their power will not work tonight, and you'll learn what it is.">
+          <div className="choice-grid">
+            {others.map(p => <ActionChoice key={p.id} player={p} onPick={powerPick} />)}
+          </div>
+        </Panel>
+      );
+    }
+    if (me.drained && step === me.power && !me.powerActed) {
+      return (
+        <Panel eyebrow="Drained" title="Your power fails tonight."
+          lede="Something fed on you in the dark. Rest until dawn.">
+          <div className="actions">
+            <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>
+          </div>
+        </Panel>
+      );
+    }
+    if (step === 'seer' && me.power === 'seer') {
+      if (me.powerActed)
+        return <SeenPanel g={g} eyebrow="Seer’s vision" title="The answer is yours." seen={me.seen} />;
+      return (
+        <Panel eyebrow="Seer awake" title="Choose one to inspect."
+          lede="The card will tell you only whether this player is a werewolf.">
+          <div className="choice-grid">
+            {others.map(p => <ActionChoice key={p.id} player={p} onPick={powerPick} />)}
+          </div>
+        </Panel>
+      );
+    }
+    if (step === 'whitewolf' && me.power === 'whitewolf') {
+      if (S.nightNumber % 2 === 1 || me.powerActed) {
+        return (
+          <Panel eyebrow="White Wolf"
+            title={me.powerActed ? 'The pack is thinner tonight.' : 'Not tonight.'}
+            lede={me.powerActed
+              ? 'Your chosen werewolf will not see dawn.'
+              : 'You may hunt your own pack every second night.'}>
+            <div className="actions">
+              <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>
+            </div>
+          </Panel>
+        );
+      }
+      const pack = alive.filter(p => p.wolf && p.id !== me.id);
+      return (
+        <Panel eyebrow="White Wolf awake" title="Hunt your own pack?"
+          lede="Choose a werewolf to kill tonight, or spare them. Win alone as the last player standing.">
+          <div className="choice-grid">
+            {pack.map(p => <ActionChoice key={p.id} player={p} onPick={powerPick} />)}
+          </div>
+          <div className="actions">
+            <button className="button full" onClick={() => act('done')}>Spare them tonight</button>
+          </div>
+        </Panel>
+      );
+    }
+    if (step === 'fox' && me.power === 'fox') {
+      if (me.powerActed)
+        return <SeenPanel g={g} eyebrow="Fox’s nose" title="The scent is yours." seen={me.seen} />;
+      if (me.foxLost) {
+        return (
+          <Panel eyebrow="Fox asleep" title="Your nose has gone quiet."
+            lede="The power is spent. Rest until dawn.">
+            <div className="actions">
+              <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>
+            </div>
+          </Panel>
+        );
+      }
+      return (
+        <Panel eyebrow="Fox awake" title="Choose one to sniff out."
+          lede="You’ll learn whether this player or either living neighbor is a werewolf. If none of them is, your power is spent.">
+          <div className="choice-grid">
+            {others.map(p => <ActionChoice key={p.id} player={p} onPick={powerPick} />)}
+          </div>
+        </Panel>
+      );
+    }
+    if (step === 'raven' && me.power === 'raven') {
+      return (
+        <Panel eyebrow="Raven awake" title="Choose one to mark."
+          lede="Votes against them count double tomorrow, and the village will know they were marked.">
+          <div className="choice-grid">
+            {others.map(p => <ActionChoice key={p.id} player={p} onPick={powerPick} />)}
+          </div>
+        </Panel>
+      );
+    }
+    if (step === 'piedpiper' && me.allegiance === 'piedpiper') {
+      return <TwoChoice g={g} eyebrow="Pied Piper awake" title="Choose two to charm."
+        lede="Charmed players learn they are charmed. Charm every living player to win alone."
+        pool={others} glyph="🎵" firstLabel="First:" changeLabel="Change first" />;
+    }
+    if (step === 'cupid' && me.power === 'cupid') {
+      return <TwoChoice g={g} eyebrow="Cupid · first night" title="Choose two lovers."
+        lede="If one lover dies, the other dies too. If they are the last two standing, they win together — whatever their allegiances. You may choose yourself."
+        pool={alive} glyph="💘" secondTitle="Choose the second lover." firstLabel="First lover:" changeLabel="Change first lover"
+        noteFor={p => (p.id === me.id ? 'yourself' : '')} />;
+    }
+    if (step === 'nightsoothsayer' && me.power === 'nightsoothsayer' &&
+        me.shyamsterUsed && !me.powerActed) {
+      return (
+        <Panel eyebrow="Night Soothsayer · power spent" title="Your one reading is done."
+          lede="Rest until dawn.">
+          <div className="actions">
+            <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>
+          </div>
+        </Panel>
+      );
+    }
+    if ((step === 'soothsayer' && me.power === 'soothsayer') ||
+        (step === 'nightsoothsayer' && me.power === 'nightsoothsayer')) {
+      const eyebrow = me.power === 'nightsoothsayer'
+        ? 'Night Soothsayer · once, any night' : 'Soothsayer · first night';
+      if (me.powerActed)
+        return <SeenPanel g={g} eyebrow={eyebrow} title="Your reading is clear." seen={me.seen} />;
+      return <TwoChoice g={g} eyebrow={eyebrow} title="Choose two people."
+        lede={`You’ll learn if they share a side: werewolf or not werewolf. Tanner, Minion, and Pied Piper count as not werewolf.${me.power === 'nightsoothsayer' ? ' You can only do this once — or wait for a later night.' : ''}`}
+        pool={others} glyph="✦" secondTitle="Choose the second person." firstLabel="First choice:" changeLabel="Change first choice"
+        extra={me.power === 'nightsoothsayer' ? (
+          <div className="actions">
+            <button className="button full" onClick={() => act('done')}>Wait for a later night</button>
+          </div>
+        ) : null} />;
+    }
+    if (step === 'witch' && me.power === 'witch') {
+      if (me.witchUsed) {
+        return (
+          <Panel eyebrow="Witch · potion spent" title="Close your eyes.">
+            <div className="actions">
+              <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>
+            </div>
+          </Panel>
+        );
+      }
+      return (
+        <Panel eyebrow="Witch · once per game" title="Use one potion or wait."
+          lede="Kill one player, save everyone who would die tonight, or keep your potion for another night.">
+          <h3>Kill a player</h3>
+          <div className="choice-grid">
+            {others.map(player => (
+              <Choice key={player.id} player={player}
+                onClick={() => act('witch', { value: 'kill', target: player.id })} />
+            ))}
+          </div>
+          <div className="actions">
+            <button className="button danger" onClick={() => act('witch', { value: 'save' })}>
+              Save everyone from tonight’s deaths</button>
+            <button className="button" onClick={() => act('done')}>Keep my potion</button>
+          </div>
+        </Panel>
+      );
+    }
+    if (step === 'bodyguard' && me.power === 'bodyguard') {
+      return (
+        <Panel eyebrow="Bodyguard · nightly" title="Choose someone to protect."
+          lede="If the werewolves pick them tonight, they survive the night. You may protect yourself, but not the same person two nights in a row.">
+          <div className="choice-grid">
+            {alive.map(player => player.id === me.lastProtected
+              ? <Choice key={player.id} player={player} glyph="🛡" disabled mark=""
+                  note="protected last night" />
+              : <ActionChoice key={player.id} player={player} onPick={powerPick}
+                  note={player.id === me.id ? 'yourself' : ''} />)}
+          </div>
+        </Panel>
+      );
+    }
+    if (step === 'silencer' && me.power === 'silencer') {
+      return (
+        <Panel eyebrow="Silencer · nightly" title="Choose someone to silence."
+          lede="They cannot speak, nominate, second, or vote during the coming day. You may silence yourself, but not the same person two nights in a row — or silence no one.">
+          <div className="choice-grid">
+            {alive.map(player => player.id === me.lastSilenced
+              ? <Choice key={player.id} player={player} glyph="⊘" disabled mark=""
+                  note="silenced last night" />
+              : <ActionChoice key={player.id} player={player} onPick={powerPick}
+                  note={player.id === me.id ? 'yourself' : ''} />)}
+          </div>
+          <div className="actions">
+            <button className="button full" onClick={() => act('done')}>Silence no one tonight</button>
+          </div>
+        </Panel>
+      );
+    }
+    return (
+      <Panel eyebrow="Night · listen for your cue" title="The village is sleeping.">
+        <Notice icon="☾">Leave your phone face-up and listen to the party leader’s prompts.
+          The night will move on its own.</Notice>
+      </Panel>
+    );
+}

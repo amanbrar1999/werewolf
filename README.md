@@ -102,7 +102,8 @@ screen, screenshotting each major step. Run `npm run build` first, then
 `node test/ui-playthrough.js`. It needs puppeteer, which is deliberately
 not a repo dependency — see the header comment for how it is resolved.
 
-The server (`server.js`, Express + socket.io) is authoritative: it owns the
-lobby, roles, phases, and votes, and each client (`public/index.html`) only
-receives the state that player is allowed to know. New powers go in the
-`POWERS` registry in `server.js`. See `AGENTS.md` for the full design notes.
+The server (`server.js` + `server/`, Express + socket.io) is authoritative:
+it owns the lobby, roles, phases, and votes, and each client (React, in
+`client/`) only receives the state that player is allowed to know. New
+powers go in the `POWERS` registry in `server/powers.js`. See `AGENTS.md`
+for the full design notes.

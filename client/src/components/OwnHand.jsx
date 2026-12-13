@@ -1,0 +1,70 @@
+import { CardFace, Notice } from './primitives.jsx';
+
+export function OwnHand({ g }) {
+  const { S } = g;
+  const nameOf = id => S.players.find(p => p.id === id)?.name;
+  const masonNames = (S.me.masons || []).map(id => nameOf(id) || 'Mason');
+  const charmedNotice = S.me.charmed && S.me.allegiance !== 'piedpiper';
+  const loverName = S.me.lover ? nameOf(S.me.lover) || 'your lover' : '';
+  const wolfNames = (S.me.wolves || []).map(id => nameOf(id) || 'Werewolf');
+  const packNames = S.me.allegiance === 'werewolf'
+    ? S.players.filter(p => p.wolf && p.id !== S.me.id).map(p => p.name) : [];
+  const readings = S.me.readings || [];
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <div><p className="eyebrow">Your hand</p><h2 className="panel-title">Keep these close.</h2>
+          <p>Your cards are face-up on your phone. Other players can only see their own.</p></div>
+        <span className="count-pill">{S.me.alive ? 'In play' : 'Eliminated'}</span>
+      </div>
+      <p className="hand-label">Allegiance card</p>
+      <div className="hand">
+        <CardFace g={g} id={S.me.allegiance} shake={S.phase === 'reveal'} />
+        {S.me.power ? (
+          <div><p className="hand-label">Power card</p>
+            <CardFace g={g} id={S.me.power} shake={S.phase === 'reveal'} /></div>
+        ) : null}
+      </div>
+      {masonNames.length ? (
+        <Notice icon="◈" style={{ marginTop: 12 }}>
+          Your fellow Mason{masonNames.length === 1 ? ' is' : 's are'} {masonNames.join(', ')}.</Notice>
+      ) : null}
+      {S.me.power === 'shyamster' ? (
+        <Notice icon="🎭" style={{ marginTop: 12 }}>
+          {S.me.tannerId
+            ? <>The Tanner is <strong>{nameOf(S.me.tannerId) || 'someone'}</strong>. Steer the village
+                away from hanging them — but never explicitly reveal who they are, or the Tanner wins immediately.</>
+            : 'There is no Tanner in this game.'}
+        </Notice>
+      ) : null}
+      {charmedNotice ? (
+        <Notice icon="🎵" style={{ marginTop: 12 }}>
+          You have been charmed by the Pied Piper. If everyone living is charmed, the Piper wins.</Notice>
+      ) : null}
+      {loverName ? (
+        <Notice icon="💘" style={{ marginTop: 12 }}>
+          You and <strong>{loverName}</strong> are lovers. If one of you dies, the other dies too.
+          Survive together to the end to win together.</Notice>
+      ) : null}
+      {wolfNames.length ? (
+        <Notice icon="🐺" style={{ marginTop: 12 }}>
+          The werewolf{wolfNames.length === 1 ? ' is' : 'ves are'} {wolfNames.join(', ')}.
+          They don’t know you’re the Minion — help them win.</Notice>
+      ) : null}
+      {S.me.allegiance === 'werewolf' ? (
+        <Notice icon="🐺" style={{ marginTop: 12 }}>
+          {packNames.length ? `Your pack: ${packNames.join(', ')}.` : 'You are the only werewolf.'}</Notice>
+      ) : null}
+      {readings.length ? (
+        <div className="reading-list" aria-label="Your private role readings">
+          <p className="hand-label" style={{ margin: 0 }}>Your private readings</p>
+          {readings.map((reading, i) => (
+            <div className="reading-row" key={i}>
+              <strong>{g.roleName(reading.power)} · Night {Number(reading.night)}</strong>
+              {g.vanillaText(reading.text)}</div>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}

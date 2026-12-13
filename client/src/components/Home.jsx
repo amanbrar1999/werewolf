@@ -1,0 +1,67 @@
+import { useRef, useState } from 'react';
+import { Shell } from './Shell.jsx';
+import { socket } from '../lib/socket.js';
+import { ensureAudio } from '../lib/audio.js';
+
+export function Home({ g }) {
+  const [createName, setCreateName] = useState(() => sessionStorage.getItem('ww_name') || '');
+  const [joinName, setJoinName] = useState(() => sessionStorage.getItem('ww_name') || '');
+  const [code, setCode] = useState('');
+  const createRef = useRef(null);
+  const joinRef = useRef(null);
+  const codeRef = useRef(null);
+
+  function join(create) {
+    const name = (create ? createName : joinName).trim();
+    const lobbyCode = create ? '' : code.trim().toUpperCase();
+    if (!name) { (create ? createRef : joinRef).current?.focus(); return; }
+    if (!create && !lobbyCode) { codeRef.current?.focus(); return; }
+    sessionStorage.setItem('ww_name', name);
+    ensureAudio();
+    if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+    socket.emit('join', { name, code: lobbyCode }, response => {
+      if (response.error) { alert(response.error); return; }
+      sessionStorage.setItem('ww', JSON.stringify(response));
+    });
+  }
+  const enter = create => e => { if (e.key === 'Enter') join(create); };
+
+  return (
+    <Shell g={g}>
+      <section className="hero"><div className="hero-copy">
+        <p className="eyebrow">No narrator needed</p>
+        <h1>The village is listening.</h1>
+        <p className="lede">Gather around the table. The cards are dealt on your phones, the leader’s device guides the night, and every choice belongs to the village.</p>
+      </div></section>
+      <div className="join-grid">
+        <section className="panel lobby-card">
+          <p className="eyebrow">Start a table</p><h2>Gather the village</h2>
+          <p className="lede">Create a lobby and share its four-letter code with everyone at the table.</p>
+          <div className="field"><label htmlFor="player-name-create">Your name</label>
+            <input className="input" id="player-name-create" maxLength="20" autoComplete="nickname"
+              placeholder="What should we call you?" value={createName} ref={createRef}
+              onChange={e => setCreateName(e.target.value)} onKeyDown={enter(true)} /></div>
+          <button className="button primary full" onClick={() => join(true)}>
+            Create a lobby <span aria-hidden="true">↗</span></button>
+        </section>
+        <section className="panel">
+          <p className="eyebrow">Join a table</p><h2>Take your seat</h2>
+          <p className="lede">Enter the code shown on the party leader’s screen.</p>
+          <div className="field"><label htmlFor="player-name-join">Your name</label>
+            <input className="input" id="player-name-join" maxLength="20" autoComplete="nickname"
+              placeholder="What should we call you?" value={joinName} ref={joinRef}
+              onChange={e => setJoinName(e.target.value)} onKeyDown={enter(false)} /></div>
+          <div className="field"><label htmlFor="lobby-code">Lobby code</label>
+            <input className="input" id="lobby-code" maxLength="4" autoComplete="off"
+              placeholder="e.g. MOON" style={{ textTransform: 'uppercase', letterSpacing: '.18em' }}
+              value={code} ref={codeRef}
+              onChange={e => setCode(e.target.value)} onKeyDown={enter(false)} /></div>
+          <button className="button full" onClick={() => join(false)}>
+            Join the lobby <span aria-hidden="true">→</span></button>
+          <p className="footnote">Disconnected? Join again with the same name and lobby code to reclaim your seat, even mid-game.</p>
+        </section>
+      </div>
+      <p className="footnote">For the best experience, each player should use a separate browser tab or phone.</p>
+    </Shell>
+  );
+}

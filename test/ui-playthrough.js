@@ -232,7 +232,12 @@ class Table {
       if (skip.includes(name)) continue;
       const page = this.pages[name];
       await waitText(page, `Vote on ${target}`);
-      await clickButton(page, yesNames.includes(name) ? 'Yes, vote out' : 'No, let them stay');
+      // Forced ballots (King Vraj/Pacifist) only show one button.
+      try {
+        await clickButton(page, yesNames.includes(name) ? 'Yes, vote out' : 'No, let them stay', 4000);
+      } catch {
+        await clickButton(page, yesNames.includes(name) ? 'No, let them stay' : 'Yes, vote out', 4000);
+      }
     }
     cover(`vote on ${target}: yes=${yesNames.length} no=${noNames.length}`);
   }
@@ -252,6 +257,22 @@ class Table {
     }
     return null;
   }
+}
+
+// Leader end-game two-tap, retrying if a toast eats the first click or
+// the 4s arm window expires.
+async function leaderEndGame(host) {
+  for (let i = 0; i < 6; i++) {
+    if (await hasText(host, 'The game is over')) return;
+    try { await clickButton(host, 'Leader actions', 3000); } catch { /* already there */ }
+    await sleep(300);
+    if (await hasText(host, 'Tap again to end game'))
+      await clickButton(host, 'Tap again to end game');
+    else if (await hasText(host, 'End game'))
+      await clickButton(host, 'End game');
+    await sleep(700);
+  }
+  await waitText(host, 'The game is over', 5000);
 }
 
 async function game1(browser) {
@@ -347,9 +368,10 @@ async function game1(browser) {
   // Bodyguard is skipped on no-kill first night (public rule).
   cover('night1 bodyguard correctly skipped (no-kill first night)');
   await t.nightButton('witch', 'Use one potion or wait', 'Keep my potion');
-  const voteTarget = t.holder('soothsayer') !== names[0] &&
-    ![seer, fox].includes(t.holder('soothsayer'))
-    ? t.holder('soothsayer') : t.holder('cupid');
+  const voteTarget = ['soothsayer', 'cupid', 'vyshnanator', 'nightsoothsayer']
+    .map(p => t.holder(p))
+    .find(n => n !== names[0] && ![seer, fox].includes(n) &&
+      t.hands[n].allegiance !== 'tanner');
   await t.nightPick('raven', 'Choose one to mark', voteTarget, { closeEyes: false });
   const silenced = [fox, t.holder('cupid'), t.holder('raven')]
     .find(n => n !== names[0] && n !== t.holder('silencer') && n !== voteTarget);
@@ -463,7 +485,7 @@ async function game1(browser) {
   }
   if (alive.includes(seer) && drained2 === seer) await drainedClose('seer');
   else if (alive.includes(seer)) {
-    await t.nightPick('seer', 'Choose one to inspect', wolves.find(w => w !== seer),
+    await t.nightPick('seer', 'Choose one to inspect', wolves.find(w => w !== seer && alive.includes(w)) || alive.find(n => n !== seer),
       { shotName: '46-playthrough-seer-vision' });
     const readings = await seerPage.evaluate(() =>
       document.querySelector('.reading-list')?.innerText || '');
@@ -532,11 +554,7 @@ async function game1(browser) {
   cover('leader actions tab');
   await clickButton(host, 'Game');
   cover('leader Game tab back');
-  await clickButton(host, 'Leader actions');
-  await clickButton(host, 'End game');
-  await waitText(host, 'Tap again to end game');
-  await clickButton(host, 'Tap again to end game');
-  await waitText(host, 'The game is over');
+  await leaderEndGame(host);
   await shot(host, '50-playthrough-end-screen');
   cover('leader end game (two-tap) + end screen with play-by-play');
   await clickButton(host, 'Back to Set the table');
@@ -592,7 +610,7 @@ async function game2(browser) {
       !neighbors.includes(names[0]) &&
       t.holder('terrorist') !== names[0] &&
       t.hands[t.holder('terrorist')].allegiance !== 'tanner';
-    if (ok || attempt >= 8) { if (!ok) observe('game2 constraints unmet after redeals'); break; }
+    if (ok || attempt >= 16) { if (!ok) observe('game2 constraints unmet after redeals'); break; }
     console.log(`  redeal ${attempt}: constraints unmet`);
     await clickButton(host, 'Leader actions');
     await clickButton(host, 'Restart game');
@@ -657,7 +675,9 @@ async function game2(browser) {
 
   // Night 2: wolves attack someone else; Witch blanket-saves. Per #52 the
   // save must stop tonight's wolf kill but NOT Tough Girl's delayed death.
-  if (await hasText(host, 'Call night')) await clickButton(host, 'Call night');
+  if (await hasText(host, 'Call the next night'))
+    await clickButton(host, 'Call the next night');
+  else if (await hasText(host, 'Call night')) await clickButton(host, 'Call night');
   const wolfVictim2 = alive.find(n => !wolves.includes(n) &&
     ![toughgirl, witch, names[0]].includes(n));
   for (const w of wolves.filter(w => alive.includes(w))) {
@@ -685,10 +705,7 @@ async function game2(browser) {
   else
     observe(`witch-save/Tough Girl deviation: toughgirl alive=${alive.includes(toughgirl)}, ` +
       `wolf victim ${wolfVictim2} alive=${alive.includes(wolfVictim2)} (expected toughgirl dead, victim alive)`);
-  await clickButton(host, 'Leader actions');
-  await clickButton(host, 'End game');
-  await clickButton(host, 'Tap again to end game');
-  await waitText(host, 'The game is over');
+  await leaderEndGame(host);
   await clickButton(host, 'Back to Set the table');
   await waitText(host, 'Set the table');
   cover('game2 end + reset');

@@ -1,0 +1,50 @@
+import { Choice } from './primitives.jsx';
+
+// Daytime once-per-game power panels shown above the game actions.
+export function CutthroatPanel({ g }) {
+  const { S } = g;
+  const { me, phase, step } = S;
+  if (!me.alive || me.power !== 'cutthroat' || me.cutthroatUsed ||
+      !['day', 'vote'].includes(phase) || step === 'hunter') return null;
+  const seats = [...S.players].sort((a, b) => a.seat - b.seat);
+  const index = seats.findIndex(p => p.id === me.id);
+  const adjacentIds = index < 0 || seats.length < 2 ? [] : [
+    seats[(index - 1 + seats.length) % seats.length].id,
+    seats[(index + 1) % seats.length].id,
+  ];
+  const targets = S.players.filter(p => p.alive && adjacentIds.includes(p.id));
+  return (
+    <section className="panel">
+      <p className="eyebrow">Cutthroat · once per game</p><h3>Strike at an adjacent seat</h3>
+      <p className="lede">You may use this during discussion or voting — daytime only. This kill interrupts an active vote.</p>
+      {targets.length ? (
+        <div className="choice-grid">
+          {targets.map(player => (
+            <Choice key={player.id} player={player} glyph="🗡"
+              selected={g.armedCutthroat === player.id}
+              note={g.armedCutthroat === player.id ? 'tap again to strike' : ''}
+              mark={g.armedCutthroat === player.id ? '⚠' : '→'}
+              onClick={() => g.cutthroatTap(player.id)} />
+          ))}
+        </div>
+      ) : <div className="notice">No adjacent living player can be targeted right now.</div>}
+    </section>
+  );
+}
+
+export function BinibroPanel({ g }) {
+  const { S } = g;
+  const { me, phase, step } = S;
+  if (!me.alive || me.power !== 'binibro' || me.binibroUsed ||
+      !['day', 'vote'].includes(phase) || step === 'hunter') return null;
+  return (
+    <section className="panel">
+      <p className="eyebrow">{g.roleName('binibro')} · once per game</p><h3>Spin the wheel</h3>
+      <p className="lede">A random living player dies. It could be anyone — including you. This interrupts an active vote.</p>
+      <div className="actions">
+        <button className="button danger full" onClick={g.binibroTap}>
+          {g.armedVishvegas ? '🎰 Tap again to spin — no take-backs' : '🎰 Spin the wheel'}</button>
+      </div>
+    </section>
+  );
+}
