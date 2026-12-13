@@ -176,7 +176,7 @@ test('deaths', 'mason word: mason sayer dooms both, others die alone, counts to 
   g2.assertNoViolations();
 });
 
-test('deaths', 'cutthroat: adjacent only, once, day only, counts to cap, interrupts vote', async () => {
+test('deaths', 'cutthroat: adjacent only, once, day only, counts to cap, mid-vote strike keeps vote', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'cutthroat'), ...villagers(6)],
     { phase: 'day', nightNumber: 1 });
   g.act('P2', 'cutthroat', { targetName: 'P5' }); // not adjacent
@@ -185,10 +185,12 @@ test('deaths', 'cutthroat: adjacent only, once, day only, counts to cap, interru
   g.act('P4', 'second');
   await g.waitPhase('vote');
   g.act('P1', 'startVote');
-  g.act('P2', 'cutthroat', { targetName: 'P3' }); // adjacent, interrupts vote
+  g.act('P2', 'cutthroat', { targetName: 'P3' }); // adjacent nominator, mid-vote
   await g.waitFor(x => !x.player('P3').alive, 'cutthroat kill');
-  assert.equal(g.room.nomination, null);
-  assert.equal(g.room.phase, 'day');
+  // Vote target P6 still lives, so the vote continues without P3.
+  assert.equal(g.room.phase, 'vote');
+  assert.equal(g.room.nomination.target, g.player('P6').id);
+  assert.equal(g.room.nomination.started, true);
   g.act('P2', 'cutthroat', { targetName: 'P1' }); // once per game
   await new Promise(r => setTimeout(r, 20));
   assert.ok(g.player('P1').alive);

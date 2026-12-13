@@ -32,7 +32,7 @@ export const roleInfo = {
   cupid: { name: 'Cupid', kind: 'cupid', caption: 'On the first night, choose two lovers — yourself included. The lovers learn who each other are. If one lover dies, the other dies of a broken heart. If the lovers are the last two players standing, they win together, whatever their allegiances.', type: 'POWER' },
   bodyguard: { name: 'Bodyguard', kind: 'bodyguard', caption: 'Each night, protect one player from the werewolves — yourself included, but never the same person two nights in a row.', type: 'POWER' },
   hunter: { name: 'Hunter', kind: 'hunter', caption: 'When you die, choose a living player to take with you.', type: 'POWER' },
-  cutthroat: { name: 'Cutthroat', kind: 'cutthroat', caption: 'Once per game, during the day, kill a player sitting next to you.', type: 'POWER' },
+  cutthroat: { name: 'Cutthroat', kind: 'cutthroat', caption: 'Once per game, during discussion, a defense, or a vote, kill a player sitting next to you.', type: 'POWER' },
   silencer: { name: 'Silencer', kind: 'silencer', caption: 'Each night, choose someone who cannot speak or vote that day.', type: 'POWER' },
   toughgirl: { name: 'Tough Girl', kind: 'toughgirl', caption: 'Survive a wolf attack through the day; die at dawn after the next night. A lone Villager Tough Girl beats one Werewolf.', type: 'POWER' },
   kamikazewolf: { name: 'Kamikaze Wolf', kind: 'kamikazewolf', caption: 'Werewolf only. If checked by the Seer, both die that night.', type: 'POWER', wolfOnly: true },
