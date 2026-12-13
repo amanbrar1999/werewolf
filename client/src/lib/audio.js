@@ -110,6 +110,10 @@ const SOUNDS = {
     tone(ctx, { freq: 523, dur: 0.2, gain: 0.08 });
     tone(ctx, { freq: 659, start: 0.15, dur: 0.35, gain: 0.08 });
   },
+  'guardian-save'(ctx) {
+    [784, 988, 1319].forEach((freq, i) =>
+      tone(ctx, { freq, type: 'triangle', start: i * 0.14, dur: 0.55, gain: 0.07 }));
+  },
   prince(ctx) {
     [523, 659, 784, 1047].forEach((freq, i) =>
       tone(ctx, { freq, type: 'square', start: i * 0.12, dur: 0.3, gain: 0.05 }));

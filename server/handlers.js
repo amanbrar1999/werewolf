@@ -1,5 +1,5 @@
 const { randomUUID, randomInt } = require('crypto');
-const { POWERS } = require('./powers');
+const { POWERS, assignGuardianWards } = require('./powers');
 const { recordSecret, recordPublicEvent } = require('./log');
 const { shuffle, living, wolves, isSilenced, areAdjacent, isDrained, pushLog } = require('./util');
 
@@ -76,7 +76,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           room = { code, players: [], phase: 'lobby', log: [], picks: {},
             settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, powers: {
               seer: 1, bear: 0, soothsayer: 0, nightsoothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
-              silencer: 0, hunter: 0, distractor: 0, silversmith: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, villagedrunk: 0,
+              silencer: 0, hunter: 0, distractor: 0, silversmith: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, villagedrunk: 0, guardianangel: 0,
             } } };
           rooms.set(code, room);
         }
@@ -134,7 +134,8 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
             foxLost: false, princeRevealed: false, shyamsterUsed: false, silversmithGiven: false, isVyshnanator: false, vyshnanated: null,
-            seen: null, readings: [], lastPowerActionNight: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null }));
+            seen: null, readings: [], lastPowerActionNight: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
+            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0 }));
         }
         update(room);
         return;
@@ -283,6 +284,10 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           total + (enabled && POWERS[id].allegiance === 'werewolf' ? 1 : 0), 0);
         if (wolfPowerCount > w)
           return reply('There must be at least one Werewolf for every wolf-only power.');
+        // A Guardian Angel needs another villager-side player to guard:
+        // at least two Villager/Mason allegiance cards in the deck.
+        if (powers.guardianangel && count - w - tanners - minions - piedpiper < 2)
+          return reply('The Guardian Angel needs another Villager or Mason to guard — add a villager-side card.');
         const powerCardCount = Object.entries(powers).reduce((total, [id, enabled]) =>
           total + (enabled ? 1 : 0), 0);
         // The Pied Piper never receives an additional power card, so the
@@ -320,7 +325,8 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           { allegiance: sides[i], power: null, alive: true, ready: false, seen: null,
             readings: [], lastPowerActionNight: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, shyamsterUsed: false, silversmithGiven: false,
-            isVyshnanator: false, vyshnanated: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null }));
+            isVyshnanator: false, vyshnanated: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
+            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0 }));
         const powerRecipients = shuffle(room.players.filter(p => p.allegiance !== 'piedpiper'));
         const selectedPowerIds = Object.keys(powers).filter(id => powers[id])
           .sort((a, b) => Number(!!(POWERS[b].allegiance || POWERS[b].notWerewolf)) - Number(!!(POWERS[a].allegiance || POWERS[a].notWerewolf)));
@@ -336,6 +342,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           recipient.power = id;
           powerRecipients.splice(powerRecipients.indexOf(recipient), 1);
         }
+        assignGuardianWards(room);
         room.masons = room.players.filter(p => p.allegiance === 'mason').map(p => p.id);
         emitSound(room, 'deal');
         Object.assign(room, { phase: 'reveal', log: [], winner: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],

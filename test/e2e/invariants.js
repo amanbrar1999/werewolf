@@ -49,6 +49,8 @@ function checkStateInvariants(room, state, violations) {
     ['foxLost', me.power === 'fox'],
     ['shyamsterUsed', me.power === 'nightsoothsayer'],
     ['tannerId', me.power === 'shyamster'],
+    ['guardianWardId', me.power === 'guardianangel'],
+    ['guardianHealUsed', me.power === 'guardianangel'],
     ['silversmithGiven', me.power === 'silversmith'],
     ['silverBulletCount', !!room.silverBullets?.some(b => b.holderId === me.id)],
     ['wolves', me.allegiance === 'minion'],
