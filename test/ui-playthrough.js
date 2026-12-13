@@ -49,17 +49,18 @@ function observe(what) { observations.push(what); console.log('  👁 OBSERVE:',
 const NAME_TO_ID = {
   Werewolf: 'werewolf', Villager: 'villager', Tanner: 'tanner', Minion: 'minion',
   Mason: 'mason', 'Pied Piper': 'piedpiper', Seer: 'seer', Bear: 'bear',
-  Soothsayer: 'soothsayer', 'Night Soothsayer': 'nightsoothsayer', Witch: 'witch',
+  Soothsayer: 'soothsayer', Mentalist: 'nightsoothsayer', Witch: 'witch',
   Bodyguard: 'bodyguard', Cupid: 'cupid', Fox: 'fox', 'White Wolf': 'whitewolf',
   'Shovdog Millionaire': 'knight', 'Knight with the Rusty Sword': 'knight',
   'King Vraj': 'villageidiot', 'Village Idiot': 'villageidiot', Pacifist: 'pacifist',
-  Lycan: 'lycan', Prince: 'prince', 'Prince that was Promised': 'promisedprince', Cursed: 'cursed', Raven: 'raven', Angel: 'angel',
+  Lycan: 'lycan', Prince: 'prince', Cursed: 'cursed', Raven: 'raven', Angel: 'angel',
   Diseased: 'diseased', Silencer: 'silencer', Hunter: 'hunter',
   Vyshnanator: 'vyshnanator', Copycat: 'vyshnanator', Terrorist: 'terrorist',
   Bomb: 'terrorist', Vishvegas: 'binibro', Roulette: 'binibro', Vampire: 'vishvampire',
   Vytlingwolf: 'vytlingwolf', "Wolf in Sheep's Clothing": 'vytlingwolf',
   Binillionaire: 'binillionaire', Billionaire: 'binillionaire',
-  Shyamster: 'shyamster', 'Tanner-Knower': 'shyamster', Cutthroat: 'cutthroat',
+  Shyamster: 'shyamster', 'Tanner-Knower': 'shyamster', Silversmith: 'silversmith', Cutthroat: 'cutthroat',
+  'Village Drunk': 'villagedrunk',
   'Tough Girl': 'toughgirl', 'Kamikaze Wolf': 'kamikazewolf',
 };
 
@@ -123,6 +124,11 @@ async function togglePower(page, displayName) {
   if (!selected) { await sleep(100); await el.click(); await sleep(150); }
 }
 async function handOf(page) {
+  // Hands start hidden on every load; reveal before reading.
+  if (await hasText(page, 'Show my card')) {
+    await clickButton(page, 'Show my card');
+    await sleep(300);
+  }
   const names = await page.evaluate(() =>
     [...document.querySelectorAll('.hand .card-name')].map(e => e.textContent.trim()));
   return { allegiance: NAME_TO_ID[names[0]] || names[0],
@@ -305,7 +311,7 @@ async function game1(browser) {
   await clickAria(host, 'Add one mason');
   cover('lobby quantities: 3 werewolves, 1 tanner, 1 pied piper, 2 masons');
   for (const p of ['Cupid', 'Vyshnanator', 'Vampire', 'White Wolf', 'Soothsayer',
-    'Night Soothsayer', 'Seer', 'Fox', 'Bodyguard', 'Witch', 'Raven', 'Silencer',
+    'Mentalist', 'Seer', 'Fox', 'Bodyguard', 'Witch', 'Raven', 'Silencer',
     'Binillionaire', 'Vishvegas', 'Cutthroat', 'King Vraj'])
     await togglePower(host, p);
   cover('lobby deck builder: 16 powers toggled on');
