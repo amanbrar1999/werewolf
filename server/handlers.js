@@ -213,6 +213,26 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           total + (enabled ? 1 : 0), 0);
         if (powerCardCount > count)
           return reply('There are more power cards than players.');
+        // Validate power eligibility against a simulated deal first, so a
+        // failed start never partially deals cards into the lobby (KI-5).
+        {
+          const simSides = room.players.map((_, i) =>
+            i < w ? 'werewolf' : i < w + tanners ? 'tanner' :
+            i < w + tanners + minions ? 'minion' :
+            i < w + tanners + minions + piedpiper ? 'piedpiper' :
+            i < w + tanners + minions + piedpiper + masons ? 'mason' : 'villager');
+          const simPool = [...simSides];
+          const simPowers = Object.keys(powers).filter(id => powers[id])
+            .sort((a, b) => Number(!!(POWERS[b].allegiance || POWERS[b].notWerewolf)) - Number(!!(POWERS[a].allegiance || POWERS[a].notWerewolf)));
+          for (const id of simPowers) {
+            const idx = simPool.findIndex(side => POWERS[id].allegiance
+              ? side === POWERS[id].allegiance ||
+                (POWERS[id].allegiance === 'villager' && side === 'mason')
+              : POWERS[id].notWerewolf ? side !== 'werewolf' : true);
+            if (idx < 0) return reply(`${POWERS[id].name} needs an eligible allegiance card.`);
+            simPool.splice(idx, 1);
+          }
+        }
         const sides = shuffle(room.players.map((_, i) =>
           i < w ? 'werewolf' : i < w + tanners ? 'tanner' :
           i < w + tanners + minions ? 'minion' :
@@ -221,7 +241,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         room.players.forEach((p, i) => Object.assign(p,
           { allegiance: sides[i], power: null, alive: true, ready: false, seen: null,
             readings: [], lastPowerActionNight: null,
-            witchUsed: false, cutthroatUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, shyamsterUsed: false,
+            witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, shyamsterUsed: false,
             isVyshnanator: false, vyshnanated: null, lastProtectedId: null, lastSilencedId: null, lastPiperNight: null }));
         const powerRecipients = shuffle([...room.players]);
         const selectedPowerIds = Object.keys(powers).filter(id => powers[id])
@@ -311,7 +331,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} withdrew the nomination of ${room.players.find(p => p.id === n.target)?.name}.`);
         room.nomination = null;
       } else if (type === 'bribe' && room.phase === 'vote' && me.alive &&
-          me.power === 'binillionaire' && !isSilenced(room, me) && !me.binillionaireUsed && !(me.id in n.votes)) {
+          me.power === 'binillionaire' && !isSilenced(room, me) && !me.binillionaireUsed && !n.bribedBy && !(me.id in n.votes)) {
         me.binillionaireUsed = true;
         n.bribedBy = me.id;
         recordSecret(room, `Day ${room.nightNumber}: Binillionaire ${me.name} bribed the village; their ballot counts as three votes.`);

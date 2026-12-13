@@ -67,7 +67,14 @@ export default function App() {
         setLeaderTab('game');
         setDeadTab('hand');
       }
-      diffToasts(prev, state, toast);
+      if (prev && prev.phase !== state.phase) {
+        // Two-tap arms never carry across a phase change.
+        setArmedNomination(null); setArmedCutthroat(null);
+        setArmedVishvegas(false); setArmedMasonReport(null);
+        if (['lobby', 'over'].includes(state.phase) && 'speechSynthesis' in window)
+          speechSynthesis.cancel();
+      }
+      diffToasts(prev, state, (icon, text) => toast(icon, vanillaTextFor(state.settings?.vanillaNames, text)));
       prevRef.current = state;
       stateRef.current = state;
       setS(state);

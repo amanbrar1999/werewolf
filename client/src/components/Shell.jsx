@@ -14,7 +14,7 @@ function RoleReference({ g }) {
     ['Minion', minions], ['Pied Piper', piedpiper], ['Mason', masons]];
   return (
     <details className="role-reference">
-      <summary>Roles in play</summary>
+      <summary>Roles &amp; rules</summary>
       <div className="role-drawer">
         <h3>Allegiance cards · {count} total</h3>
         <div className="role-counts">
@@ -34,6 +34,28 @@ function RoleReference({ g }) {
             ))}
           </div>
         ) : <p className="footnote">No powers selected.</p>}
+
+        <div className="rule-line" />
+        <h3>Edge-case rules</h3>
+        <div className="role-entry-list">
+          {[
+            ['Win precedence', 'Angel (first round) and Tanner (voted out) win on the spot. Last-two Lovers beat the Pied Piper. Piper wins when everyone else living is charmed. Wolves-only left standing is a Werewolves win, even a lone ' + g.roleName('vytlingwolf') + '.'],
+            ['Two deaths a day', 'The limit caps total deaths, not just votes. A chain (' + g.roleName('terrorist') + ' explosion, Hunter, lover) may exceed two and completes — then night falls and no more deaths are allowed that day.'],
+            ['Parity', 'Werewolves win at parity unless the village can still kill a wolf: wolf-side ' + g.roleName('villageidiot') + ', Tanner/Piper wildcard, or a village Hunter, unused Cutthroat/Witch, ' + g.roleName('knight') + ' (or its pending revenge), Silencer, or Raven.'],
+            ['Silence', 'A silenced player cannot speak, nominate, second, vote, bribe, or use daytime powers (Cutthroat, ' + g.roleName('binibro') + ').'],
+            ['Drain', 'Each Vampire drains one player; two Vampires can drain two. A drained power does not work that night — including the Witch. The Piper\'s charm is an allegiance, not a power, and still works.'],
+            [g.roleName('vyshnanator'), 'Copies one power on night one only, respecting allegiance restrictions — a restricted power will not take hold. Both the copy and the original act each night; the narrator only ever calls ' + g.roleName('vyshnanator') + '.'],
+            ['Raven mark', 'Hidden until dawn. Yes votes against the marked player count double (true double, not +2). A bribed ballot counts as three votes; the display shows the weight, never who bribed.'],
+            ['Pied Piper', 'Charms two a night (one if only one other player remains) and may also use a power the same night. Piper + one uncharmed villager goes to night; Piper + one wolf is a Werewolves win.'],
+            ['First night', 'Werewolves recognize their pack and do not kill (unless the lobby toggle allows it). The Witch may still kill on night one.'],
+            ['Detectors', 'Every check is binary: werewolf or not. Lycan reads as werewolf; ' + g.roleName('vytlingwolf') + ', Minion, Tanner, Piper, and Masons read as not.'],
+            ['Leader recovery', 'The party leader can restart or end the game in any phase, even mid-night.'],
+          ].map(([title, text]) => (
+            <div className="role-entry" key={title}>
+              <strong>{title}</strong><small>{text}</small>
+            </div>
+          ))}
+        </div>
         <p className="footnote">This shows the deck composition, not who holds each card. Player cards stay private until the game ends.</p>
       </div>
     </details>

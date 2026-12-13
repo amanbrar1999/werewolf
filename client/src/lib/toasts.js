@@ -19,7 +19,14 @@ export function diffToasts(prev, next, toast) {
     toast('⚠', `${name(next.nomination.by)} nominated you.`);
   if (prev.me.alive && !next.me.alive)
     toast('💀', 'You died. You can now see all information in the spectator tab.');
-  const newLog = (next.log || []).filter(line => !(prev.log || []).includes(line));
+  // Multiset diff: a repeated identical line (second dawn, same news)
+  // still toasts.
+  const prevCounts = {};
+  for (const line of prev.log || []) prevCounts[line] = (prevCounts[line] || 0) + 1;
+  const newLog = (next.log || []).filter(line => {
+    if (prevCounts[line]) { prevCounts[line]--; return false; }
+    return true;
+  });
   for (const line of newLog.slice(0, 3)) {
     if (/killed|died|voted out|silenced|Raven marked|Bear growl|Prince/.test(line))
       toast('✦', line);

@@ -10,7 +10,7 @@ import { GameActions } from './actions/GameActions.jsx';
 const phaseCopy = {
   reveal: ['Cards are dealt', 'Look over your hand. When everyone is ready, the first night begins.'],
   night: ['Night has fallen', 'Listen to the leader’s prompts and keep the village quiet.'],
-  day: ['The village wakes', 'Talk it over, then nominate someone. The village can vote out up to two players today.'],
+  day: ['The village wakes', 'Talk it over, then nominate someone. At most two deaths today — chains can exceed that, then night falls.'],
   vote: ['Make your choice', 'A majority means more than half of the living players who are not silenced.'],
 };
 
@@ -48,10 +48,10 @@ export function Game({ g }) {
                 onClick={() => g.setDeadTab('all')}>All information</button>
             </div>
           ) : null}
-          {!S.me.alive && g.deadTab === 'all' && S.spectate
-            ? <SpectatePanel g={g} />
-            : g.leaderTab === 'leader' && S.me.host
-              ? <LeaderActions g={g} />
+          {g.leaderTab === 'leader' && S.me.host
+            ? <LeaderActions g={g} />
+            : !S.me.alive && g.deadTab === 'all' && S.spectate
+              ? <SpectatePanel g={g} />
               : <><OwnHand g={g} /><CutthroatPanel g={g} /><BinibroPanel g={g} /><GameActions g={g} /></>}
           <EventLog g={g} />
         </div>

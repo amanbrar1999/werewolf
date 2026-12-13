@@ -20,7 +20,7 @@ const clientSrc = rel => fs.readFileSync(
   path.join(__dirname, '../../../client/src', rel), 'utf8');
 
 test('known-issues', 'KI-5 failed start leaves lobby untouched (no partial deal)',
-  { knownIssue: 'KI-5' }, async () => {
+  async () => {
     const g = new Game();
     const host = g.connect('P1');
     for (let i = 2; i <= 6; i++) g.connect(`P${i}`, host.reply.code);
@@ -53,7 +53,7 @@ test('known-issues', 'KI-6 copied white wolf: restricted for villager, pack visi
   });
 
 test('known-issues', 'KI-7 repeated identical log lines still toast',
-  { knownIssue: 'KI-7' }, async () => {
+  async () => {
     const { diffToasts } = await import(
       require('node:url').pathToFileURL(
         path.join(__dirname, '../../../client/src/lib/toasts.js')).href);
@@ -77,21 +77,21 @@ test('known-issues', 'KI-8 drained vyshnanator gets drained panel (no night stal
   });
 
 test('known-issues', 'KI-9 two-tap arms reset on phase change / restart',
-  { knownIssue: 'KI-9' }, async () => {
+  async () => {
     const src = clientSrc('App.jsx');
     assert.match(src, /setArmedNomination\(null\)[\s\S]{0,400}phase|phase[\s\S]{0,400}setArmedNomination\(null\)/,
       'armed nomination is not cleared when phase changes');
   });
 
 test('known-issues', 'KI-10 dead host can reach leader actions from all-information tab',
-  { knownIssue: 'KI-10' }, async () => {
+  async () => {
     const src = clientSrc('components/Game.jsx');
-    assert.doesNotMatch(src, /deadTab === 'all'[\s\S]{0,200}leaderTab/,
+    assert.match(src, /leaderTab === 'leader' && S\.me\.host[\s\S]{0,120}LeaderActions[\s\S]{0,120}deadTab === 'all'/,
       'all-information tab shadows leader actions for a dead host');
   });
 
 test('known-issues', 'KI-11 lobby deck math counts masons',
-  { knownIssue: 'KI-11' }, async () => {
+  async () => {
     const src = clientSrc('components/Lobby.jsx');
     assert.match(src, /count >= wolves \+ tanners \+ minions \+ piedpiper \+ masons/,
       'villager auto-count note ignores masons');

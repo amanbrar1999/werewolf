@@ -1,9 +1,9 @@
 # Known issues found by the permutation framework
 
-Status as of 2026-12-12. **No fixes have been merged** — Aman asked for
-testing and flagging first. Each issue has a strict expected-failure test
-(search the KI id in `test/e2e/`); if a fix lands, the runner reports
-XPASS and fails until the marker and this entry are removed.
+Status as of 2026-12-12 evening: **all issues below are FIXED** per
+Aman's rulings (PRs #84/#85 and the UI/rules PR). Entries kept as the
+historical record; their tests now run as ordinary passing tests.
+Remaining judgment calls are listed at the end.
 
 Severity: **S1** game hangs/cannot proceed · **S2** wrong outcome or
 leaked/stale state · **S3** UI/copy defect.
@@ -200,3 +200,15 @@ possible) — consistent with "both act", confirm for Witch.
   overwrites first, first bribe consumed for nothing.
 - First-night no-kill stops only the wolf kill: Witch can kill night 1,
   Angel can win off it. Confirm that's intended vs "information only".
+
+
+## Remaining judgment calls (not guess-fixed)
+- Repeat-target bans (Bodyguard/Silencer) never expire on skip/drained
+  nights — "two nights in a row" still compares to the last actual pick.
+- Bribe-then-no: denominator inflates by 2 with no yes bonus (ballot
+  counts as three either way); display matches the server math.
+- Copying once-per-game powers grants a second charge (consistent with
+  both-act); copy Cupid can overwrite the original lovers pair.
+- Drained Piper charm still works (allegiance, not a power).
+- Narrator session pref still overrides host-default in later games in
+  the same tab (queue is now flushed on lobby/over).

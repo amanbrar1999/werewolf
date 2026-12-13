@@ -15,7 +15,7 @@ module.exports = function createView(io) {
     gameSummary: over ? room.gameSummary : undefined,
     spectate: spectating ? {
       cards: room.players.map(p => ({ id: p.id, name: p.name, alive: p.alive,
-        allegiance: p.allegiance, power: p.power ? POWERS[p.power]?.name || p.power : null })),
+        allegiance: p.allegiance, power: p.power ? (POWERS[p.power]?.name || p.power) + (p.isVyshnanator ? ' (Vyshnanator)' : '') : null })),
       events: compactEvents(room.playByPlay),
     } : undefined,
     powers: Object.entries(POWERS).map(([id, p]) => ({ id, name: p.name })),
@@ -47,7 +47,7 @@ module.exports = function createView(io) {
       wolves: me.allegiance === 'minion'
         ? room.players.filter(p => p.allegiance === 'werewolf').map(p => p.id) : undefined,
       wolfReady: room.wolfReady?.[me.id] || undefined,
-      drained: (room.drainedIds?.includes(me.id) || room.drainedId === me.id) || undefined,
+      drained: room.phase === 'night' && (room.drainedIds?.includes(me.id) || room.drainedId === me.id) || undefined,
       vote: room.nomination?.votes?.[me.id] },
     players: room.players.map(p => ({
       id: p.id, name: p.name, seat: p.seat, alive: p.alive, ready: p.ready,

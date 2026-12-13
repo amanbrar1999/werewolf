@@ -1079,11 +1079,11 @@ async function ravenMark() {
   const victim = room.players.find(p => p !== raven && p !== wolf);
   await finishNightWithPowers(room, victim.state.me.id, { ravenTarget: wolf.state.me.id });
   assert.equal(room.players[0].state.ravenMark, wolf.state.me.id, 'Raven mark not public');
-  // Five alive, threshold three: a single genuine yes plus the Raven's
-  // double vote carries the elimination.
-  const yesVoter = room.players.find(p =>
-    p.state.me.alive && p !== wolf && p !== raven);
-  const status = await callVote(room, wolf.state.me.id, new Set([yesVoter.state.me.id]));
+  // Five alive, threshold three weighted: true double means two genuine
+  // yes ballots (counting as four) carry it; one yes (two) would not.
+  const yesVoters = room.players.filter(p =>
+    p.state.me.alive && p !== wolf && p !== raven).slice(0, 2);
+  const status = await callVote(room, wolf.state.me.id, new Set(yesVoters.map(p => p.state.me.id)));
   assert.equal(wolf.state.me.alive, false, 'Raven double vote did not carry');
   assert.equal(status, 'over');
 }

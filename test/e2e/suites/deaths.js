@@ -18,9 +18,9 @@ test('deaths', 'terrorist chain: adjacent terrorist explodes too; dead seats ski
   const g = Game.create([seat('werewolf'), seat('villager', 'terrorist'),
     seat('villager', 'terrorist'), ...villagers(6)], { phase: 'day', nightNumber: 1 });
   await g.voteOut('P2');
-  // P2 explodes -> P1,P3 die; P3 explodes -> nearest living neighbors P4
-  // (and P1 already dead). Total 4 deaths from one vote; day must end.
-  assert.deepEqual(g.deadNames().sort(), ['P1', 'P2', 'P3', 'P4']);
+  // P2 explodes -> P1,P3 die; P3 explodes -> nearest living neighbors
+  // P9 (circle closes over dead P1/P2) and P4. Day must end.
+  assert.deepEqual(g.deadNames().sort(), ['P1', 'P2', 'P3', 'P4', 'P9']);
   assert.ok(g.room.dayEliminations >= 2);
   g.assertNoViolations();
 });
