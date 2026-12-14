@@ -82,6 +82,39 @@ test('powers', 'wolves must agree; may kill a wolf, never self', async () => {
   g.assertNoViolations();
 });
 
+test('powers', 'wolf chat: emoji only, pack only, minion excluded, clears nightly', async () => {
+  const g = Game.create([seat('werewolf'), seat('werewolf', 'vytlingwolf'),
+    seat('minion'), ...villagers(5)]);
+  for (const c of g.clients) g.act(c.name, 'ready');
+  const tv = g.spectate(g.room.code);
+  await g.waitStep('wolves');
+  g.act('P1', 'wolfChat', { value: '🐺👉' });
+  g.act('P2', 'wolfChat', { value: '👍' }); // Vytlingwolf is pack
+  g.act('P1', 'wolfChat', { value: 'kill P4' }); // text rejected
+  g.act('P1', 'wolfChat', { value: '4' }); // digit rejected
+  g.act('P3', 'wolfChat', { value: '🐺' }); // Minion excluded
+  g.act('P4', 'wolfChat', { value: '🐺' }); // villager excluded
+  await new Promise(r => setTimeout(r, 30));
+  assert.deepEqual(g.stateOf('P1').me.wolfChat.map(m => m.text), ['🐺👉', '👍']);
+  assert.deepEqual(g.stateOf('P2').me.wolfChat.map(m => m.fromName), ['P1', 'P2']);
+  assert.equal(g.stateOf('P3').me.wolfChat, undefined, 'minion saw pack chat');
+  assert.equal(g.stateOf('P4').me.wolfChat, undefined, 'villager saw pack chat');
+  assert.ok(!JSON.stringify(g.spectatorState(tv)).includes('wolfChat'),
+    'TV payload carried pack chat');
+  // Agree and finish the night; chat is gone from views after the step.
+  g.act('P1', 'pick', { targetName: 'P5' });
+  g.act('P2', 'pick', { targetName: 'P5' });
+  await g.waitPhase('day');
+  assert.equal(g.stateOf('P1').me.wolfChat, undefined);
+  // Next night starts with an empty chat.
+  await g.runNight({ wolfTarget: 'P6', onStep: async step => {
+    if (step !== 'wolves') return false;
+    assert.deepEqual(g.stateOf('P1').me.wolfChat, []);
+    return false;
+  } });
+  g.assertNoViolations();
+});
+
 test('powers', 'witch: keep, save blanket (incl. extra deaths), kill, once only', async () => {
   // Save stops wolf + white-wolf extra death, not tough-girl delayed death
   // (covered in deaths suite); here: save then spent.
