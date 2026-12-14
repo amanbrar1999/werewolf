@@ -4,7 +4,12 @@ import { CardFace, Notice } from './primitives.jsx';
 import { PlayerList } from './PlayerList.jsx';
 import { Shell } from './Shell.jsx';
 
-function QtyControls({ id, amount, onChange }) {
+function QtyControls({ id, amount, onChange, readOnly }) {
+  if (readOnly) return (
+    <div className="quantity readonly" aria-label={`${amount} ${id} cards`}>
+      <strong>{amount} {amount === 1 ? 'card' : 'cards'}</strong>
+    </div>
+  );
   return (
     <div className="quantity">
       <button className="button icon-button" aria-label={`Remove one ${id}`}
@@ -72,19 +77,29 @@ export function Lobby({ g }) {
     <div className="deck-item" key={id}><CardFace g={g} id={id} quantity={n} />{controls}</div>
   );
 
-  const setup = me.host ? (
-    <section className="panel">
+  const readOnly = !me.host;
+  const setup = (
+    <section className="panel setup-panel">
       <div className="panel-head">
-        <div><p className="eyebrow">Build the deck</p><h2 className="panel-title">Choose your cards</h2>
-          <p>Pick the allegiance cards, then add any powers you want in play. The deck is shuffled and dealt to every phone.</p></div>
+        <div><p className="eyebrow">{readOnly ? 'Setup phase' : 'Build the deck'}</p>
+          <h2 className="panel-title">{readOnly ? 'The deck being built' : 'Choose your cards'}</h2>
+          <p>{readOnly
+            ? 'This is the same setup the party leader sees, updating live as they change it. It is read-only — wait for the leader to start the game.'
+            : 'Pick the allegiance cards, then add any powers you want in play. The deck is shuffled and dealt to every phone.'}</p></div>
         <span className="count-pill">{count} {count === 1 ? 'seat' : 'seats'}</span>
       </div>
+      {readOnly ? (
+        <div className="setup-waiting" role="status">
+          <span aria-hidden="true">⏳</span>
+          <span><strong>Setup phase.</strong> Waiting for the party leader to finish the deck and start the game.</span>
+        </div>
+      ) : null}
       <div className="deck-grid">
-        {deckItem('werewolf', wolves, <QtyControls id="werewolf" amount={wolves} onChange={changeRole} />)}
-        {deckItem('tanner', tanners, <QtyControls id="tanner" amount={tanners} onChange={changeRole} />)}
-        {deckItem('minion', minions, <QtyControls id="minion" amount={minions} onChange={changeRole} />)}
-        {deckItem('piedpiper', piedpiper, <QtyControls id="piedpiper" amount={piedpiper} onChange={changeRole} />)}
-        {deckItem('mason', masons, <QtyControls id="mason" amount={masons} onChange={changeRole} />)}
+        {deckItem('werewolf', wolves, <QtyControls id="werewolf" amount={wolves} onChange={changeRole} readOnly={readOnly} />)}
+        {deckItem('tanner', tanners, <QtyControls id="tanner" amount={tanners} onChange={changeRole} readOnly={readOnly} />)}
+        {deckItem('minion', minions, <QtyControls id="minion" amount={minions} onChange={changeRole} readOnly={readOnly} />)}
+        {deckItem('piedpiper', piedpiper, <QtyControls id="piedpiper" amount={piedpiper} onChange={changeRole} readOnly={readOnly} />)}
+        {deckItem('mason', masons, <QtyControls id="mason" amount={masons} onChange={changeRole} readOnly={readOnly} />)}
         {deckItem('villager', villagers,
           <div className="auto-count">{count >= wolves + tanners + minions + piedpiper + masons
             ? 'Fills the remaining seats' : 'Need more seats for this deck'}</div>)}
@@ -100,14 +115,15 @@ export function Lobby({ g }) {
             <div className="power-grid">
               {group.items.map(power => (
                 <button type="button" key={power.id}
-                  className={`power-option${settings.powers[power.id] ? ' selected' : ''}`}
+                  className={`power-option${settings.powers[power.id] ? ' selected' : ''}${readOnly ? ' readonly' : ''}`}
                   aria-pressed={Boolean(settings.powers[power.id])}
+                  disabled={readOnly}
                   onClick={() => togglePower(power.id)}>
                   <span className="power-art" aria-hidden="true"
                     dangerouslySetInnerHTML={{ __html: cardIllustration(power.id) }} />
                   <span><strong>{g.roleName(power.id)}</strong>
                     <small>{g.vanillaText(roleInfo[power.id]?.caption || 'A secret ability for the night.')}</small></span>
-                  <span className="power-check" aria-hidden="true">{settings.powers[power.id] ? '✓' : '+'}</span>
+                  <span className="power-check" aria-hidden="true">{settings.powers[power.id] ? '✓' : readOnly ? '—' : '+'}</span>
                 </button>
               ))}
             </div>
@@ -131,37 +147,41 @@ export function Lobby({ g }) {
             : 'Werewolves must start outnumbered by everyone else.'}
         </Notice>
       ) : null}
-      <div className="actions">
-        <button className="button primary full" onClick={() => act('start')} disabled={!canDeal}>
-          Shuffle &amp; deal the cards <span aria-hidden="true">↗</span></button>
-      </div>
+      {readOnly ? (
+        <div className="setup-waiting" role="status">
+          <span aria-hidden="true">⏳</span>
+          <span>{canDeal
+            ? 'Deck is ready — waiting for the party leader to shuffle and deal.'
+            : 'Waiting for the party leader to finish setting up.'}</span>
+        </div>
+      ) : (
+        <div className="actions">
+          <button className="button primary full" onClick={() => act('start')} disabled={!canDeal}>
+            Shuffle &amp; deal the cards <span aria-hidden="true">↗</span></button>
+        </div>
+      )}
       <div className="notice" style={{ marginTop: 14 }}>
         <span className="notice-icon">🏷️</span>
         <span>Role names: {settings.vanillaNames
           ? 'vanilla (Copycat, Bomb, Roulette…)'
           : 'friend-group puns (Vyshnanator, Terrorist, Vishvegas…)'}</span>
-        <button className="button small" onClick={() =>
-          act('settings', { value: { ...settings, vanillaNames: !settings.vanillaNames } })}>
-          {settings.vanillaNames ? 'Use pun names' : 'Use vanilla names'}</button>
+        {readOnly ? null : (
+          <button className="button small" onClick={() =>
+            act('settings', { value: { ...settings, vanillaNames: !settings.vanillaNames } })}>
+            {settings.vanillaNames ? 'Use pun names' : 'Use vanilla names'}</button>
+        )}
       </div>
       <div className="notice" style={{ marginTop: 14 }}>
         <span className="notice-icon">🌙</span>
         <span>First night: werewolves {settings.firstNightKill
           ? 'may kill' : 'recognize each other but do not kill'}.</span>
-        <button className="button small" onClick={() =>
-          act('settings', { value: { ...settings, firstNightKill: !settings.firstNightKill } })}>
-          {settings.firstNightKill ? 'Turn kill off' : 'Allow first-night kill'}</button>
+        {readOnly ? null : (
+          <button className="button small" onClick={() =>
+            act('settings', { value: { ...settings, firstNightKill: !settings.firstNightKill } })}>
+            {settings.firstNightKill ? 'Turn kill off' : 'Allow first-night kill'}</button>
+        )}
       </div>
       <p className="footnote">Everyone else receives a Villager card. Masons are villagers who recognize each other and can hold powers — but nobody may claim to be a Mason or say the word during the day. Wolf-only powers go to Werewolves; other powers may land on any allegiance except the Pied Piper, who gets no additional power.</p>
-    </section>
-  ) : (
-    <section className="panel">
-      <p className="eyebrow">The party leader is building the deck</p>
-      <h2>Cards are on the table</h2>
-      <p className="lede">Once everyone has joined, the leader will choose the cards and deal the hands.</p>
-      <div className="hand" style={{ marginTop: 18 }}>
-        <CardFace g={g} id="werewolf" /><CardFace g={g} id="villager" /><CardFace g={g} id="seer" />
-      </div>
     </section>
   );
 
@@ -177,7 +197,7 @@ export function Lobby({ g }) {
           <p className="eyebrow">Lobby · {code}</p><h1>Set the table.</h1>
           <p className="lede">{me.host
             ? 'Build the card deck and deal when your village is ready.'
-            : 'You have a seat. Wait for the party leader to finish the deck.'}</p>
+            : 'Setup phase — you have a seat. Watch the deck come together and wait for the party leader to start.'}</p>
         </div>
         <div className="hero-aside">
           <span className="phase-chip">{count} {count === 1 ? 'player' : 'players'} joined</span></div>

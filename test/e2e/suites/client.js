@@ -299,6 +299,16 @@ test('client', 'narrator voices: pack key parity, Southern default, per-device p
     path.join(__dirname, '../../../client/src/styles.css'), 'utf8');
   assert.doesNotMatch(css, /is-tv-day/);
   assert.doesNotMatch(app, /is-tv-day/);
+  // Non-leader setup mirrors the leader deck builder read-only, with a
+  // clear setup-phase/waiting banner (Aman, Dec 13); TV narrator line
+  // is couch-readable, not default body text.
+  const lobby = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/components/Lobby.jsx'), 'utf8');
+  assert.match(lobby, /The deck being built/);
+  assert.match(lobby, /setup-waiting/);
+  assert.match(lobby, /disabled=\{readOnly\}/);
+  assert.doesNotMatch(lobby, /Cards are on the table/);
+  assert.match(css, /\.tv-narrator-line \{[^}]*clamp\(30px, 3\.9vw, 56px\)/);
   const audio = fs.readFileSync(
     path.join(__dirname, '../../../client/src/lib/audio.js'), 'utf8');
   // SFX are the approved renders themselves (synthesis port and then
