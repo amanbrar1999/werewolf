@@ -150,6 +150,21 @@ test('client', 'card hidden by default on every load, eye toggle reveals', async
   assert.match(src, /Your card is hidden/);
 });
 
+test('client', 'persistent statuses banner outside the hidden hand', async () => {
+  const fs = require('node:fs');
+  const game = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/components/Game.jsx'), 'utf8');
+  const banners = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/components/StatusBanners.jsx'), 'utf8');
+  // Rendered in Game (not OwnHand), before the hand, so the card
+  // privacy cover never hides them (Aman, Dec 13).
+  assert.match(game, /<StatusBanners g=\{g\} \/><OwnHand/);
+  for (const field of ['me.charmed', 'me.silverBulletCount', 'me.lover',
+      'me.silenced', 'ravenMarks', 'me.guardianWardId', 'me.vyshnanated',
+      'me.masons', 'me.drained'])
+    assert.ok(banners.includes(field), `status banner missing ${field}`);
+});
+
 test('client', 'narrator clips cover every wake/sleep line in both name modes', async () => {
   const fs = require('node:fs');
   const { NARRATOR_CLIPS } = await lib('narratorClips.js');
