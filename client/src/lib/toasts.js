@@ -41,11 +41,28 @@ export function diffToasts(prev, next, toast) {
   if (prev.me.alive && !next.me.alive)
     toast('💀', 'You died. You can now see all information in the spectator tab.');
   // Multiset diff: a repeated identical line (second dawn, same news)
-  // still toasts.
+  // still toasts. A line that is an edited version of a previous line
+  // (same text with a chunk inserted — e.g. the death story spliced
+  // into the vote-result entry after it first appeared) is the same
+  // notification, not a new one: it already toasted in its first form.
+  const isInsertionEdit = (before, after) => {
+    if (after.length <= before.length) return false;
+    let prefix = 0;
+    while (prefix < before.length && before[prefix] === after[prefix]) prefix++;
+    let suffix = 0;
+    while (suffix < before.length - prefix &&
+        before[before.length - 1 - suffix] === after[after.length - 1 - suffix]) suffix++;
+    return prefix + suffix >= before.length;
+  };
+  const prevLines = (prev.log || []).map(e => e.text ?? e);
   const prevCounts = {};
-  for (const e of prev.log || []) { const line = e.text ?? e; prevCounts[line] = (prevCounts[line] || 0) + 1; }
+  for (const line of prevLines) prevCounts[line] = (prevCounts[line] || 0) + 1;
+  const editedFrom = [];
   const newLog = (next.log || []).map(e => e.text ?? e).filter(line => {
     if (prevCounts[line]) { prevCounts[line]--; return false; }
+    const from = prevLines.findIndex((before, i) =>
+      !editedFrom.includes(i) && isInsertionEdit(before, line));
+    if (from >= 0) { editedFrom.push(from); return false; }
     return true;
   });
   for (const line of newLog.slice(0, 3)) {

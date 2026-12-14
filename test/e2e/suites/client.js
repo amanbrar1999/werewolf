@@ -95,6 +95,19 @@ test('client', 'toast diffing fires for readings/charmed/silenced/marked/lover/d
     (icon, text) => recharmToasts.push(text));
   assert.ok(recharmToasts.some(t => /charmed AGAIN/.test(t) && /2 times/.test(t)),
     `no explicit re-charm toast: ${recharmToasts}`);
+  // Vote-out duplicate: the ballot log entry first appears plain, then
+  // the death story is spliced into the same entry. That edit is the
+  // same notification — exactly one toast across both updates.
+  const voteLine = 'Bo was voted out (4 of 7 weighted votes). Yes: Ana. No: nobody.';
+  const voteLineWithStory = 'Bo was voted out (4 of 7 weighted votes). ' +
+    'A cold wind moved through the village the moment Bo fell. Yes: Ana. No: nobody.';
+  const voteToasts = [];
+  diffToasts(structuredClone(base),
+    { ...base, log: [{ text: voteLine }] }, (i, t) => voteToasts.push(t));
+  diffToasts({ ...base, log: [{ text: voteLine }] },
+    { ...base, log: [{ text: voteLineWithStory }] }, (i, t) => voteToasts.push(t));
+  assert.deepEqual(voteToasts, [voteLine],
+    `vote-out must toast exactly once, got ${JSON.stringify(voteToasts)}`);
   // No toasts across games / first state.
   const toasts = [];
   diffToasts(null, base, (i, t) => toasts.push(t));
