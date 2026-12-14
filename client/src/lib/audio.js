@@ -141,31 +141,27 @@ const SOUNDS = {
     noise(ctx, { dur: 0.25, gain: 0.45, freq: 900, q: 0.6, slideTo: 150 });
     tone(ctx, { freq: 160, slideTo: 60, type: 'triangle', dur: 0.4, gain: 0.16 });
   },
-  // Night falls: a deep subwoofer drop built to be felt on a TV sound
-  // system with a sub (Aman, 2026-12-13; strengthened same day — the
-  // first version wasn't strong enough). Main sub sine glides 58→29Hz
-  // with a slow swell and sustained hold at near-full scale, a
-  // sub-harmonic layer underneath it (36→18Hz, felt more than heard),
-  // a harmonic above for phone speakers, low rumble noise, and a
-  // distant owl once the drop settles. The master limiter keeps the
-  // stacked layers from clipping.
+  // Night falls: a deep subwoofer drop — low sine gliding down into
+  // rumble range with a long decay, a harmonic above it, low noise
+  // underneath, and a distant owl. Built to be felt on a TV sound
+  // system with a sub. This is the original #120 version: Aman tried
+  // a strengthened variant (#122) and liked this first one best, so
+  // it was reverted 2026-12-13.
   night(ctx) {
-    subTone(ctx, { freq: 58, slideTo: 29, dur: 4.2, gain: 0.9, attack: 0.45 });
-    subTone(ctx, { freq: 36, slideTo: 18, dur: 4.2, gain: 0.55, attack: 0.6 });
-    tone(ctx, { freq: 116, slideTo: 58, type: 'triangle', dur: 3.4, gain: 0.12 });
-    noise(ctx, { dur: 3.2, gain: 0.18, freq: 80, q: 0.7, slideTo: 40 });
-    tone(ctx, { freq: 392, start: 1.7, dur: 0.25, gain: 0.035 });
-    tone(ctx, { freq: 330, start: 2.15, dur: 0.4, gain: 0.035 });
+    tone(ctx, { freq: 72, slideTo: 34, type: 'sine', dur: 2.8, gain: 0.26 });
+    tone(ctx, { freq: 144, slideTo: 68, type: 'triangle', dur: 2.4, gain: 0.1 });
+    noise(ctx, { dur: 2.2, gain: 0.16, freq: 90, q: 0.7, slideTo: 45 });
+    tone(ctx, { freq: 392, start: 0.9, dur: 0.25, gain: 0.04 });
+    tone(ctx, { freq: 330, start: 1.35, dur: 0.4, gain: 0.04 });
   },
-  // Dawn: the opposite contour — a deep rising sweep starting in the
-  // subwoofer range (32Hz, strong low end) up into morning, a held
-  // 30Hz floor under the first half, then birdsong.
+  // Dawn: the opposite contour — a deep rising sweep out of the
+  // subwoofer range up into morning, then birdsong. (#120 version,
+  // reverted from the #122 strengthening at Aman's request.)
   dawn(ctx) {
-    subTone(ctx, { freq: 32, slideTo: 196, dur: 3.2, gain: 0.85, attack: 0.3 });
-    subTone(ctx, { freq: 30, dur: 2.2, gain: 0.5, attack: 0.25 });
-    tone(ctx, { freq: 64, slideTo: 392, type: 'triangle', dur: 3.2, gain: 0.1 });
+    tone(ctx, { freq: 46, slideTo: 196, type: 'sine', dur: 2.2, gain: 0.22 });
+    tone(ctx, { freq: 92, slideTo: 392, type: 'triangle', dur: 2.2, gain: 0.08 });
     [880, 1175, 988, 1319, 1175].forEach((freq, i) =>
-      tone(ctx, { freq, slideTo: freq * 1.2, start: 1.6 + i * 0.14, dur: 0.16, gain: 0.06 }));
+      tone(ctx, { freq, slideTo: freq * 1.2, start: 1.1 + i * 0.14, dur: 0.16, gain: 0.06 }));
   },
   bear(ctx) {
     noise(ctx, { dur: 0.9, gain: 0.3, freq: 160, q: 2, slideTo: 90 });
@@ -272,7 +268,7 @@ document.addEventListener('pointerdown', () => { if (soundOn()) ensureAudio(); }
 // Approximate audible length of each effect (seconds), for sequencing
 // SFX against narrator speech so they never overlap.
 export const SOUND_DURATIONS = {
-  deal: 0.9, nominate: 0.6, shot: 0.5, night: 4.2, dawn: 3.4,
+  deal: 0.9, nominate: 0.6, shot: 0.5, night: 2.9, dawn: 2.3,
   bear: 1.0, 'vote-start': 0.6, 'vote-out': 0.8, 'vote-survived': 0.6,
   'guardian-save': 0.9, prince: 0.8,
   'win-werewolves': 4.4, 'win-whitewolf': 3.6, 'win-villagers': 3.8,
