@@ -254,10 +254,8 @@ h3 { margin-bottom: 7px; font-size: 20px; }
 .deck-fan { display: flex; align-items: center; padding-left: 7px; }
 .deck-back { display: grid; place-items: center; width: 28px; height: 40px; margin-left: -7px; border: 1px solid rgba(230,199,131,.65); border-radius: 5px; background: repeating-linear-gradient(45deg, #3a4b3e 0 3px, #26392f 3px 6px); color: var(--gold); font-size: 12px; box-shadow: 0 3px 5px rgba(0,0,0,.25); }
 .player-list { display: grid; gap: 9px; margin-top: 14px; }
-.round-table { position: relative; width: min(100%, 360px); aspect-ratio: 1; margin: 34px auto 0; }
+.round-table { position: relative; width: min(100%, 360px); aspect-ratio: 1; margin: 12px auto 0; }
 .round-table-top { position: absolute; inset: 13%; border-radius: 50%; border: 1px solid rgba(230,199,131,.35); background: radial-gradient(circle, rgba(230,199,131,.10), rgba(255,255,255,.02) 70%); }
-.narrator-marker { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); z-index: 2; display: grid; justify-items: center; gap: 1px; color: var(--gold); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; text-align: center; pointer-events: none; }
-.narrator-marker small { color: var(--muted); font-size: 10px; letter-spacing: 0; text-transform: none; }
 .table-seat { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 0; min-width: 58px; max-width: 84px; padding: 6px 8px; border: 1px solid rgba(239,230,206,.25); border-radius: 14px; background: var(--input-bg); color: var(--cream); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; z-index: 1; }
 .table-seat:disabled { cursor: default; opacity: 1; }
 .table-seat.dragging { cursor: grabbing; z-index: 3; border-color: var(--gold); box-shadow: 0 8px 24px rgba(0,0,0,.45); }

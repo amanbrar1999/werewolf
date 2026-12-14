@@ -765,3 +765,13 @@ test('client', 'kokoro name narrator: splice templates, fragments, voices, fallb
   assert.doesNotMatch(worker, /webgpu/);
   assert.match(app, /ww_reloaded_for/);
 });
+
+test('client', 'round table has no narrator marker (narrator can be anyone/TV)', async () => {
+  const fs = require('node:fs');
+  const src = fs.readFileSync(path.join(__dirname,
+    '../../../client/src/components/RoundTable.jsx'), 'utf8');
+  assert.ok(!src.includes('narrator-marker'), 'narrator marker still rendered');
+  assert.ok(!/narrator at the top/i.test(src), 'footnote still places narrator');
+  // Seats evenly spaced from 12 o'clock, no half-step narrator offset.
+  assert.match(src, /\(i \/ Math\.max\(n, 1\)\)/);
+});
