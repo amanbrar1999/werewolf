@@ -23,6 +23,48 @@ export function ensureAudio() {
   return audioContext;
 }
 
+// Master limiter: catches peaks from the loud sub layers below so the
+// TV amp / phone speaker never clips. Threshold is high (-3dB) so
+// ordinary effects pass through untouched and only the transition
+// swells get reined in.
+let masterNode = null;
+function master(ctx) {
+  if (!masterNode) {
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.001;
+    limiter.release.value = 0.12;
+    limiter.connect(ctx.destination);
+    masterNode = limiter;
+  }
+  return masterNode;
+}
+
+// Subwoofer layer: a pure sine with a slow swell-in, a sustained hold,
+// and a long release — unlike tone()'s fast exponential decay, which
+// dies before a sub can really engage. `gain` is the true peak (no
+// 1.9x scaling / 0.5 cap), so callers stage it against the limiter.
+// On phone speakers this layer is mostly inaudible, which is fine:
+// the harmonic layer above it carries the cue there.
+function subTone(ctx, { freq, slideTo, start = 0, dur = 3, gain = 0.8, attack = 0.4 }) {
+  const t0 = ctx.currentTime + start;
+  const osc = ctx.createOscillator();
+  const amp = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  amp.gain.setValueAtTime(0, t0);
+  amp.gain.linearRampToValueAtTime(gain, t0 + attack);
+  // Hold near peak through the middle, then release over the last 40%.
+  amp.gain.setValueAtTime(gain, t0 + dur * 0.6);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(amp).connect(master(ctx));
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.05);
+}
+
 // One oscillator note with a soft envelope. `slideTo` glides the pitch.
 function tone(ctx, { freq, slideTo, type = 'sine', start = 0, dur = 0.3, gain = 0.15 }) {
   const t0 = ctx.currentTime + start;
@@ -34,7 +76,7 @@ function tone(ctx, { freq, slideTo, type = 'sine', start = 0, dur = 0.3, gain = 
   amp.gain.setValueAtTime(0, t0);
   amp.gain.linearRampToValueAtTime(Math.min(gain * 1.9, 0.5), t0 + 0.03);
   amp.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  osc.connect(amp).connect(ctx.destination);
+  osc.connect(amp).connect(master(ctx));
   osc.start(t0);
   osc.stop(t0 + dur + 0.05);
 }
@@ -55,7 +97,7 @@ function noise(ctx, { start = 0, dur = 0.3, gain = 0.2, freq = 400, q = 1, slide
   const amp = ctx.createGain();
   amp.gain.setValueAtTime(Math.min(gain * 1.6, 0.6), t0);
   amp.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  source.connect(filter).connect(amp).connect(ctx.destination);
+  source.connect(filter).connect(amp).connect(master(ctx));
   source.start(t0);
 }
 
@@ -83,24 +125,31 @@ const SOUNDS = {
     noise(ctx, { dur: 0.25, gain: 0.45, freq: 900, q: 0.6, slideTo: 150 });
     tone(ctx, { freq: 160, slideTo: 60, type: 'triangle', dur: 0.4, gain: 0.16 });
   },
-  // Night falls: a deep subwoofer drop — low sine gliding down into
-  // rumble range with a long decay, a harmonic above it, low noise
-  // underneath, and a distant owl. Built to be felt on a TV sound
-  // system with a sub (Aman, 2026-12-13).
+  // Night falls: a deep subwoofer drop built to be felt on a TV sound
+  // system with a sub (Aman, 2026-12-13; strengthened same day — the
+  // first version wasn't strong enough). Main sub sine glides 58→29Hz
+  // with a slow swell and sustained hold at near-full scale, a
+  // sub-harmonic layer underneath it (36→18Hz, felt more than heard),
+  // a harmonic above for phone speakers, low rumble noise, and a
+  // distant owl once the drop settles. The master limiter keeps the
+  // stacked layers from clipping.
   night(ctx) {
-    tone(ctx, { freq: 72, slideTo: 34, type: 'sine', dur: 2.8, gain: 0.26 });
-    tone(ctx, { freq: 144, slideTo: 68, type: 'triangle', dur: 2.4, gain: 0.1 });
-    noise(ctx, { dur: 2.2, gain: 0.16, freq: 90, q: 0.7, slideTo: 45 });
-    tone(ctx, { freq: 392, start: 0.9, dur: 0.25, gain: 0.04 });
-    tone(ctx, { freq: 330, start: 1.35, dur: 0.4, gain: 0.04 });
+    subTone(ctx, { freq: 58, slideTo: 29, dur: 4.2, gain: 0.9, attack: 0.45 });
+    subTone(ctx, { freq: 36, slideTo: 18, dur: 4.2, gain: 0.55, attack: 0.6 });
+    tone(ctx, { freq: 116, slideTo: 58, type: 'triangle', dur: 3.4, gain: 0.12 });
+    noise(ctx, { dur: 3.2, gain: 0.18, freq: 80, q: 0.7, slideTo: 40 });
+    tone(ctx, { freq: 392, start: 1.7, dur: 0.25, gain: 0.035 });
+    tone(ctx, { freq: 330, start: 2.15, dur: 0.4, gain: 0.035 });
   },
-  // Dawn: the opposite contour — a deep rising sweep out of the
-  // subwoofer range up into morning, then birdsong.
+  // Dawn: the opposite contour — a deep rising sweep starting in the
+  // subwoofer range (32Hz, strong low end) up into morning, a held
+  // 30Hz floor under the first half, then birdsong.
   dawn(ctx) {
-    tone(ctx, { freq: 46, slideTo: 196, type: 'sine', dur: 2.2, gain: 0.22 });
-    tone(ctx, { freq: 92, slideTo: 392, type: 'triangle', dur: 2.2, gain: 0.08 });
+    subTone(ctx, { freq: 32, slideTo: 196, dur: 3.2, gain: 0.85, attack: 0.3 });
+    subTone(ctx, { freq: 30, dur: 2.2, gain: 0.5, attack: 0.25 });
+    tone(ctx, { freq: 64, slideTo: 392, type: 'triangle', dur: 3.2, gain: 0.1 });
     [880, 1175, 988, 1319, 1175].forEach((freq, i) =>
-      tone(ctx, { freq, slideTo: freq * 1.2, start: 1.1 + i * 0.14, dur: 0.16, gain: 0.06 }));
+      tone(ctx, { freq, slideTo: freq * 1.2, start: 1.6 + i * 0.14, dur: 0.16, gain: 0.06 }));
   },
   bear(ctx) {
     noise(ctx, { dur: 0.9, gain: 0.3, freq: 160, q: 2, slideTo: 90 });
