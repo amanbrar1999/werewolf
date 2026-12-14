@@ -11,16 +11,21 @@ Harbor"). The choice is per-device (`localStorage` key
 Dynamic sentences with player names fall back to device
 text-to-speech, sentence by sentence, steered to an en-IN device voice
 when the Indian narrator is selected (`client/src/lib/narrator.js`).
+Death stories are the exception: they are spoken in pronoun form
+("They were walking to Nepal...") as full clips in both voices, so a
+story never reverts to device dictation; the announcement before it
+names the victim and the public log keeps the name form
+(`spokenDeathStory` in `server/deathStories.js`).
 
 - Clips: packed base64 in `client/public/narrator-clips.json`
-  (Southern, ~2.3MB) and `client/public/narrator-clips-indian.json`
-  (Indian, ~2.2MB), with identical clip keys (copied to `public/` by
+  (Southern, ~3.7MB) and `client/public/narrator-clips-indian.json`
+  (Indian, ~3.5MB), with identical clip keys (copied to `public/` by
   the Vite build; commit both). Packed because the GitHub connector
   cannot push binary files.
 - Manifest: `client/src/lib/narratorClips.js` maps exact line text to
   file. Covers every power wake/sleep line in pun and vanilla name
   modes, wolves/Masons/Pied Piper steps, night-falls, Hunter prompt,
-  dawn segments, win announcements, and the night-step reminder lines
+  dawn segments, win announcements, every death story's spoken pronoun form, and the night-step reminder lines
   spoken every 30s while a step is still open (`reminder` in
   `server/powers.js` + `STEP_REMINDERS`; `REMINDER_MS` overrides),
   and the "Awaiting votes." prefix of the vote-stall reminder (the

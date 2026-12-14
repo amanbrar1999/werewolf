@@ -343,7 +343,10 @@ test('deaths', 'narrator announces daytime kills with victim and public cause', 
   const at = lines.findIndex(x => /P3 was killed by the Cutthroat\./.test(x));
   assert.equal(lines.filter(x => /P3 was killed by the Cutthroat\./.test(x)).length, 1,
     'day kill announced more than once');
-  assert.match(lines[at + 1] || '', /P3/, 'death story did not follow the announcement');
+  // The story follows in spoken pronoun form (voice clip, no name).
+  const { DEATH_STORIES, spokenDeathStory } = require('../../../server/deathStories');
+  assert.ok(DEATH_STORIES.map(spokenDeathStory).includes(lines[at + 1]),
+    `death story did not follow the announcement: ${lines[at + 1]}`);
   g.assertNoViolations();
 
   // Vishvegas spin death.
