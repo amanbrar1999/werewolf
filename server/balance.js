@@ -10,30 +10,65 @@
 // These are house numbers, tuned by feel — adjust freely.
 const { POWERS } = require('./powers');
 
+// Allegiance anchors match Ultimate Werewolf's printed values
+// (werewolf -6, villager +1, mason +2); the rest are audited against
+// this game's mechanics (Dec 14 audit, Aman: Knight at [3,0] looked
+// wrong, so every weight was re-checked). Minion knows the pack and
+// counts for parity but has no kill and reads not-wolf: -4, not the
+// official -6. Piper charms two a night toward a solo win: -3.
 const ALLEGIANCE_WEIGHTS = {
-  werewolf: -6, villager: 1, mason: 2, minion: -3, tanner: -1, piedpiper: -2,
+  werewolf: -6, villager: 1, mason: 2, minion: -4, tanner: -1, piedpiper: -3,
 };
 
-// [on a villager-side card, on a werewolf card]. Minion counts as
-// wolf-side at 70% (wins with wolves, no pack kill); Tanner is chaos
-// (~0); Mason is villager-side; the Pied Piper never gets a power.
+// [on a villager-side card, on a werewolf card], incremental over a
+// plain card of that allegiance. Minion counts as wolf-side at 70%
+// (wins with wolves, no pack kill); Tanner is chaos (~0); Mason is
+// villager-side; the Pied Piper never gets a power.
+//
+// Tier guide: 5-6 = game-defining (repeated exact info, guaranteed
+// wolf death, conversion); 3-4 = strong (extra kill/save, nightly
+// block); 1-2 = modest or conditional; <=0 = handicap/chaos.
+// Detector powers are worth far less on a wolf: the pack already
+// knows who the wolves are, so a binary reading mostly confirms
+// non-wolves. Powers that only trigger off the pack kill (Knight,
+// Tough Girl, Bodyguard) are inert on a wolf — the pack won't eat
+// its own — hence wolf-side 0, which is correct, not a display bug.
 const POWER_WEIGHTS = {
-  seer: [6, -4], seedhir: [5, -3], fox: [4, -3], bear: [3, -2],
-  soothsayer: [2, -1], nightsoothsayer: [3, -2], witch: [5, -5],
-  bodyguard: [4, -1], silencer: [3, -4], hunter: [3, -3], raven: [2, -3],
-  cupid: [1, -1], vyshnanator: [3, -3], terrorist: [1, -3],
-  binibro: [-1, -1], vishvampire: [3, -4], binillionaire: [2, -3],
-  cutthroat: [3, -3], toughgirl: [3, -1], knight: [3, 0],
-  prince: [2, -2], promisedprince: [1, 1], // revealing a wolf helps the village
+  // Information: Seer +6 matches the official ~+7 total card.
+  seer: [6, -2], seedhir: [5, -2],
+  fox: [3, -1], // coarse trio, spends itself on a miss
+  bear: [2, 1], // growl is public info: helps the village either way
+  soothsayer: [2, 0], nightsoothsayer: [2, -1], // one pair reading
+  medium: [2, 0], // villager-only; dead gestures are lossy info
+  // Kills / saves / blocks.
+  witch: [4, -4], // one potion here (blanket save OR kill), not both
+  knight: [5, 0], // wolf-killed => nearest wolf certainly dies
+  hunter: [3, -3], cutthroat: [3, -3], silversmith: [3, 0],
+  bodyguard: [3, 0], guardianangel: [3, 0], diseased: [3, 0],
+  silencer: [3, -4], vishvampire: [2, -3], distractor: [3, 0],
+  toughgirl: [2, 0], // delays the death a night; she still dies
+  // Vote manipulation.
+  raven: [2, -2], binillionaire: [2, -3],
+  prince: [2, -3], // a wolf surviving the hang wastes the day
+  promisedprince: [2, 1], // allegiance reveal: confirmed villager,
+  //                          or a publicly outed wolf
   villageidiot: [-1, 2], // a wolf forced to vote yes can hang a wolf
   pacifist: [-2, 2], // a wolf forced to vote no cannot help hang a villager
-  angel: [-1, -1], diseased: [3, 0],
-  // Villager-only powers (second number never used).
-  distractor: [4, 0], shyamster: [1, 0], lycan: [-2, 0], cursed: [-2, 0],
-  medium: [3, 0], guardianangel: [3, 0], silversmith: [3, 0],
+  // Chaos / conditional / copy.
+  vyshnanator: [3, -3], // worth roughly the average power it copies
+  cupid: [-1, -2], // blind lovers usually cost the village a body;
+  //                   a wolf Cupid can shield a packmate with one
+  terrorist: [0, -3], // villager-side neighbours are usually villagers
+  binibro: [-1, -1], angel: [-1, -1],
+  // Villager-only handicaps (second number never used). Lycan -2 is
+  // the official -1 card minus the +1 villager it replaces.
+  shyamster: [1, 0], lycan: [-2, 0], cursed: [-3, 0],
   villagedrunk: [-2, 0],
-  // Werewolf-only powers (first number never used).
-  vytlingwolf: [0, -4], whitewolf: [0, -2], kamikazewolf: [0, -3],
+  // Werewolf-only (first number never used). White Wolf is POSITIVE:
+  // it kills wolves, so vs a plain wolf it weakens the pack (official
+  // Lone Wolf -5 vs Werewolf -6); the solo-win threat only claws
+  // part of that back.
+  vytlingwolf: [0, -4], whitewolf: [0, 1], kamikazewolf: [0, -2],
   alphawolf: [0, -5],
 };
 
@@ -75,7 +110,7 @@ function deckBalance(settings, count) {
   }
   const total = Math.round((allegiance + powerTotal) * 10) / 10;
   return { total, allegiance, powers: Math.round(powerTotal * 10) / 10,
-    powerWeights: powers,
+    powerWeights: powers, sideWeights: POWER_WEIGHTS,
     label: Math.abs(total) <= 2 ? 'Balanced'
       : total > 0 ? 'Village-favored' : 'Wolf-favored' };
 }

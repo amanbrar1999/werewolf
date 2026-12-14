@@ -162,6 +162,13 @@ test('deal', 'balance weights: power weight depends on allegiance it can land on
   const b = deckBalance({ werewolves: 2, powers: { lycan: 1, alphawolf: 1 } }, 8);
   assert.equal(b.powerWeights.lycan, -2);
   assert.equal(b.powerWeights.alphawolf, -5);
+  // Both side weights are exposed for the lobby chips; Knight is
+  // +5 villager-side / 0 wolf-side (inert on a wolf), expected +3.8
+  // in an 8-player / 2-wolf deck — never displayed as 0.
+  assert.deepEqual(b.sideWeights.knight, [5, 0]);
+  assert.deepEqual(b.sideWeights.seer, [6, -2]);
+  const k = deckBalance({ werewolves: 2, powers: { knight: 1 } }, 8);
+  assert.equal(k.powerWeights.knight, 3.8);
   // Balance is in the seated view, never the TV spectator payload.
   const g = lobbyGame(8);
   assert.ok(g.view(g.room, g.player('P1')).balance.total !== undefined);
