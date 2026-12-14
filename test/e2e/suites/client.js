@@ -476,6 +476,40 @@ test('client', 'night theme applies in night phase only, reverts otherwise', asy
   assert.match(app, /applyPhaseTheme\(S\?\.phase, document\.documentElement\)/);
 });
 
+test('client', 'win screen faction colors map every winner, over phase only', async () => {
+  const { winnerFaction, applyWinTheme, WIN_FACTIONS } = await lib('theme.js');
+  assert.equal(winnerFaction('Werewolves win'), 'werewolves');
+  assert.equal(winnerFaction('Villagers win'), 'villagers');
+  assert.equal(winnerFaction('Binil the Tanner wins'), 'tanner');
+  assert.equal(winnerFaction('Tanner wins'), 'tanner');
+  assert.equal(winnerFaction('Pied Piper wins'), 'piedpiper');
+  assert.equal(winnerFaction('Lovers win'), 'lovers');
+  assert.equal(winnerFaction('Sara the Angel wins'), 'angel');
+  assert.equal(winnerFaction('White Wolf wins'), 'whitewolf');
+  assert.equal(winnerFaction('Draw — everyone died'), 'draw');
+  assert.equal(winnerFaction('Game ended by the party leader'), null);
+  assert.equal(winnerFaction(null), null);
+  const classes = new Set();
+  const root = { dataset: {}, classes,
+    classList: { toggle: (cls, on) => on ? classes.add(cls) : classes.delete(cls) } };
+  assert.equal(applyWinTheme('over', 'Werewolves win', root), 'werewolves');
+  assert.ok(classes.has('win-werewolves'));
+  assert.equal(applyWinTheme('over', 'Villagers win', root), 'villagers');
+  assert.ok(classes.has('win-villagers') && !classes.has('win-werewolves'),
+    'previous faction class must clear');
+  assert.equal(applyWinTheme('lobby', 'Villagers win', root), null);
+  assert.ok(![...classes].some(c => c.startsWith('win-')),
+    'win theme must clear on restart');
+  const fs = require('node:fs');
+  const css = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/styles.css'), 'utf8');
+  for (const f of WIN_FACTIONS)
+    assert.match(css, new RegExp(`html\\.win-${f} \\{`), `no CSS for win-${f}`);
+  const app = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
+  assert.match(app, /applyWinTheme\(S\?\.phase, S\?\.winner, document\.documentElement\)/);
+});
+
 test('client', 'seedhir vanilla name is Double Seer everywhere', async () => {
   const { VANILLA_NAMES, roleNameFor, applyVanillaText } = await lib('names.js');
   const { roleInfo } = await lib('cards.js');

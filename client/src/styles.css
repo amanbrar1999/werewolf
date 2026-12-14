@@ -616,3 +616,114 @@ html.is-tv.is-tv-day .tv .sound-settings summary {
 html.is-tv.is-tv-day .tv .segmented { background: rgba(96, 84, 40, .12); border-color: rgba(96, 84, 40, .35); }
 html.is-tv.is-tv-day .tv .segmented-option { color: var(--cream); }
 html.is-tv.is-tv-day .tv .segmented-option.selected { background: #e6c783; color: #192019; }
+
+/* Win-screen faction colors (Aman, Dec 13): at game over every
+   screen — player phones and TV — takes the winning faction's card
+   color. Dark factions keep cream text; light card colors (Tanner
+   beige, Angel gold-cream, White Wolf silver) flip to dark ink. */
+html[class*="win-"] body::after { opacity: 0; }
+html.win-werewolves {
+  --night: #3d0b0b; --panel: rgba(74, 18, 16, .88); --panel-edge: rgba(246, 190, 170, .28);
+  --cream: #fbe9dd; --muted: #e0b3a4; --moss: #f0c4ae; --gold: #ffb59d;
+  --drawer: #4a1210; --toast-bg: #571a16; --input-bg: rgba(20, 4, 4, .4);
+  background: var(--night); color: var(--cream);
+}
+html.win-werewolves body::before {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(214, 69, 55, .55), transparent 58%),
+    radial-gradient(ellipse at 100% 42%, rgba(150, 35, 30, .4), transparent 42%),
+    linear-gradient(160deg, #571211 0%, #380909 60%, #4a0f0d 100%);
+}
+html.win-villagers {
+  --night: #0d2138; --panel: rgba(20, 48, 78, .88); --panel-edge: rgba(170, 205, 240, .3);
+  --cream: #e8f2fb; --muted: #a9c4dd; --moss: #bcd6ee; --gold: #a8d2f5;
+  --drawer: #14304e; --toast-bg: #1a3a5c; --input-bg: rgba(4, 14, 26, .4);
+  background: var(--night); color: var(--cream);
+}
+html.win-villagers body::before {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(70, 140, 210, .5), transparent 58%),
+    radial-gradient(ellipse at 100% 42%, rgba(40, 95, 160, .38), transparent 42%),
+    linear-gradient(160deg, #16365a 0%, #0b1e33 60%, #123050 100%);
+}
+html.win-tanner {
+  color-scheme: light;
+  --night: #e9d6c0; --panel: rgba(255, 248, 238, .85); --panel-edge: rgba(122, 90, 62, .35);
+  --cream: #3a2a1c; --muted: #6d5741; --moss: #7a5a3e; --gold: #8a5a24;
+  --drawer: #fff8ee; --toast-bg: #fdf1e0; --input-bg: rgba(255, 255, 255, .6);
+  background: var(--night); color: var(--cream);
+}
+html.win-tanner body::before {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(232, 190, 150, .8), transparent 58%),
+    linear-gradient(160deg, #f4e4cf 0%, #e9d2b6 60%, #e2c6a4 100%);
+}
+html.win-piedpiper {
+  --night: #07332d; --panel: rgba(10, 66, 58, .88); --panel-edge: rgba(140, 230, 210, .32);
+  --cream: #e2f7f0; --muted: #9fd3c6; --moss: #b5e0d6; --gold: #7fe3c8;
+  --drawer: #0a423a; --toast-bg: #0d4f45; --input-bg: rgba(2, 20, 17, .4);
+  background: var(--night); color: var(--cream);
+}
+html.win-piedpiper body::before {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(35, 180, 155, .5), transparent 58%),
+    radial-gradient(ellipse at 100% 42%, rgba(20, 130, 115, .4), transparent 42%),
+    linear-gradient(160deg, #0d4f45 0%, #062b26 60%, #0a423a 100%);
+}
+html.win-lovers {
+  --night: #3d1220; --panel: rgba(78, 24, 42, .88); --panel-edge: rgba(246, 190, 205, .3);
+  --cream: #fdeef2; --muted: #e3b7c2; --moss: #f3cdd6; --gold: #ffb3c6;
+  --drawer: #4e182a; --toast-bg: #5c1e33; --input-bg: rgba(24, 6, 12, .4);
+  background: var(--night); color: var(--cream);
+}
+html.win-lovers body::before {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(215, 90, 130, .5), transparent 58%),
+    linear-gradient(160deg, #571a30 0%, #340d1b 60%, #4a1626 100%);
+}
+html.win-angel {
+  color-scheme: light;
+  --night: #f2e6c8; --panel: rgba(255, 252, 240, .85); --panel-edge: rgba(140, 110, 45, .35);
+  --cream: #3d3319; --muted: #71653f; --moss: #7d6c35; --gold: #8a6420;
+  --drawer: #fffcf0; --toast-bg: #fdf6dd; --input-bg: rgba(255, 255, 255, .6);
+  background: var(--night); color: var(--cream);
+}
+html.win-angel body::before {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(250, 220, 140, .9), transparent 58%),
+    linear-gradient(160deg, #faf0d2 0%, #f2e2b8 60%, #ecd9a3 100%);
+}
+html.win-whitewolf {
+  color-scheme: light;
+  --night: #e3ded2; --panel: rgba(252, 250, 244, .85); --panel-edge: rgba(105, 98, 82, .35);
+  --cream: #2e2a22; --muted: #625c4e; --moss: #6b6350; --gold: #7a6a45;
+  --drawer: #fcfaf4; --toast-bg: #f6f2e6; --input-bg: rgba(255, 255, 255, .6);
+  background: var(--night); color: var(--cream);
+}
+html.win-whitewolf body::before {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(255, 252, 240, .9), transparent 58%),
+    linear-gradient(160deg, #efeadd 0%, #e0d9c8 60%, #d3cab6 100%);
+}
+html.win-draw {
+  --night: #232323; --panel: rgba(52, 52, 52, .88); --panel-edge: rgba(220, 220, 220, .25);
+  --cream: #f0f0f0; --muted: #b8b8b8; --moss: #cccccc; --gold: #d8d8d8;
+  --drawer: #343434; --toast-bg: #3d3d3d; --input-bg: rgba(10, 10, 10, .4);
+  background: var(--night); color: var(--cream);
+}
+html.win-draw body::before {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(160, 160, 160, .35), transparent 58%),
+    linear-gradient(160deg, #333333 0%, #1c1c1c 60%, #2a2a2a 100%);
+}
+/* Light win themes: darken accent text/chips for contrast. */
+html.win-tanner .summary-death.wolf, html.win-angel .summary-death.wolf,
+html.win-whitewolf .summary-death.wolf { color: #9c2f1d; }
+html.win-tanner .ballot-chip.yes, html.win-angel .ballot-chip.yes,
+html.win-whitewolf .ballot-chip.yes { background: rgba(46,125,70,.18); color: #1e5c33; }
+html.win-tanner .ballot-chip.no, html.win-angel .ballot-chip.no,
+html.win-whitewolf .ballot-chip.no { background: rgba(140,50,38,.16); color: #8c2f1e; }
+html.win-tanner .tv-player, html.win-angel .tv-player, html.win-whitewolf .tv-player,
+html.win-tanner .button, html.win-angel .button, html.win-whitewolf .button {
+  background: rgba(255,255,255,.45); color: var(--cream);
+}
