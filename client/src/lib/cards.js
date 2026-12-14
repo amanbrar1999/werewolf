@@ -4,7 +4,7 @@ export const roleInfo = {
   villager: { name: 'Villager', kind: 'villager', caption: 'Find the wolves before night falls.', type: 'ALLEGIANCE' },
   tanner: { name: 'Tanner', kind: 'tanner', caption: 'Win only if the village votes you out.', type: 'ALLEGIANCE' },
   minion: { name: 'Minion', kind: 'minion', caption: 'You know who the werewolves are. They don’t know you. Win with the werewolves.', type: 'ALLEGIANCE' },
-  vyshnanator: { name: 'Vyshnanator', kind: 'vyshnanator', caption: 'First night, copy another player\'s power card and gain it for the rest of the game.', type: 'POWER' },
+  vyshnanator: { name: 'Vyshnanator', kind: 'vyshnanator', caption: 'First night, copy another player\'s power card. The copy wakes on the second night — you do not act with it on the copy night — and is yours for the rest of the game.', type: 'POWER' },
   terrorist: { name: 'Terrorist', kind: 'terrorist', caption: 'When you die by any means, both players sitting beside you die in the explosion.', type: 'POWER' },
   binibro: { name: 'Vishvegas', kind: 'binibro', caption: 'Once per game during the day, spin the wheel: a random living player dies. It could be you.', type: 'POWER' },
   vishvampire: { name: 'Vampire', kind: 'vishvampire', caption: 'Each night, drain a player: their power does not work tonight, and you learn what it is.', type: 'POWER' },

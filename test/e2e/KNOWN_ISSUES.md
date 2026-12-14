@@ -208,7 +208,8 @@ possible) — consistent with "both act", confirm for Witch.
 - Bribe-then-no: denominator inflates by 2 with no yes bonus (ballot
   counts as three either way); display matches the server math.
 - Copying once-per-game powers grants a second charge (consistent with
-  both-act); copy Cupid can overwrite the original lovers pair.
+  both-act from night two; copy dormant on night one per Aman Dec 13);
+  copy Cupid can overwrite the original lovers pair on night two.
 - Drained Piper charm still works (allegiance, not a power).
 - Narrator session pref still overrides host-default in later games in
   the same tab (queue is now flushed on lobby/over).

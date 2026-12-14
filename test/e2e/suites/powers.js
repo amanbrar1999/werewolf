@@ -530,6 +530,11 @@ test('powers', 'guardian angel: heal works while guardian dead; copy assigns own
   const g2 = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
     seat('villager', 'guardianangel'), ...villagers(4)]);
   await g2.runNight({ wolfTarget: 'P7', copyTarget: 'P3' });
+  assert.equal(g2.player('P2').power, 'vyshnanator',
+    'copied Guardian Angel not dormant night one');
+  assert.equal(g2.player('P2').guardianWardId, null,
+    'copied Guardian Angel got a ward before night two');
+  await g2.runNight({ wolfTarget: 'P6' });
   assert.equal(g2.player('P2').power, 'guardianangel');
   assert.ok(g2.player('P2').guardianWardId, 'copied Guardian Angel got no ward');
   assert.notEqual(g2.player('P2').guardianWardId, g2.player('P2').id);

@@ -648,6 +648,17 @@ module.exports = function createEngine({ io, update }) {
     Object.assign(room, { phase: 'night', step: null, nomination: null, nominations: [], lastVote: null, picks: {},
       nightDeaths: [], nightSave: false, silencedId: null, silences: [], drainedId: null, drainedIds: [], distractions: [], protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
       nightNumber: (room.nightNumber || 0) + 1 });
+    // A Vyshnanator copy is dormant through night one and day one; the
+    // stolen power wakes when night two begins (Aman, Dec 13).
+    if (room.nightNumber >= 2) {
+      for (const p of room.players) {
+        if (p.isVyshnanator && p.power === 'vyshnanator' &&
+            p.vyshnanated && p.vyshnanated !== 'none') {
+          p.power = p.vyshnanated;
+          recordSecret(room, `Night ${room.nightNumber}: Vyshnanator ${p.name}'s copied ${p.power} power wakes.`);
+        }
+      }
+    }
     assignGuardianWards(room);
     recordPublicEvent(room, `Night ${room.nightNumber} begins.`);
     update(room);
@@ -725,8 +736,12 @@ module.exports = function createEngine({ io, update }) {
       // Last step of the night, after the Pied Piper. Called every night
       // the Silversmith is in the deck — bullet live, spent, lost with a
       // dead holder, or never given — so the call leaks nothing.
+      // A bullet received tonight cannot be fired tonight (earliest
+      // the next night), so on the grant night nobody is awake for
+      // this step — it still gets its full sampled pause.
       const awake = living(room).some(p => !isDrained(room, p) &&
-        room.silverBullets?.some(b => !b.spent && b.holderId === p.id));
+        room.silverBullets?.some(b => !b.spent && b.holderId === p.id &&
+          (b.givenNight ?? 0) < room.nightNumber));
       recordSecret(room, `Night ${room.nightNumber}: Silver bullet holder was called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
       await runStep(room, 'silverbullet',
         'Silver bullet holder, open your eyes.',

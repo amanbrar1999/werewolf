@@ -47,6 +47,9 @@ test('known-issues', 'KI-6 copied white wolf: restricted for villager, pack visi
     const g2 = Game.create([seat('werewolf', 'vyshnanator'), seat('werewolf', 'whitewolf'),
       ...villagers(6)]);
     await g2.runNight({ wolfTarget: 'P7', copyTarget: 'P2', whiteWolf: 'spare' });
+    assert.equal(g2.player('P1').vyshnanated, 'whitewolf');
+    assert.equal(g2.player('P1').power, 'vyshnanator', 'copy not dormant night one');
+    await g2.runNight({ wolfTarget: 'P8', whiteWolf: 'spare' });
     assert.equal(g2.player('P1').power, 'whitewolf');
     assert.deepEqual(g2.stateOf('P1').players.filter(p => p.wolf).map(p => p.name), ['P1', 'P2']);
     g.assertNoViolations(); g2.assertNoViolations();
@@ -146,7 +149,8 @@ test('known-issues', 'KI-14 copied power step hangs after original holder dies',
     const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
       seat('villager', 'raven'), ...villagers(5)]);
     await g.runNight({ wolfTarget: 'P7', copyTarget: 'P3', targets: { raven: 'P5' } });
-    assert.equal(g.player('P2').power, 'raven');
+    assert.equal(g.player('P2').vyshnanated, 'raven');
+    assert.equal(g.player('P2').power, 'vyshnanator', 'copy not dormant night one');
     await g.runNight({ wolfTarget: 'P3', targets: { raven: 'P6' } });
     assert.equal(g.room.phase, 'day');
     // Night 3: original Raven dead, copy alive.

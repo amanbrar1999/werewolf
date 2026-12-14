@@ -8,7 +8,9 @@ export function NightActions({ g, alive, others, findName }) {
   const { S } = g;
   const { me } = S;
   // At the Vyshnanator step, the Vyshnanator performs the stolen power's
-  // action; the original holder acts later at their own step.
+  // action (from night two — the copy is dormant on the copy night, so
+  // me.power is still 'vyshnanator' then and the Copy-complete panel
+  // below shows); the original holder acts later at their own step.
   const step = S.step === 'vyshnanator' && me.vyshnanated && me.power !== 'vyshnanator' && !me.drained
     ? me.power : S.step;
   const powerPick = id => act('power', { target: id });
@@ -18,7 +20,7 @@ export function NightActions({ g, alive, others, findName }) {
     if (isCopyHolderWaiting(me, S.step)) {
       return (
         <Panel eyebrow="Night · listen for your cue" title="The village is sleeping.">
-          <Notice icon="☾">You already used your copied power tonight.
+          <Notice icon="☾">{S.nightNumber > 1 ? 'You already used your copied power tonight.' : 'Your copied power wakes on the second night.'}
             Leave your phone face-up and listen for the next cue.</Notice>
         </Panel>
       );
@@ -85,7 +87,7 @@ export function NightActions({ g, alive, others, findName }) {
     if (step === 'vyshnanator' && me.power === 'vyshnanator') {
       return (
         <Panel eyebrow={`${g.roleName('vyshnanator')} · first night`} title="Choose someone to copy."
-          lede="You gain a copy of their power card for the rest of the game. If they have none, you get nothing.">
+          lede="You gain a copy of their power card for the rest of the game — but it only wakes on the second night, so you will not act with it tonight. If they have none, you get nothing.">
           <div className="choice-grid">
             {others.map(p => <ActionChoice key={p.id} player={p} onPick={powerPick} />)}
           </div>
@@ -135,10 +137,11 @@ export function NightActions({ g, alive, others, findName }) {
       );
     }
     if (step === 'silversmith' && me.power === 'silversmith') {
+      const copiedSmith = S.step === 'vyshnanator';
       if (me.powerActed || me.silversmithGiven)
-        return <SeenPanel g={g} eyebrow="Silversmith · first night" title="The bullet is given." seen={me.seen} />;
+        return <SeenPanel g={g} eyebrow={copiedSmith ? 'Silversmith · second night' : 'Silversmith · first night'} title="The bullet is given." seen={me.seen} />;
       return (
-        <Panel eyebrow="Silversmith · first night" title="Choose who receives the silver bullet."
+        <Panel eyebrow={copiedSmith ? 'Silversmith · second night' : 'Silversmith · first night'} title="Choose who receives the silver bullet."
           lede="Another player — not yourself. They will learn of it at dawn and may shoot one player from tomorrow night on, called last after the Pied Piper, or hold the bullet. If they die holding it, it is lost.">
           <div className="choice-grid">
             {others.map(p => <ActionChoice key={p.id} player={p} onPick={powerPick} />)}
@@ -294,8 +297,8 @@ export function NightActions({ g, alive, others, findName }) {
         pool={others} glyph="🎵" firstLabel="First:" changeLabel="Change first" />;
     }
     if (step === 'cupid' && me.power === 'cupid') {
-      return <TwoChoice g={g} eyebrow="Cupid · first night" title="Choose two lovers."
-        lede="If one lover dies, the other dies too. If they are the last two standing, they win together — whatever their allegiances. You may choose yourself."
+      return <TwoChoice g={g} eyebrow={S.step === 'vyshnanator' ? 'Cupid · second night' : 'Cupid · first night'} title="Choose two lovers."
+        lede={`${S.step === 'vyshnanator' ? 'Your copied Cupid power wakes tonight; your lovers replace any pair chosen on the first night. ' : ''}If one lover dies, the other dies too. If they are the last two standing, they win together — whatever their allegiances. You may choose yourself.`}
         pool={alive} glyph="💘" secondTitle="Choose the second lover." firstLabel="First lover:" changeLabel="Change first lover"
         noteFor={p => (p.id === me.id ? 'yourself' : '')} />;
     }
@@ -313,7 +316,8 @@ export function NightActions({ g, alive, others, findName }) {
     if ((step === 'soothsayer' && me.power === 'soothsayer') ||
         (step === 'nightsoothsayer' && me.power === 'nightsoothsayer')) {
       const eyebrow = me.power === 'nightsoothsayer'
-        ? 'Mentalist · once, any night' : 'Soothsayer · first night';
+        ? 'Mentalist · once, any night'
+        : S.step === 'vyshnanator' ? 'Soothsayer · second night' : 'Soothsayer · first night';
       if (me.powerActed)
         return <SeenPanel g={g} eyebrow={eyebrow} title="Your reading is clear." seen={me.seen} />;
       return <TwoChoice g={g} eyebrow={eyebrow} title="Choose two people."

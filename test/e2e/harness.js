@@ -303,7 +303,8 @@ class Game {
       if (step === 'vyshnanator' && !actor.isVyshnanator) {
         const target = plan.copyTarget || choose(actor, p => p !== actor);
         this.act(actor.name, 'power', { targetName: target });
-        // Same step: now perform the stolen action (or close eyes).
+        // Copy night: the stolen power is dormant until night two, so
+        // the copy just closes their eyes (stolenAction dones).
         await tick(2);
         if (room.step === 'vyshnanator') await this.stolenAction(actor, plan, choose);
         continue;
@@ -327,7 +328,9 @@ class Game {
 
   async stolenAction(actor, plan, choose) {
     const power = actor.power;
-    if (!power || POWERS[power]?.passive) { this.act(actor.name, 'done'); return; }
+    if (!power || power === 'vyshnanator' || POWERS[power]?.passive) {
+      this.act(actor.name, 'done'); return;
+    }
     await this.powerAction(actor, power, plan, choose, 'vyshnanator');
   }
 
