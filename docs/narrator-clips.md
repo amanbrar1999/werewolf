@@ -35,6 +35,13 @@ names the victim and the public log keeps the name form
   pauses advance the night, and the same clip plays for living or dead
   role holders.
 
+Pronunciation: pun names are generated from phonetic spellings so
+wake/close/reminder lines match — Vyshnanator is spoken from
+"Vyshna-nator" (Southern) / "Vishna-naytor" (Indian), Seedhir wake
+from "Seed-heer" (the manifest keys keep the real line text; only
+the TTS input differs). Regenerate all lines for a name together,
+never one in isolation, or the pronunciation drifts between them.
+
 ## Regenerating / adding a line
 
 ```sh
