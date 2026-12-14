@@ -1,8 +1,9 @@
 'use strict';
-// Death stories: one server-picked flavor story per WEREWOLF kill
-// only (Aman, Dec 13), in the public log and queued on the narrator
-// after the dawn announcement. Vote/day/other deaths: plain
-// announcement, no story anywhere.
+// Death stories: one server-picked flavor story per NIGHT death,
+// whatever the cause (Aman, Dec 13 playtest — a story-less silver
+// bullet kill leaked that the wolves didn't do it), in the public
+// log and queued on the narrator after the dawn announcement.
+// Vote/daytime deaths: plain announcement, no story anywhere.
 const assert = require('node:assert/strict');
 const { test } = require('../runner');
 const { Game, seat, villagers, tick } = require('../harness');
@@ -73,16 +74,72 @@ test('death-stories', 'dawn: story queued after the dawn announcement, in the pu
   g.assertNoViolations();
 });
 
-test('death-stories', 'multiple deaths at one dawn: story only for the werewolf victim', async () => {
+test('death-stories', 'multiple deaths at one dawn: every night victim gets a distinct story', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'witch'), ...villagers(6)]);
   await g.runNight({ wolfTarget: 'P5', witch: ['kill', 'P6'] });
   assert.deepEqual(g.deadNames().sort(), ['P5', 'P6']);
   const stories = storySays(g);
-  assert.equal(stories.length, 1,
-    `expected one story (werewolf kill only), says: ${JSON.stringify(g.saysOf('P1'))}`);
+  assert.equal(stories.length, 2,
+    `expected a story per night death (wolf + Witch), says: ${JSON.stringify(g.saysOf('P1'))}`);
+  assert.notEqual(stories[0], stories[1], 'same-dawn stories must be distinct');
   assert.ok(logStory(g, 'P5'), 'log missing the werewolf victim story');
-  assert.ok(!logStory(g, 'P6'), 'Witch victim must not get a story in the log');
+  assert.ok(logStory(g, 'P6'), 'log missing the Witch victim story');
   g.assertNoViolations();
+});
+
+test('death-stories', 'silver bullet night kill gets a story (reported leak)', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'silversmith'),
+    ...villagers(6)]);
+  await g.runNight({ wolfTarget: 'P7', targets: { silversmith: 'P3' },
+    silverBullet: 'hold' });
+  await g.runNight({ wolfTarget: 'P6', silverBullet: 'P5' });
+  assert.deepEqual(g.deadNames().sort(), ['P5', 'P6', 'P7']);
+  const stories = storySays(g);
+  assert.equal(stories.length, 3,
+    `expected a story per night death incl. silver bullet, says: ${JSON.stringify(g.saysOf('P1'))}`);
+  for (let i = 1; i < stories.length; i++)
+    assert.notEqual(stories[i], stories[i - 1], 'back-to-back repeat');
+  assert.ok(logStory(g, 'P5'), 'log missing the silver bullet victim story');
+  assert.ok(logStory(g, 'P6'), 'log missing the werewolf victim story');
+  assert.ok(!/silver bullet/i.test(publicLog(g)), 'shot must stay anonymous');
+  g.assertNoViolations();
+});
+
+test('death-stories', 'night chains: Hunter, Terrorist, and broken-heart deaths all get stories', async () => {
+  // Hunter killed by the wolves shoots P5: both night deaths storied.
+  const g = Game.create([seat('werewolf'), seat('villager', 'hunter'),
+    ...villagers(6)]);
+  await g.runNight({ wolfTarget: 'P2', hunterTarget: 'P5' });
+  assert.deepEqual(g.deadNames().sort(), ['P2', 'P5']);
+  assert.equal(storySays(g).length, 2,
+    `Hunter chain at night must be storied, says: ${JSON.stringify(g.saysOf('P1'))}`);
+  assert.ok(logStory(g, 'P2') && logStory(g, 'P5'),
+    'log missing a Hunter-chain story');
+  g.assertNoViolations();
+
+  // Terrorist killed by the wolves explodes on both neighbors.
+  const g2 = Game.create([seat('werewolf'), seat('villager'),
+    seat('villager', 'terrorist'), ...villagers(5)]);
+  await g2.runNight({ wolfTarget: 'P3' });
+  assert.deepEqual(g2.deadNames().sort(), ['P2', 'P3', 'P4']);
+  const stories2 = storySays(g2);
+  assert.equal(stories2.length, 3,
+    `explosion deaths at night must be storied, says: ${JSON.stringify(g2.saysOf('P1'))}`);
+  assert.equal(new Set(stories2).size, 3, 'same-dawn stories must be distinct');
+  for (const name of ['P2', 'P3', 'P4'])
+    assert.ok(logStory(g2, name), `log missing ${name}'s story`);
+  g2.assertNoViolations();
+
+  // Broken heart: wolf kills one lover, the other dies too.
+  const g3 = Game.create([seat('werewolf'), seat('villager', 'cupid'),
+    ...villagers(6)]);
+  await g3.runNight({ wolfTarget: 'P4', targets: { cupid: ['P3', 'P4'] } });
+  assert.deepEqual(g3.deadNames().sort(), ['P3', 'P4']);
+  assert.equal(storySays(g3).length, 2,
+    `broken-heart death at night must be storied, says: ${JSON.stringify(g3.saysOf('P1'))}`);
+  assert.ok(logStory(g3, 'P3') && logStory(g3, 'P4'),
+    'log missing a broken-heart story');
+  g3.assertNoViolations();
 });
 
 test('death-stories', 'vote elimination: announcement, no story in narration or ballot log', async () => {
@@ -96,6 +153,18 @@ test('death-stories', 'vote elimination: announcement, no story in narration or 
     `vote death must not get a story, says: ${JSON.stringify(says)}`);
   const voteEntry = g.stateOf('P1').log.find(entry => entry.vote);
   assert.ok(voteEntry && !logStory(g, 'P4'), 'ballot log entry must not carry a story');
+  g.assertNoViolations();
+});
+
+test('death-stories', 'daytime chain: voted-out Hunter shoots, neither death gets a story', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'hunter'),
+    ...villagers(6)], { phase: 'day', nightNumber: 1 });
+  await g.voteOut('P2'); // Hunter's shot defaults to P1 in the harness
+  assert.deepEqual(g.deadNames().sort(), ['P1', 'P2']);
+  assert.equal(storySays(g).length, 0,
+    `daytime chain must not get stories, says: ${JSON.stringify(g.saysOf('P1'))}`);
+  assert.ok(!logStory(g, 'P1') && !logStory(g, 'P2'),
+    'log must not pair stories with daytime chain deaths');
   g.assertNoViolations();
 });
 
