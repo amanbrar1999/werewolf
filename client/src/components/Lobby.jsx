@@ -3,6 +3,7 @@ import { roleInfo, cardIllustration } from '../lib/cards.js';
 import { act } from '../lib/socket.js';
 import { CardFace, Notice } from './primitives.jsx';
 import { PlayerList } from './PlayerList.jsx';
+import { RoundTable } from './RoundTable.jsx';
 import { Shell } from './Shell.jsx';
 
 function QtyControls({ id, amount, onChange, readOnly }) {
@@ -232,10 +233,11 @@ export function Lobby({ g }) {
             <div className="panel-head">
               <div><p className="eyebrow">Around the table</p><h3 className="panel-title">Seat order</h3>
                 <p>{me.host
-                  ? 'Arrange these seats to match your circle around the table.'
+                  ? 'Drag players around the round table to match your circle.'
                   : 'Seat numbers follow the circle around the table.'}</p></div>
               <span className="count-pill">{count} at the table</span>
             </div>
+            <RoundTable g={g} />
             <PlayerList g={g} showCards={false} seatControls={me.host} />
           </section>
         </aside>
