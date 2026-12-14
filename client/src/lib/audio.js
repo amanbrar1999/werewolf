@@ -107,6 +107,20 @@ function howl(ctx, base = 392, start = 0, gain = 0.12) {
   tone(ctx, { freq: base * 1.35, slideTo: base * 0.7, type: 'sawtooth', start: start + 1.6, dur: 0.8, gain: gain * 0.4 });
 }
 
+// A chord of soft brass-ish tones (triangle + quiet sawtooth octave).
+function chord(ctx, freqs, { start = 0, dur = 0.8, gain = 0.07 } = {}) {
+  for (const freq of freqs) {
+    tone(ctx, { freq, type: 'triangle', start, dur, gain });
+    tone(ctx, { freq: freq * 2, type: 'sawtooth', start, dur, gain: gain * 0.25 });
+  }
+}
+
+// Clown honk: a square blip with a pitch dip, like a squeeze horn.
+function honk(ctx, freq, start, dur = 0.22) {
+  tone(ctx, { freq, slideTo: freq * 0.82, type: 'square', start, dur, gain: 0.055 });
+  tone(ctx, { freq: freq * 1.5, slideTo: freq * 1.23, type: 'square', start, dur, gain: 0.03 });
+}
+
 const SOUNDS = {
   // Cards dealt: a quick shuffle riffle.
   deal(ctx) {
@@ -175,44 +189,94 @@ const SOUNDS = {
     [523, 659, 784, 1047].forEach((freq, i) =>
       tone(ctx, { freq, type: 'square', start: i * 0.12, dur: 0.3, gain: 0.05 }));
   },
+  // Victory stingers (Aman, 2026-12-13): bigger, longer, characterful,
+  // with the sub layer for the TV sound system.
   'win-werewolves'(ctx) {
-    howl(ctx, 392, 0);
-    howl(ctx, 330, 0.5, 0.09);
-    howl(ctx, 466, 1.1, 0.08);
+    // Very sinister: deep minor drone + tritone, heartbeat thumps,
+    // and a pack of low howls over ~4s.
+    subTone(ctx, { freq: 41, dur: 4.2, gain: 0.85, attack: 0.5 });
+    subTone(ctx, { freq: 58, dur: 4.2, gain: 0.4, attack: 0.7 });
+    chord(ctx, [82, 123, 165], { start: 0.2, dur: 3.6, gain: 0.05 });
+    tone(ctx, { freq: 233, slideTo: 220, type: 'sawtooth', start: 0.6, dur: 2.8, gain: 0.035 });
+    [0.3, 0.62, 1.5, 1.82, 2.7, 3.02].forEach(start =>
+      subTone(ctx, { freq: 49, slideTo: 36, start, dur: 0.28, gain: 0.7, attack: 0.02 }));
+    howl(ctx, 294, 0.4, 0.11);
+    howl(ctx, 262, 1.2, 0.1);
+    howl(ctx, 349, 2.0, 0.09);
   },
   'win-whitewolf'(ctx) {
-    howl(ctx, 523, 0, 0.14);
+    // One lone, high howl over a cold sub drone.
+    subTone(ctx, { freq: 55, slideTo: 41, dur: 3.4, gain: 0.6, attack: 0.4 });
+    howl(ctx, 523, 0.2, 0.15);
+    howl(ctx, 466, 1.8, 0.1);
   },
   'win-villagers'(ctx) {
-    [523, 659, 784, 1047, 784, 1047].forEach((freq, i) =>
-      tone(ctx, { freq, type: 'triangle', start: i * 0.16, dur: 0.45, gain: 0.1 }));
+    // Very triumphant: rising fanfare arpeggio into a sustained major
+    // chord with timpani and a sub root, ~3.5s.
+    subTone(ctx, { freq: 65, dur: 3.6, gain: 0.7, attack: 0.25 });
+    [262, 330, 392, 523].forEach((freq, i) =>
+      chord(ctx, [freq], { start: i * 0.22, dur: 0.7, gain: 0.09 }));
+    noise(ctx, { start: 0.88, dur: 0.5, gain: 0.22, freq: 140, q: 0.8, slideTo: 70 });
+    chord(ctx, [523, 659, 784, 1047], { start: 0.95, dur: 2.4, gain: 0.085 });
+    chord(ctx, [392, 523, 659], { start: 1.9, dur: 1.6, gain: 0.06 });
+    [1319, 1568, 2093].forEach((freq, i) =>
+      tone(ctx, { freq, start: 1.1 + i * 0.18, dur: 0.7, gain: 0.04 }));
   },
   'win-tanner'(ctx) {
-    // A cheeky slide-whistle taunt.
-    tone(ctx, { freq: 600, slideTo: 1200, start: 0, dur: 0.3, gain: 0.09 });
-    tone(ctx, { freq: 1200, slideTo: 700, start: 0.35, dur: 0.3, gain: 0.09 });
-    tone(ctx, { freq: 700, slideTo: 1400, start: 0.7, dur: 0.45, gain: 0.09 });
+    // Clowny: slide-whistle taunt, honks, and circus oom-pah bass.
+    [131, 98, 131, 98, 131, 98].forEach((freq, i) =>
+      tone(ctx, { freq, type: 'triangle', start: i * 0.32, dur: 0.28, gain: 0.12 }));
+    tone(ctx, { freq: 600, slideTo: 1300, start: 0, dur: 0.35, gain: 0.09 });
+    tone(ctx, { freq: 1300, slideTo: 650, start: 0.4, dur: 0.35, gain: 0.09 });
+    tone(ctx, { freq: 650, slideTo: 1500, start: 0.85, dur: 0.5, gain: 0.09 });
+    honk(ctx, 466, 1.5); honk(ctx, 466, 1.85); honk(ctx, 622, 2.2, 0.45);
+    tone(ctx, { freq: 1500, slideTo: 900, start: 2.2, dur: 0.6, gain: 0.06 });
   },
   'win-lovers'(ctx) {
-    [659, 784, 988, 784, 1047].forEach((freq, i) =>
-      tone(ctx, { freq, start: i * 0.22, dur: 0.5, gain: 0.08 }));
+    // Warm two-voice duet resolving together.
+    subTone(ctx, { freq: 73, dur: 3.2, gain: 0.45, attack: 0.4 });
+    [587, 740, 880].forEach((freq, i) =>
+      tone(ctx, { freq, start: i * 0.3, dur: 0.9, gain: 0.07 }));
+    [440, 554, 659].forEach((freq, i) =>
+      tone(ctx, { freq, start: 0.15 + i * 0.3, dur: 0.9, gain: 0.06 }));
+    chord(ctx, [587, 740, 880, 1175], { start: 1.15, dur: 2.0, gain: 0.06 });
   },
   'win-piper'(ctx) {
-    [784, 880, 988, 1175, 988, 880, 784, 1175].forEach((freq, i) =>
-      tone(ctx, { freq, start: i * 0.13, dur: 0.2, gain: 0.07 }));
+    // Clowny pied-piper dance: bouncy flute run, honks, oom-pah.
+    [98, 131, 98, 131, 98, 147, 98, 131].forEach((freq, i) =>
+      tone(ctx, { freq, type: 'triangle', start: i * 0.26, dur: 0.24, gain: 0.11 }));
+    [784, 880, 988, 1175, 988, 880, 784, 880, 988, 1319].forEach((freq, i) =>
+      tone(ctx, { freq, slideTo: freq * 1.06, start: i * 0.21, dur: 0.24, gain: 0.075 }));
+    honk(ctx, 523, 2.2); honk(ctx, 659, 2.5); honk(ctx, 784, 2.8, 0.5);
   },
   'win-draw'(ctx) {
-    // Two flat, unresolved notes — nobody won.
-    tone(ctx, { freq: 392, type: 'triangle', dur: 0.5, gain: 0.09 });
-    tone(ctx, { freq: 392, type: 'triangle', start: 0.45, dur: 0.7, gain: 0.09 });
+    // Flat, unresolved, and final — nobody won.
+    subTone(ctx, { freq: 55, dur: 2.6, gain: 0.5, attack: 0.3 });
+    tone(ctx, { freq: 392, type: 'triangle', dur: 0.7, gain: 0.09 });
+    tone(ctx, { freq: 392, type: 'triangle', start: 0.65, dur: 0.7, gain: 0.09 });
+    tone(ctx, { freq: 370, type: 'triangle', start: 1.3, dur: 1.3, gain: 0.09 });
   },
   'win-angel'(ctx) {
-    [1047, 1319, 1568, 2093].forEach((freq, i) =>
-      tone(ctx, { freq, start: i * 0.18, dur: 0.8, gain: 0.06 }));
+    // Bright ascending chimes over a soft sub glow.
+    subTone(ctx, { freq: 87, dur: 3.4, gain: 0.4, attack: 0.5 });
+    [1047, 1319, 1568, 2093, 2637].forEach((freq, i) =>
+      tone(ctx, { freq, start: i * 0.22, dur: 1.4, gain: 0.055 }));
+    chord(ctx, [1047, 1319, 1568], { start: 1.2, dur: 2.2, gain: 0.045 });
   },
 };
 
 document.addEventListener('pointerdown', () => { if (soundOn()) ensureAudio(); });
+
+// Approximate audible length of each effect (seconds), for sequencing
+// SFX against narrator speech so they never overlap.
+export const SOUND_DURATIONS = {
+  deal: 0.9, nominate: 0.6, shot: 0.5, night: 4.2, dawn: 3.4,
+  bear: 1.0, 'vote-start': 0.6, 'vote-out': 0.8, 'vote-survived': 0.6,
+  'guardian-save': 0.9, prince: 0.8,
+  'win-werewolves': 4.4, 'win-whitewolf': 3.6, 'win-villagers': 3.8,
+  'win-tanner': 3.0, 'win-lovers': 3.4, 'win-piper': 3.4,
+  'win-draw': 2.8, 'win-angel': 3.6,
+};
 
 export function playSound(name) {
   if (!soundOn() || !SOUNDS[name]) return;
