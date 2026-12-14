@@ -34,7 +34,7 @@ test('deal', 'restrictions hold over 300 full-deck deals', async () => {
     const byPower = id => players.find(p => p.power === id);
     for (const id of ALL_POWERS)
       assert.equal(players.filter(p => p.power === id).length, 1, `${id} dealt != 1 time`);
-    for (const id of ['whitewolf', 'kamikazewolf', 'vytlingwolf'])
+    for (const id of ['whitewolf', 'kamikazewolf', 'vytlingwolf', 'alphawolf'])
       assert.equal(byPower(id).allegiance, 'werewolf', `${id} not on werewolf`);
     for (const id of ['lycan', 'cursed', 'shyamster', 'guardianangel', 'distractor', 'silversmith', 'villagedrunk', 'medium'])
       assert.ok(['villager', 'mason'].includes(byPower(id).allegiance),

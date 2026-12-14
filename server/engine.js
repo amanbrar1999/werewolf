@@ -652,7 +652,7 @@ module.exports = function createEngine({ io, update }) {
     const stale = () => (room.gen || 0) !== gen;
     Object.assign(room, { phase: 'night', step: null, nomination: null, nominations: [], lastVote: null, picks: {},
       nightDeaths: [], nightSave: false, silencedId: null, silences: [], drainedId: null, drainedIds: [], distractions: [], protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
-      wolfChat: [], nightNumber: (room.nightNumber || 0) + 1 });
+      wolfChat: [], alphaConverts: [], alphaResult: null, nightNumber: (room.nightNumber || 0) + 1 });
     // A Vyshnanator copy is dormant through night one and day one; the
     // stolen power wakes when night two begins (Aman, Dec 13).
     if (room.nightNumber >= 2) {
@@ -766,9 +766,55 @@ module.exports = function createEngine({ io, update }) {
     const protectedFromWolves = !!victim && (room.protectedIds?.includes(victim.id) || room.protectedId === victim.id);
     if (protectedFromWolves)
       recordSecret(room, `Night ${room.nightNumber}: The Bodyguard's protection saved ${victim.name} from the werewolf attack.`);
-    const toughGirlsDue = living(room).filter(p => p.power === 'toughgirl' && p.toughGirlWounded);
     const wolvesSickEarly = room.wolvesSickDue === room.nightNumber;
-    const newlyWounded = !wolvesSickEarly && !room.nightSave && !protectedFromWolves && victim?.power === 'toughgirl' && !victim.toughGirlWounded &&
+    // Alpha Wolf conversion (Sanchit + Aman, Dec 13): armed privately
+    // during the pack step, resolved here at dawn. Sick wolves never
+    // reach the victim, so the power is kept; otherwise it is spent
+    // whatever happens. Protection (Bodyguard / Witch blanket save)
+    // stops the conversion and the victim lives; a drained Alpha's
+    // power fails and the pack kill lands normally; a victim dying to
+    // another cause that night still dies. A converted player flips to
+    // werewolf allegiance and loses their old power entirely; they
+    // learn at dawn (view.js banner) and wake with the pack next night.
+    // The Guardian Angel heal negates deaths, not conversions, so it
+    // neither blocks this nor is spent by it.
+    const alphaArmed = (room.alphaConverts || [])
+      .map(id => room.players.find(p => p.id === id))
+      .filter(p => p && p.power === 'alphawolf' && !p.alphaUsed);
+    let alphaTurns = false;
+    if (alphaArmed.length && victim) {
+      const byIds = alphaArmed.map(p => p.id);
+      if (wolvesSickEarly) {
+        room.alphaResult = { byIds, targetName: victim.name, outcome: 'sick', night: room.nightNumber };
+        recordSecret(room, `Night ${room.nightNumber}: The Alpha Wolf conversion was armed, but the wolves were too sick to reach ${victim.name} — the power is kept.`);
+      } else {
+        for (const alpha of alphaArmed) alpha.alphaUsed = true;
+        const undrained = alphaArmed.some(p => !isDrained(room, p));
+        if (!undrained) {
+          room.alphaResult = { byIds, targetName: victim.name, outcome: 'drained', night: room.nightNumber };
+          recordSecret(room, `Night ${room.nightNumber}: The Alpha Wolf was drained, so the conversion failed and the pack kill on ${victim.name} lands normally.`);
+        } else if (room.nightSave || protectedFromWolves) {
+          room.alphaResult = { byIds, targetName: victim.name, outcome: 'protected', night: room.nightNumber };
+          recordSecret(room, `Night ${room.nightNumber}: Key moment: The Alpha Wolf tried to turn ${victim.name}, but protection stopped the conversion. The power is spent.`, { key: true });
+        } else if (extraNightDeaths.some(death => death.id === victim.id)) {
+          room.alphaResult = { byIds, targetName: victim.name, outcome: 'died', night: room.nightNumber };
+          recordSecret(room, `Night ${room.nightNumber}: The Alpha Wolf tried to turn ${victim.name}, but they died to another cause that night. The power is spent.`);
+        } else {
+          alphaTurns = true;
+          const oldPower = victim.power;
+          victim.allegiance = 'werewolf';
+          victim.power = null;
+          victim.isVyshnanator = false;
+          victim.vyshnanated = null;
+          victim.toughGirlWounded = false;
+          victim.convertedNight = room.nightNumber;
+          room.alphaResult = { byIds, targetName: victim.name, outcome: 'converted', night: room.nightNumber };
+          recordSecret(room, `Night ${room.nightNumber}: Key moment: The Alpha Wolf turned ${victim.name} into a werewolf instead of killing them${oldPower ? `; their ${oldPower} power is gone` : ''}. They wake with the pack from the next night.`, { key: true });
+        }
+      }
+    }
+    const toughGirlsDue = living(room).filter(p => p.power === 'toughgirl' && p.toughGirlWounded);
+    const newlyWounded = !alphaTurns && !wolvesSickEarly && !room.nightSave && !protectedFromWolves && victim?.power === 'toughgirl' && !victim.toughGirlWounded &&
       !extraNightDeaths.some(death => death.id === victim.id);
     if (newlyWounded) {
       victim.toughGirlWounded = true;
@@ -784,7 +830,7 @@ module.exports = function createEngine({ io, update }) {
       recordSecret(room, `Night ${room.nightNumber}: The werewolves were too sick to kill ${victim?.name}.`);
       room.wolvesSickDue = null;
     }
-    const cursedTurns = !room.nightSave && !protectedFromWolves && !wolvesSick && victim?.power === 'cursed' &&
+    const cursedTurns = !alphaTurns && !room.nightSave && !protectedFromWolves && !wolvesSick && victim?.power === 'cursed' &&
       victim.allegiance === 'villager' &&
       !extraNightDeaths.some(death => death.id === victim.id);
     if (cursedTurns) {
@@ -810,7 +856,7 @@ module.exports = function createEngine({ io, update }) {
     const nightDeaths = [
       ...drunkDeaths,
       ...(room.nightSave ? [] : [
-        ...(newlyWounded || protectedFromWolves || cursedTurns || wolvesSick || !victim ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
+        ...(newlyWounded || protectedFromWolves || cursedTurns || alphaTurns || wolvesSick || !victim ? [] : [{ id: victim.id, cause: 'Werewolf attack' }]),
         ...extraNightDeaths,
       ]),
       ...toughGirlsDue.map(p => ({ id: p.id, cause: 'Delayed Tough Girl death' })),

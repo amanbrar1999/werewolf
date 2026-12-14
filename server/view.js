@@ -86,6 +86,15 @@ module.exports = function createView(io) {
       wolves: me.allegiance === 'minion'
         ? room.players.filter(p => p.allegiance === 'werewolf').map(p => p.id) : undefined,
       wolfReady: room.wolfReady?.[me.id] || undefined,
+      alphaUsed: me.power === 'alphawolf' ? !!me.alphaUsed : undefined,
+      alphaArmed: me.power === 'alphawolf' && room.step === 'wolves' &&
+        room.alphaConverts?.includes(me.id) ? true : undefined,
+      // Dawn-gated like charms: the result (and the converted player's
+      // notice) appears once the phase leaves 'night'.
+      alphaResult: room.alphaResult?.byIds?.includes(me.id) &&
+        room.phase !== 'night' ? room.alphaResult : undefined,
+      convertedNight: me.convertedNight && room.phase !== 'night'
+        ? me.convertedNight : undefined,
       // Pack emoji chat: living werewolves during the pack step only
       // (dead spectators get it via spectate below; Minion, villagers
       // and the TV payload never carry it).

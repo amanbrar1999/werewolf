@@ -13,6 +13,24 @@ export function StatusBanners({ g }) {
   if (!me.alive || S.phase === 'reveal' || S.phase === 'lobby') return null;
   const nameOf = id => S.players.find(p => p.id === id)?.name;
   const banners = [];
+  if (me.convertedNight)
+    banners.push({ key: 'converted', icon: '🐺', tone: 'drained',
+      title: 'You were turned by the Alpha Wolf',
+      detail: 'You are a werewolf now — your old power is gone. You wake with the pack each night and win with the werewolves.' });
+  if (me.alphaResult)
+    banners.push({ key: 'alpha-result', icon: '🐺', tone: 'drained',
+      title: {
+        converted: `You turned ${me.alphaResult.targetName}`,
+        protected: `Conversion blocked — ${me.alphaResult.targetName} was protected`,
+        drained: 'Conversion failed — you were drained',
+        died: `${me.alphaResult.targetName} died before the conversion could take`,
+        sick: 'The pack was too sick to reach the victim',
+      }[me.alphaResult.outcome] || 'Alpha Wolf conversion',
+      detail: me.alphaResult.outcome === 'sick'
+        ? 'Your conversion is not spent — you may arm it another night.'
+        : me.alphaResult.outcome === 'converted'
+          ? 'They are a werewolf now and wake with the pack from tonight.'
+          : 'Your one conversion is spent.' });
   if (me.charmed && me.allegiance !== 'piedpiper')
     banners.push({ key: 'charmed', icon: '🎵', tone: 'piper',
       title: me.charmCount > 1 ? `Charmed ×${me.charmCount}` : 'Charmed',
