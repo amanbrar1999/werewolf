@@ -479,3 +479,40 @@ test('client', 'seedhir vanilla name is Double Seer everywhere', async () => {
     '../../../client/src/components/actions/NightActions.jsx'), 'utf8');
   assert.match(panel, /roleName\('seedhir'\)/, 'night panel not vanilla-aware');
 });
+
+test('client', 'audio sequencing: SFX and narrator speech never overlap', async () => {
+  const q = await lib('audioQueue.js');
+  const order = [];
+  // Speech waits for a reserved SFX window.
+  q.markSfx(0.15);
+  const speech = q.waitForSfx().then(() => order.push('speech'));
+  await new Promise(r => setTimeout(r, 40));
+  assert.deepEqual(order, [], 'speech started during SFX');
+  await speech;
+  assert.deepEqual(order, ['speech']);
+  // Blocking SFX waits for active speech to go idle.
+  q.setSpeechActive(true);
+  let sfxStarted = false;
+  const sfx = q.waitForSpeech().then(() => { sfxStarted = true; });
+  await new Promise(r => setTimeout(r, 40));
+  assert.equal(sfxStarted, false, 'SFX started during speech');
+  q.setSpeechActive(false);
+  await sfx;
+  assert.equal(sfxStarted, true);
+  // Reset clears both sides (narrator cancel path).
+  q.markSfx(5);
+  q.resetAudioQueue();
+  await q.waitForSfx();
+  await q.waitForSpeech();
+  // Wiring: narrator waits for SFX, blocking SFX waits for speech.
+  const fs = require('node:fs');
+  const narrator = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/lib/narrator.js'), 'utf8');
+  assert.match(narrator, /await waitForSfx\(\)/);
+  assert.match(narrator, /setSpeechActive\(true\)/);
+  const audio = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/lib/audio.js'), 'utf8');
+  assert.match(audio, /BLOCKING_SFX/);
+  assert.match(audio, /await waitForSpeech\(\)/);
+  assert.match(audio, /markSfx\(SOUND_DURATIONS\[name\]/);
+});

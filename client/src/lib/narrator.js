@@ -10,6 +10,7 @@
 // and the same clip plays whether the called role is alive or dead, so
 // timing leaks nothing.
 import { NARRATOR_CLIPS } from './narratorClips.js';
+import { waitForSfx, setSpeechActive, resetAudioQueue } from './audioQueue.js';
 
 export const NARRATOR_VOICE_KEY = 'ww_narrator_voice';
 export const DEFAULT_NARRATOR_VOICE = 'southern';
@@ -109,8 +110,14 @@ let generation = 0;
 async function playNext(gen) {
   if (gen !== generation) return;
   const segment = queue.shift();
-  if (!segment) { playing = false; currentAudio = null; return; }
+  if (!segment) {
+    playing = false; currentAudio = null; setSpeechActive(false); return;
+  }
   playing = true;
+  setSpeechActive(true);
+  // Never talk over a transition/victory effect (audioQueue.js).
+  await waitForSfx();
+  if (gen !== generation) return;
   const url = segment.clip ? await clipUrl(segment.clip, segment.voice) : null;
   if (gen !== generation) return;
   if (!url) { speakTts(segment, gen); return; }
@@ -148,6 +155,7 @@ export function speakNarrator(text) {
 
 export function cancelNarrator() {
   generation++;
+  resetAudioQueue();
   queue = [];
   playing = false;
   if (currentAudio) { currentAudio.pause(); currentAudio.onended = null; currentAudio = null; }
