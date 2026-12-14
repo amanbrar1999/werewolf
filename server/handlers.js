@@ -157,7 +157,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           Object.assign(room, { phase: 'lobby', winner: null, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [], log: [],
             dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
             protectedId: null, protectedIds: [], silences: [], drainedId: null, drainedIds: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null,
-            playByPlay: [], gameSummary: null, narratorPrompt: null, announcement: null, silverBullets: [], charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0, mediumSubmissions: [], lastDeathStoryIndex: null });
+            playByPlay: [], gameSummary: null, narratorPrompt: null, announcement: null, silverBullets: [], charmed: [], charmCounts: {}, lastCharmNight: {}, charmHistory: [], ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0, mediumSubmissions: [], lastDeathStoryIndex: null });
           room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
             foxLost: false, princeRevealed: false, promisedPrinceRevealed: false, shyamsterUsed: false, silversmithGiven: false, isVyshnanator: false, vyshnanated: null,
@@ -480,7 +480,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         emitSound(room, 'deal');
         Object.assign(room, { phase: 'reveal', log: [], winner: null, narratorPrompt: null, announcement: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
           dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null, silverBullets: [],
-          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null, mediumSubmissions: [], lastDeathStoryIndex: null });
+          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, charmHistory: [], ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null, mediumSubmissions: [], lastDeathStoryIndex: null });
       } else if (type === 'ready' && room.phase === 'reveal') {
         me.ready = true;
         if (room.players.every(p => p.ready)) return night(room);
@@ -533,6 +533,10 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
               room.charmCounts[p.id] = (room.charmCounts[p.id] || 0) + 1;
               room.lastCharmNight[p.id] = room.nightNumber;
             }
+            room.charmHistory = room.charmHistory || [];
+            room.charmHistory.push({ night: room.nightNumber, piper: me.name,
+              targets: targets.map(p => p.name),
+              again: targets.filter(p => recharm.includes(p)).map(p => p.name) });
             recordSecret(room, `Night ${room.nightNumber}: Pied Piper ${me.name} charmed ${targets.map(p => p.name + (recharm.includes(p) ? ' (again)' : '')).join(' and ')}.`);
             logRedirects(room, me, 'Pied Piper charm', redirects);
             me.lastPiperNight = room.nightNumber;
@@ -540,24 +544,19 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           }
         } else if (type === 'silverbullet' && room.step === 'silverbullet' && t && t !== me &&
             !isDrained(room, me) &&
-            // No same-night shot: a bullet received tonight is usable
-            // from the next night on (Aman, Dec 13).
-            room.silverBullets?.some(b => !b.spent && b.holderId === me.id &&
-              (b.givenNight ?? 0) < room.nightNumber)) {
+            room.silverBullets?.some(b => !b.spent && b.holderId === me.id)) {
           // One shot per night: spending closes the step even if the
           // holder somehow holds a second bullet (copied Silversmith).
           // A distracted holder's shot lands on the Distractor, like
           // every other targeted night action.
           const r = redirectTarget(room, me, t);
-          room.silverBullets.find(b => !b.spent && b.holderId === me.id &&
-            (b.givenNight ?? 0) < room.nightNumber).spent = true;
+          room.silverBullets.find(b => !b.spent && b.holderId === me.id).spent = true;
           room.nightDeaths.push({ id: r.effective.id, cause: 'Silver bullet' });
           recordSecret(room, `Night ${room.nightNumber}: Key moment: ${me.name} fired the silver bullet at ${r.effective.name}.`, { key: true });
           logRedirects(room, me, 'silver bullet shot', [r]);
           room.done?.();
         } else if (type === 'done' && room.step === 'silverbullet' &&
-            room.silverBullets?.some(b => !b.spent && b.holderId === me.id &&
-              (b.givenNight ?? 0) < room.nightNumber)) {
+            room.silverBullets?.some(b => !b.spent && b.holderId === me.id)) {
           recordSecret(room, `Night ${room.nightNumber}: ${me.name} held the silver bullet.`);
           room.done?.();
         } else if (type === 'witch' && me.power === 'witch' && !me.witchUsed && !isDrained(room, me) &&

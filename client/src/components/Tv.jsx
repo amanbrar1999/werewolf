@@ -61,6 +61,10 @@ export function Tv({ g }) {
           : `Round ${S.nightNumber}`}</p>
         <h1>{phaseTitle}</h1>
         <p className="tv-detail">{phaseDetail}</p>
+        {S.phase === 'over' && S.gameSummary?.winExplanation?.lines?.[0] ? (
+          <p className="tv-prompt tv-announcement">
+            {g.vanillaText(S.gameSummary.winExplanation.lines[0])}</p>
+        ) : null}
         {/* Big sentence: the latest announcement (dawn deaths, vote
             outcome, daytime kill, save) — dynamic name lines included,
             not only the narrator's fixed dictation (Aman, Dec 13). It
