@@ -69,9 +69,12 @@ module.exports = function createEngine({ io, update }) {
     if (wait > 0) await sleep(wait);
   }
 
-  // Death stories: one server-picked story per WEREWOLF kill only
-  // (Aman, Dec 13 — vote/day/other deaths get the plain announcement,
-  // no story), spoken after the death announcement itself.
+  // Death stories: one server-picked story per NIGHT death, whatever
+  // the cause (Aman, Dec 13 playtest — a silver-bullet kill with no
+  // story leaked that the wolves didn't do it, so story presence must
+  // never distinguish night causes; vote/daytime deaths still get the
+  // plain announcement, no story), spoken after the death
+  // announcement itself.
   // Zero pause: lines queue on narrator devices (TV included, via the
   // same 'say' broadcast) behind the preceding announcement; the
   // server never waits for speech. Stories are spoken in pronoun
@@ -384,15 +387,23 @@ module.exports = function createEngine({ io, update }) {
     // silenced. If several Guardians guard the same ward, one heal is
     // spent per death attempt. The public line never names the Guardian.
     room.lastGuardianSaves = [];
-    // One death story per werewolf kill (cause 'Werewolf attack';
-    // Aman, Dec 13) — every other death (vote, Cutthroat, Vishvegas,
-    // Hunter/Terrorist/lover chains, Witch, silver bullet, ...) gets
-    // the plain announcement with no story in the log or narration.
+    // One death story per NIGHT death, any cause (Aman, Dec 13 —
+    // gating on the werewolf cause leaked that a story-less night
+    // kill wasn't the wolves' work). Every night cause gets one:
+    // wolf pack, Witch, silver bullet, White Wolf, Kamikaze, Hunter /
+    // Terrorist / broken-heart chains resolved at night, delayed
+    // Tough Girl, rusty sword, Village Drunk penalty, ... Daytime and
+    // vote deaths (including their chains) get the plain announcement
+    // with no story in the log or narration. The phase is captured
+    // here: night() resolves deaths while phase is still 'night'
+    // (dawn flips it inside afterDeaths), and every daytime caller
+    // (vote, Cutthroat, Vishvegas, Mason word) resolves in day/vote.
     // Entries still record every death's message for the caller's
     // announcement lead-in; text/spoken are null without a story.
+    const atNight = room.phase === 'night';
     const stories = [];
-    const noteDeath = (player, message, cause) => {
-      const story = cause === 'Werewolf attack'
+    const noteDeath = (player, message) => {
+      const story = atNight
         ? pickDeathStory(room, player.name) : { text: null, spoken: null };
       stories.push({ name: player.name, ...story, message: message || null });
       return story.text;
@@ -431,7 +442,7 @@ module.exports = function createEngine({ io, update }) {
       recordSecret(room, `${player.name} died${death.cause ? ` from ${death.cause}` : ''}.`);
       const message = death.message === false ? null
         : death.message || `${player.name} was killed in the night.`;
-      const story = noteDeath(player, message, death.cause);
+      const story = noteDeath(player, message);
       if (message) pushLog(room, story ? `${message} ${story}` : message);
       if (player.power === 'hunter') hunterQueue.push(player.id);
       if (player.power === 'terrorist') terroristQueue.push(player.id);
@@ -460,8 +471,8 @@ module.exports = function createEngine({ io, update }) {
           killed.push(neighbor.name);
           recordDeath(room, neighbor, `Terrorist explosion (${bomber.name})`);
           const message = `${neighbor.name} was caught in ${bomber.name}'s explosion.`;
-          noteDeath(neighbor, message, 'Terrorist explosion');
-          pushLog(room, message);
+          const story = noteDeath(neighbor, message);
+          pushLog(room, story ? `${message} ${story}` : message);
           recordSecret(room, `${neighbor.name} died in Terrorist ${bomber.name}'s explosion.`);
           if (neighbor.power === 'hunter') hunterQueue.push(neighbor.id);
           if (neighbor.power === 'terrorist') terroristQueue.push(neighbor.id);
@@ -487,8 +498,8 @@ module.exports = function createEngine({ io, update }) {
         killed.push(partner.name);
         recordDeath(room, partner, 'Broken heart (lover died)');
         const message = `${partner.name} died of a broken heart.`;
-        noteDeath(partner, message, 'Broken heart (lover died)');
-        pushLog(room, message);
+        const story = noteDeath(partner, message);
+        pushLog(room, story ? `${message} ${story}` : message);
         recordSecret(room, `${partner.name} died of a broken heart after their lover died.`);
         if (partner.power === 'hunter') hunterQueue.push(partner.id);
         if (partner.power === 'terrorist') terroristQueue.push(partner.id);
@@ -521,8 +532,8 @@ module.exports = function createEngine({ io, update }) {
       recordDeath(room, target, `Hunter shot (${hunter.name})`);
       emitSound(room, 'shot');
       const message = room.phase === 'night' ? `${target.name} was killed in the night.` : `${target.name} was taken by the Hunter.`;
-      noteDeath(target, message, 'Hunter shot');
-      pushLog(room, message);
+      const story = noteDeath(target, message);
+      pushLog(room, story ? `${message} ${story}` : message);
       recordSecret(room, `${hunter.name} the Hunter took ${target.name} with them.`);
       recordSecret(room, `${target.name} died from the Hunter's shot.`);
       if (target.power === 'hunter') hunterQueue.push(target.id);
@@ -880,11 +891,8 @@ module.exports = function createEngine({ io, update }) {
         goNight = room.dayEliminations >= 2;
       }
       if (!room.winner) emitSound(room, 'vote-out');
-      // Vote deaths get no death story (werewolf kills only), so the
+      // Vote deaths get no death story (night deaths only), so the
       // ballot entry stays as-is.
-      const voteEntry = room.log.find(entry => entry.vote === voteRecord);
-      if (voteEntry && stories[0]?.text)
-        voteEntry.text = voteEntry.text.replace(/ Yes: /, ` ${stories[0].text} Yes: `);
       update(room);
       if (stories.length) {
         const chainNews = stories.slice(1).map(story => story.message).filter(Boolean).join(' ');

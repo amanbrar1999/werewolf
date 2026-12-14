@@ -338,7 +338,7 @@ test('deaths', 'narrator announces daytime kills with victim and public cause', 
   assert.ok(!g.saysOf('P1').some(s => /P2/.test(s) && /Cutthroat/.test(s)),
     'announcement named the striker, who is not public');
   // Every player hears it exactly once; no death story follows
-  // (stories are werewolf kills only).
+  // (stories are night deaths only).
   assert.match(g.saysOf('P4').join('\n'), /P3 was killed by the Cutthroat\./);
   const lines = g.saysOf('P1');
   const at = lines.findIndex(x => /P3 was killed by the Cutthroat\./.test(x));
@@ -346,7 +346,7 @@ test('deaths', 'narrator announces daytime kills with victim and public cause', 
     'day kill announced more than once');
   const { DEATH_STORIES, spokenDeathStory } = require('../../../server/deathStories');
   assert.ok(!lines.some(x => DEATH_STORIES.map(spokenDeathStory).includes(x)),
-    'Cutthroat death got a death story (werewolf kills only)');
+    'Cutthroat death got a death story (night deaths only)');
   g.assertNoViolations();
 
   // Vishvegas spin death.
