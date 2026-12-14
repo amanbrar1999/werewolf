@@ -311,6 +311,27 @@ test('deaths', 'cutthroat: adjacent only, once, day only, counts to cap, interru
   g.assertNoViolations();
 });
 
+test('deaths', 'cutthroat: neighbour kill transfers over dead seats to nearest living', async () => {
+  // P3's immediate neighbours P2/P4 are dead, so the circle closes up:
+  // nearest living neighbours are P1 and P5 (like Bear/Terrorist/Fox).
+  const seats = () => [seat('werewolf'), seat('villager', null, { alive: false }),
+    seat('villager', 'cutthroat'), seat('villager', null, { alive: false }),
+    ...villagers(4)];
+  const g = Game.create(seats(), { phase: 'day', nightNumber: 1 });
+  g.act('P3', 'cutthroat', { targetName: 'P6' }); // beyond nearest living P5
+  await new Promise(r => setTimeout(r, 20));
+  assert.ok(g.player('P6').alive, 'cutthroat reached past nearest living neighbour');
+  assert.equal(g.player('P3').cutthroatUsed, false, 'rejected strike spent the power');
+  g.act('P3', 'cutthroat', { targetName: 'P5' }); // new neighbour over dead P4
+  await g.waitFor(x => !x.player('P5').alive, 'cutthroat kill over dead seat');
+  g.assertNoViolations();
+
+  const g2 = Game.create(seats(), { phase: 'day', nightNumber: 1 });
+  g2.act('P3', 'cutthroat', { targetName: 'P1' }); // new neighbour over dead P2
+  await g2.waitFor(x => !x.player('P1').alive, 'cutthroat kill over dead seat (left)');
+  g2.assertNoViolations();
+});
+
 test('deaths', 'vishvegas: once, day only, random victim incl. possibly self, cap', async () => {
   let selfHits = 0;
   for (let i = 0; i < 40; i++) {

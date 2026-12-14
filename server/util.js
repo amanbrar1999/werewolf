@@ -50,8 +50,11 @@ const wolves = room => living(room).filter(p => p.allegiance === 'werewolf');
 const readsWerewolf = p => p.power !== 'vytlingwolf' &&
   (p.allegiance === 'werewolf' || p.power === 'lycan');
 
+// Adjacency is over the living circle: dead seats are skipped, so when a
+// neighbour dies the next living player that side becomes the neighbour
+// (same closing-up rule as Bear/Terrorist/Fox).
 function areAdjacent(room, a, b) {
-  const seats = [...room.players].sort((x, y) => x.seat - y.seat);
+  const seats = [...room.players].filter(p => p.alive).sort((x, y) => x.seat - y.seat);
   const index = seats.indexOf(a);
   if (index < 0 || seats.length < 2) return false;
   return seats[(index - 1 + seats.length) % seats.length] === b ||
