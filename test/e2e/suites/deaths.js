@@ -184,6 +184,69 @@ test('deaths', 'cursed turns when unprotected; protection/save prevents turn', a
   g2.assertNoViolations();
 });
 
+test('deaths', 'alpha wolf: conversion turns victim, strips power, pack sees, once only', async () => {
+  const g = Game.create([seat('werewolf', 'alphawolf'), seat('werewolf'),
+    seat('villager', 'seer'), ...villagers(5)]);
+  await g.runNight({ wolfTarget: 'P3', alphaConvert: true, targets: { seer: 'P1' } });
+  assert.ok(g.player('P3').alive, 'converted victim died');
+  assert.equal(g.player('P3').allegiance, 'werewolf');
+  assert.equal(g.player('P3').power, null, 'old power not stripped');
+  assert.equal(g.stateOf('P1').players.find(p => p.name === 'P3').wolf, true,
+    'pack cannot see the converted wolf');
+  assert.equal(g.stateOf('P3').me.convertedNight, 1, 'converted player not told at dawn');
+  assert.equal(g.stateOf('P1').me.alphaResult?.outcome, 'converted');
+  assert.equal(g.stateOf('P1').me.alphaUsed, true);
+  // Nothing public: no log line names the conversion or the Alpha.
+  assert.ok(!g.stateOf('P4').log.some(l => /Alpha|turned|converted/i.test(l.text)),
+    'conversion leaked into public log');
+  assert.equal(g.stateOf('P4').me.alphaResult, undefined);
+  // Spent: next night is a normal kill even if armed again.
+  await g.runNight({ wolfTarget: 'P4', alphaConvert: true });
+  assert.equal(g.player('P4').alive, false, 'second conversion happened');
+  g.assertNoViolations();
+});
+
+test('deaths', 'alpha wolf: protection and witch save block conversion, power spent', async () => {
+  const g = Game.create([seat('werewolf', 'alphawolf'), seat('villager', 'bodyguard'),
+    ...villagers(6)]);
+  await g.runNight({ wolfTarget: 'P3', alphaConvert: true, targets: { bodyguard: 'P3' } });
+  assert.ok(g.player('P3').alive);
+  assert.equal(g.player('P3').allegiance, 'villager', 'protected victim still turned');
+  assert.equal(g.stateOf('P1').me.alphaResult?.outcome, 'protected');
+  assert.equal(g.stateOf('P1').me.alphaUsed, true, 'blocked conversion not spent');
+  g.assertNoViolations();
+
+  const g2 = Game.create([seat('werewolf', 'alphawolf'), seat('villager', 'witch'),
+    ...villagers(6)]);
+  await g2.runNight({ wolfTarget: 'P3', alphaConvert: true, witch: 'save' });
+  assert.ok(g2.player('P3').alive);
+  assert.equal(g2.player('P3').allegiance, 'villager', 'witch save did not block conversion');
+  assert.equal(g2.stateOf('P1').me.alphaUsed, true);
+  g2.assertNoViolations();
+});
+
+test('deaths', 'alpha wolf: drained alpha fails and kill lands; sick wolves keep power', async () => {
+  const g = Game.create([seat('werewolf', 'alphawolf'), seat('villager', 'vishvampire'),
+    ...villagers(6)]);
+  await g.runNight({ wolfTarget: 'P3', alphaConvert: true, targets: { vishvampire: 'P1' } });
+  assert.equal(g.player('P3').alive, false, 'drained alpha still converted');
+  assert.equal(g.stateOf('P1').me.alphaResult?.outcome, 'drained');
+  assert.equal(g.stateOf('P1').me.alphaUsed, true);
+  g.assertNoViolations();
+
+  const g2 = Game.create([seat('werewolf', 'alphawolf'), seat('villager', 'diseased'),
+    ...villagers(6)]);
+  await g2.runNight({ wolfTarget: 'P2' }); // wolves eat Diseased, sick next night
+  await g2.runNight({ wolfTarget: 'P3', alphaConvert: true });
+  assert.ok(g2.player('P3').alive);
+  assert.equal(g2.player('P3').allegiance, 'villager');
+  assert.equal(g2.stateOf('P1').me.alphaResult?.outcome, 'sick');
+  assert.equal(g2.stateOf('P1').me.alphaUsed, false, 'sick night spent the conversion');
+  await g2.runNight({ wolfTarget: 'P3', alphaConvert: true });
+  assert.equal(g2.player('P3').allegiance, 'werewolf', 'kept conversion did not work later');
+  g2.assertNoViolations();
+});
+
 test('deaths', 'shovdog: nearest living wolf dies dawn after following night; witch save blocks', async () => {
   const g = Game.create([seat('werewolf'), seat('villager'), seat('villager', 'knight'),
     seat('werewolf'), ...villagers(5)]);

@@ -100,7 +100,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           room = { code, players: [], spectators: new Set(), narratorPrompt: null, announcement: null, phase: 'lobby', log: [], picks: {},
             settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, powers: {
               seer: 1, seedhir: 0, bear: 0, soothsayer: 0, nightsoothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, promisedprince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
-              silencer: 0, hunter: 0, distractor: 0, silversmith: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, villagedrunk: 0, guardianangel: 0, medium: 0,
+              silencer: 0, hunter: 0, distractor: 0, silversmith: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, alphawolf: 0, villagedrunk: 0, guardianangel: 0, medium: 0,
             } } };
           rooms.set(code, room);
         }
@@ -198,12 +198,12 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           Object.assign(room, { phase: 'lobby', winner: null, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [], log: [],
             dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
             protectedId: null, protectedIds: [], silences: [], drainedId: null, drainedIds: [], distractions: [], lastProtectedId: null, lovers: null, prevLovers: null, loversSetNight: null, knightRevenge: null,
-            playByPlay: [], gameSummary: null, narratorPrompt: null, announcement: null, silverBullets: [], charmed: [], charmCounts: {}, lastCharmNight: {}, charmHistory: [], charmNights: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0, mediumSubmissions: [], wolfChat: [], lastDeathStoryIndex: null });
+            playByPlay: [], gameSummary: null, narratorPrompt: null, announcement: null, silverBullets: [], charmed: [], charmCounts: {}, lastCharmNight: {}, charmHistory: [], charmNights: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0, mediumSubmissions: [], wolfChat: [], alphaConverts: [], alphaResult: null, lastDeathStoryIndex: null });
           room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
             foxLost: false, princeRevealed: false, promisedPrinceRevealed: false, shyamsterUsed: false, silversmithGiven: false, isVyshnanator: false, vyshnanated: null,
             seen: null, readings: [], lastPowerActionNight: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
-            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0 }));
+            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0, alphaUsed: false, convertedNight: null }));
         }
         update(room);
         return;
@@ -500,7 +500,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             readings: [], lastPowerActionNight: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, promisedPrinceRevealed: false, shyamsterUsed: false, silversmithGiven: false,
             isVyshnanator: false, vyshnanated: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
-            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0 }));
+            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0, alphaUsed: false, convertedNight: null }));
         const powerRecipients = shuffle(room.players.filter(p => p.allegiance !== 'piedpiper'));
         const selectedPowerIds = Object.keys(powers).filter(id => powers[id])
           .sort((a, b) => Number(!!(POWERS[b].allegiance || POWERS[b].notWerewolf)) - Number(!!(POWERS[a].allegiance || POWERS[a].notWerewolf)));
@@ -521,12 +521,22 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         emitSound(room, 'deal');
         Object.assign(room, { phase: 'reveal', log: [], winner: null, narratorPrompt: null, announcement: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
           dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null, silverBullets: [],
-          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, prevLovers: null, loversSetNight: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, charmHistory: [], charmNights: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null, mediumSubmissions: [], wolfChat: [], lastDeathStoryIndex: null });
+          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, prevLovers: null, loversSetNight: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, charmHistory: [], charmNights: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null, mediumSubmissions: [], wolfChat: [], alphaConverts: [], alphaResult: null, lastDeathStoryIndex: null });
       } else if (type === 'ready' && room.phase === 'reveal') {
         me.ready = true;
         if (room.players.every(p => p.ready)) return night(room);
       } else if (room.phase === 'night' && me.alive) {
-        if (type === 'pick' && room.step === 'wolves' && !(room.nightNumber === 1 && room.settings.firstNightKill === false) && me.allegiance === 'werewolf' && t && t !== me) {
+        if (type === 'alphaConvert' && room.step === 'wolves' &&
+            !(room.nightNumber === 1 && room.settings.firstNightKill === false) &&
+            me.allegiance === 'werewolf' && me.power === 'alphawolf' && !me.alphaUsed) {
+          // Private toggle: only the Alpha's own view carries it, so the
+          // rest of the pack cannot tell who the Alpha is from the UI.
+          room.alphaConverts = (room.alphaConverts || []).filter(id => id !== me.id);
+          if (value) {
+            room.alphaConverts.push(me.id);
+            recordSecret(room, `Night ${room.nightNumber}: Alpha Wolf ${me.name} armed the conversion — tonight's victim will be turned instead of killed, unless protected.`);
+          }
+        } else if (type === 'pick' && room.step === 'wolves' && !(room.nightNumber === 1 && room.settings.firstNightKill === false) && me.allegiance === 'werewolf' && t && t !== me) {
           room.picks[me.id] = t.id;
           recordSecret(room, `Night ${room.nightNumber}: Werewolf ${me.name} chose ${t.name}.`);
           if (wolves(room).every(p => room.picks[p.id] === t.id)) room.done?.();

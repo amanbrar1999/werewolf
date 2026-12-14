@@ -61,7 +61,7 @@ const NAME_TO_ID = {
   Binillionaire: 'binillionaire', Billionaire: 'binillionaire',
   Shyamster: 'shyamster', 'Tanner-Knower': 'shyamster', Silversmith: 'silversmith', Cutthroat: 'cutthroat',
   'Village Drunk': 'villagedrunk',
-  'Tough Girl': 'toughgirl', 'Kamikaze Wolf': 'kamikazewolf',
+  'Tough Girl': 'toughgirl', 'Kamikaze Wolf': 'kamikazewolf', 'Alpha Wolf': 'alphawolf',
 };
 
 async function shot(page, name) {

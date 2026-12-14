@@ -273,6 +273,11 @@ class Game {
       if (room.nightNumber === 1 && room.settings.firstNightKill === false) {
         for (const w of wolvesAlive) this.act(w.name, 'wolfReady');
       } else {
+        // Alpha Wolf conversion: plan.alphaConvert arms every living
+        // Alpha holder before picks; fuzz arms it sometimes.
+        for (const w of wolvesAlive.filter(p => p.power === 'alphawolf' && !p.alphaUsed))
+          if (plan.alphaConvert || (plan.random && plan.random() < 0.3))
+            this.act(w.name, 'alphaConvert', { value: true });
         const common = plan.wolfTarget ||
           choose(wolvesAlive[0], p => p.allegiance !== 'werewolf') ||
           living.find(p => p.allegiance !== 'werewolf')?.name;

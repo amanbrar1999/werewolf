@@ -318,6 +318,20 @@ const POWERS = {
   kamikazewolf: {
     name: 'Kamikaze Wolf', passive: true, allegiance: 'werewolf',
   },
+  alphawolf: {
+    // Werewolf-only. No separate night call — the Alpha wakes with the
+    // pack and, once per game, privately arms a conversion during the
+    // pack step (handlers.js 'alphaConvert'; only the Alpha sees the
+    // toggle, the pack just picks a victim as usual). At dawn the
+    // victim becomes a werewolf instead of dying: allegiance flips,
+    // their old power is gone, they learn at dawn (banner) and wake
+    // with the pack from the next night. Bodyguard protection or the
+    // Witch's blanket save stops the conversion (power still spent);
+    // a Vampire drain on the Alpha that night blocks it and the pack
+    // kill lands normally; sick wolves (Diseased) never reach the
+    // victim, so the power is kept. See engine.js dawn resolution.
+    name: 'Alpha Wolf', passive: true, allegiance: 'werewolf',
+  },
   bear: {
     name: 'Bear', nightOrder: 100, passive: true,
   },

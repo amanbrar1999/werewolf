@@ -74,6 +74,22 @@ export function NightActions({ g, alive, others, findName }) {
                 onClick={() => act('pick', { target: player.id })} />
             ))}
           </div>
+          {me.power === 'alphawolf' ? (
+            me.alphaUsed
+              ? <Notice icon="🐺" style={{ marginTop: 15 }}>Alpha Wolf: your conversion is spent.</Notice>
+              : (
+                <div className="actions" style={{ marginTop: 15 }}>
+                  <button className={`button full${me.alphaArmed ? ' danger' : ''}`}
+                    aria-pressed={Boolean(me.alphaArmed)}
+                    onClick={() => act('alphaConvert', { value: !me.alphaArmed })}>
+                    {me.alphaArmed
+                      ? '🐺 Conversion armed — tonight’s victim turns instead of dying (tap to disarm)'
+                      : '🐺 Alpha Wolf: convert tonight’s victim instead of killing (once per game)'}
+                  </button>
+                  <p className="footnote">Only you see this toggle. Protection (Bodyguard / Witch save) stops the conversion and still spends it; if you are drained tonight it fails and the kill lands.</p>
+                </div>
+              )
+          ) : null}
           <WolfChat g={g} />
         </Panel>
       );

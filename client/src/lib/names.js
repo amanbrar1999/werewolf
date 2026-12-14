@@ -11,6 +11,7 @@ export const VANILLA_NAMES = {
   medium: 'Medium',
   guardianangel: 'Guardian Angel',
   prince: 'Prince',
+  alphawolf: 'Alpha Wolf',
 };
 export const PUN_TEXT = [
   [/Seedhir/g, 'Double Seer'],
