@@ -652,7 +652,7 @@ module.exports = function createEngine({ io, update }) {
     const stale = () => (room.gen || 0) !== gen;
     Object.assign(room, { phase: 'night', step: null, nomination: null, nominations: [], lastVote: null, picks: {},
       nightDeaths: [], nightSave: false, silencedId: null, silences: [], drainedId: null, drainedIds: [], distractions: [], protectedId: null, protectedIds: [], ravenMark: null, ravenMarks: [],
-      nightNumber: (room.nightNumber || 0) + 1 });
+      wolfChat: [], nightNumber: (room.nightNumber || 0) + 1 });
     // A Vyshnanator copy is dormant through night one and day one; the
     // stolen power wakes when night two begins (Aman, Dec 13).
     if (room.nightNumber >= 2) {

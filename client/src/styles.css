@@ -288,6 +288,14 @@ h3 { margin-bottom: 7px; font-size: 20px; }
 .play-copy { min-width: 0; color: var(--cream); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .play-kind { display: block; margin-bottom: 3px; color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
 .reading-list { display: grid; gap: 8px; margin-top: 14px; }
+.wolf-chat { margin-top: 18px; border-top: 1px solid rgba(239,230,206,.11); padding-top: 14px; }
+.wolf-chat-list { display: grid; gap: 6px; margin-bottom: 10px; max-height: 180px; overflow-y: auto; }
+.wolf-chat-row { display: flex; gap: 10px; align-items: baseline; border: 1px solid rgba(230,199,131,.18); border-radius: 12px; padding: 8px 12px; background: rgba(230,199,131,.045); color: var(--cream); font-size: 18px; }
+.wolf-chat-row strong { color: var(--gold); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+.wolf-chat-picker { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.wolf-chat-emoji { min-width: 44px; min-height: 44px; font-size: 22px; border: 1px solid rgba(239,230,206,.2); border-radius: 12px; background: var(--input-bg); cursor: pointer; }
+.wolf-chat-send { display: flex; gap: 8px; }
+.wolf-chat-send .input { flex: 1 1 auto; }
 .reading-row { border: 1px solid rgba(230,199,131,.18); border-radius: 12px; padding: 10px 12px; background: rgba(230,199,131,.045); color: var(--cream); font-size: 12px; line-height: 1.5; }
 .reading-row strong { display: block; margin-bottom: 3px; color: var(--gold); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
 .log-mark { color: var(--gold); }

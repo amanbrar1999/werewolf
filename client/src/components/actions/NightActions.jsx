@@ -50,6 +50,7 @@ export function NightActions({ g, alive, others, findName }) {
               : <button className="button primary full" onClick={() => act('wolfReady')}>
                   I know my pack — ready</button>}
           </div>
+          <WolfChat g={g} />
         </Panel>
       );
     }
@@ -73,6 +74,7 @@ export function NightActions({ g, alive, others, findName }) {
                 onClick={() => act('pick', { target: player.id })} />
             ))}
           </div>
+          <WolfChat g={g} />
         </Panel>
       );
     }
@@ -442,5 +444,49 @@ export function MediumDeadPanel({ g, alive }) {
           {submitted ? 'Update my signal' : 'Send my signal'}</button>
       </div>
     </Panel>
+  );
+}
+
+const WOLF_EMOJIS = ['🐺','👉','👍','👎','⚠️','❤️','🤷','👀','🤫','💀','🌕','🔥'];
+
+// Pack-only emoji chat, shown only while the werewolf step is open.
+// The server enforces emoji-only; the picker covers the common cases
+// and the input allows any emoji from the phone keyboard.
+export function WolfChat({ g }) {
+  const messages = g.S.me.wolfChat || [];
+  const [draft, setDraft] = useState('');
+  const send = text => {
+    const value = (text ?? draft).trim();
+    if (!value) return;
+    act('wolfChat', { value });
+    setDraft('');
+  };
+  return (
+    <div className="wolf-chat">
+      <h3>Pack chat · emoji only</h3>
+      {messages.length ? (
+        <div className="wolf-chat-list" aria-label="Pack chat messages">
+          {messages.map((m, i) => (
+            <div className="wolf-chat-row" key={i}>
+              <strong>{m.fromName}</strong><span>{m.text}</span>
+            </div>
+          ))}
+        </div>
+      ) : <p className="footnote">Only living werewolves see this. Coordinate in emoji.</p>}
+      <div className="wolf-chat-picker" role="group" aria-label="Quick emoji">
+        {WOLF_EMOJIS.map(e => (
+          <button key={e} type="button" className="wolf-chat-emoji"
+            aria-label={`Send ${e}`} onClick={() => send(e)}>{e}</button>
+        ))}
+      </div>
+      <div className="wolf-chat-send">
+        <input className="input" value={draft} maxLength={32}
+          placeholder="Emoji only…" aria-label="Emoji message"
+          onChange={e => setDraft(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') send(); }} />
+        <button type="button" className="button primary" disabled={!draft.trim()}
+          onClick={() => send()}>Send</button>
+      </div>
+    </div>
   );
 }

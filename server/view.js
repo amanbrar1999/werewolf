@@ -24,6 +24,7 @@ module.exports = function createView(io) {
       cards: room.players.map(p => ({ id: p.id, name: p.name, alive: p.alive,
         allegiance: p.allegiance, power: p.power ? (POWERS[p.power]?.name || p.power) + (p.isVyshnanator ? ' (Vyshnanator)' : '') : null })),
       events: compactEvents(room.playByPlay),
+      wolfChat: room.wolfChat || [],
     } : undefined,
     powers: Object.entries(POWERS).map(([id, p]) => ({ id, name: p.name })),
     step: room.step,
@@ -85,6 +86,11 @@ module.exports = function createView(io) {
       wolves: me.allegiance === 'minion'
         ? room.players.filter(p => p.allegiance === 'werewolf').map(p => p.id) : undefined,
       wolfReady: room.wolfReady?.[me.id] || undefined,
+      // Pack emoji chat: living werewolves during the pack step only
+      // (dead spectators get it via spectate below; Minion, villagers
+      // and the TV payload never carry it).
+      wolfChat: isWolf && me.alive && room.phase === 'night' && room.step === 'wolves'
+        ? room.wolfChat || [] : undefined,
       drained: room.phase === 'night' && (room.drainedIds?.includes(me.id) || room.drainedId === me.id) || undefined,
       vote: room.nomination?.votes?.[me.id] },
     players: room.players.map(p => ({
