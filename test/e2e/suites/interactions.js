@@ -85,7 +85,8 @@ test('interactions', 'silenced: nominate/second/vote/bribe/cutthroat/vishvegas/m
   g.assertNoViolations();
 });
 
-// Vyshnanator copies every power; both holders act where applicable.
+// Vyshnanator copies every power; the copy is dormant on night one
+// (Aman, Dec 13) and wakes on night two, when both holders act.
 for (const power of Object.keys(POWERS).filter(id => id !== 'vyshnanator')) {
   test('interactions', `vyshnanator copies ${power}`, async () => {
     const holderAllegiance = POWERS[power].allegiance === 'werewolf' ? 'werewolf'
@@ -101,18 +102,31 @@ for (const power of Object.keys(POWERS).filter(id => id !== 'vyshnanator')) {
     });
     const copy = g.player('P2');
     assert.equal(copy.isVyshnanator, true);
-    assert.equal(copy.power, power, `copy did not gain ${power}`);
+    assert.equal(copy.vyshnanated, power, `copy did not gain ${power}`);
+    assert.equal(copy.power, 'vyshnanator',
+      `copied ${power} was not dormant on the copy night`);
     assert.equal(g.room.phase, 'day', `night hung after copying ${power}`);
+    await g.runNight({ wolfTarget: 'P10',
+      targets: { [power]: 'P5', seer: 'P1', distractor: 'P6' },
+      witch: 'keep', whiteWolf: 'spare' });
+    assert.equal(copy.power, power, `copied ${power} did not wake night two`);
+    assert.equal(g.room.phase, 'day', `night two hung after copying ${power}`);
     g.assertNoViolations();
   });
 }
 
-test('interactions', 'vyshnanator copies powerless player; both seers act same night', async () => {
+test('interactions', 'vyshnanator copy dormant night one; both seers act night two', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
     seat('villager', 'seer'), ...villagers(5)]);
   await g.runNight({ wolfTarget: 'P7', copyTarget: 'P3', targets: { seer: 'P1' } });
-  assert.match(g.player('P2').seen, /werewolf/, 'copy seer got no reading');
+  assert.match(g.player('P2').seen, /Seer power.*second night/,
+    'copy seer acted on the copy night');
+  assert.equal(g.player('P2').readings.filter(r => r.power === 'seer').length, 0,
+    'copy seer got a night-one reading');
   assert.match(g.player('P3').seen, /werewolf/, 'original seer blocked by copy');
+  await g.runNight({ wolfTarget: 'P8', targets: { seer: 'P1' } });
+  assert.match(g.player('P2').seen, /werewolf/, 'copy seer got no night-two reading');
+  assert.match(g.player('P3').seen, /werewolf/, 'original seer blocked night two');
   const g2 = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'), ...villagers(5)]);
   await g2.runNight({ wolfTarget: 'P6', copyTarget: 'P4' });
   assert.equal(g2.player('P2').power, 'vyshnanator');
@@ -123,8 +137,9 @@ test('interactions', 'vyshnanator copies powerless player; both seers act same n
 });
 
 test('interactions', 'copy holder is not the actor at the original holder step (Seer panel leak)', async () => {
-  // Regression (Aman playtest 2026-12-13): Vyshnanator copied Seer,
-  // acted at the Vyshnanator step, then at the real Seer step their
+  // Regression (Aman playtest 2026-12-13): Vyshnanator copied Seer and
+  // (from night two) acted at the Vyshnanator step, then at the real
+  // Seer step their
   // client showed the Seer's "Close your eyes" panel (me.power is now
   // 'seer'), whose button did nothing; it closed only when the real
   // Seer finished. The client now treats the copy holder as waiting
@@ -136,7 +151,8 @@ test('interactions', 'copy holder is not the actor at the original holder step (
   const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
     seat('villager', 'seer'), ...villagers(5)]);
   let atSeerStep = null;
-  await g.runNight({ wolfTarget: 'P7', copyTarget: 'P3', targets: { seer: 'P1' },
+  await g.runNight({ wolfTarget: 'P7', copyTarget: 'P3', targets: { seer: 'P1' } });
+  await g.runNight({ wolfTarget: 'P8', targets: { seer: 'P1' },
     onStep: async step => {
       if (step === 'seer') {
         const copyView = g.stateOf('P2');
@@ -175,11 +191,16 @@ test('interactions', 'two bodyguards/silencers/ravens via copy do not overwrite'
     seat('villager', 'bodyguard'), ...villagers(6)]);
   await g.runNight({ wolfTarget: 'P8', copyTarget: 'P3',
     onStep: async step => {
-      if (step === 'vyshnanator') return false; // driver: copy + stolen guard P8? default P5
+      if (step === 'vyshnanator') return false; // driver: copy (dormant night one)
       if (step === 'bodyguard') { g.act('P3', 'power', { targetName: 'P8' }); return true; }
       return false;
     } });
   assert.ok(g.player('P8').alive, 'original bodyguard protection overwritten');
+  assert.equal(g.player('P2').lastProtectedId, null,
+    'copy bodyguard guarded on the copy night');
+  await g.runNight({ wolfTarget: 'P9' }); // night two: both guard
+  assert.ok(g.player('P2').lastProtectedId, 'copy bodyguard idle night two');
+  assert.equal(g.room.phase, 'day');
   g.assertNoViolations();
 });
 
@@ -349,8 +370,8 @@ test('interactions', 'distractor: vyshnanator copy redirected; two distractors, 
   const g = Game.create([seat('werewolf'), seat('villager', 'distractor'),
     seat('villager', 'vyshnanator'), seat('villager', 'seer'),
     ...villagers(5)]);
-  // N1: copy chooses seer P4, copies the Distractor instead, then uses
-  // the stolen distraction on P5 the same step. Seer reads truly.
+  // N1: copy chooses seer P4, copies the Distractor instead; the stolen
+  // distraction is dormant until night two. Seer reads truly.
   await g.runNight({ wolfTarget: 'P8', targets: { seer: 'P1' },
     onStep: async step => {
       if (step === 'distractor') {
@@ -359,14 +380,16 @@ test('interactions', 'distractor: vyshnanator copy redirected; two distractors, 
       if (step === 'vyshnanator') {
         g.act('P3', 'power', { targetName: 'P4' });
         await tick(5);
-        assert.equal(g.player('P3').power, 'distractor',
+        assert.equal(g.player('P3').vyshnanated, 'distractor',
           'copy was not redirected to the distractor');
-        g.act('P3', 'power', { targetName: 'P5' });
+        assert.equal(g.player('P3').power, 'vyshnanator',
+          'copied distractor not dormant on the copy night');
+        g.act('P3', 'done');
         return true;
       }
       return false;
     } });
-  assert.match(g.player('P3').seen, /distracted P5/);
+  assert.match(g.player('P3').seen, /Distractor power.*second night/);
   assert.equal(g.player('P4').seen, 'P1 is a werewolf.');
   // N2: both distractors distract the seer; the first distraction (P2,
   // at the distractor step) wins over the copy's (vyshnanator step).
@@ -376,5 +399,148 @@ test('interactions', 'distractor: vyshnanator copy redirected; two distractors, 
   assert.ok(g.room.playByPlay.some(e =>
     /P4 was distracted by P2 — their Seer/.test(e.text)),
     'first distraction did not win');
+  g.assertNoViolations();
+});
+
+// ---- Vyshnanator dormancy (Aman, Dec 13) -------------------------------
+// Copy night one, usable from night two. First-night-only copies get
+// their one shot on night two; passives/daytime powers are inactive
+// through day one.
+
+test('interactions', 'copied silversmith gives second bullet night two', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
+    seat('villager', 'silversmith'), ...villagers(6)]);
+  await g.runNight({ wolfTarget: 'P9', copyTarget: 'P3',
+    targets: { silversmith: 'P4' }, silverBullet: 'hold' });
+  assert.equal(g.room.silverBullets.length, 1, 'copy gave a bullet night one');
+  assert.equal(g.stateOf('P4').me.silverBulletCount, 1);
+  await g.runNight({ wolfTarget: 'P8',
+    onStep: async step => {
+      if (step !== 'vyshnanator') return false;
+      g.act('P2', 'power', { targetName: 'P5' });
+      g.act('P2', 'done');
+      return true;
+    }, silverBullet: 'hold' });
+  assert.equal(g.room.silverBullets.length, 2, 'copy gave no bullet night two');
+  assert.equal(g.stateOf('P5').me.silverBulletCount, 1, 'second holder not notified');
+  await g.runNight({ wolfTarget: 'P7', silverBullet: 'hold' });
+  assert.equal(g.room.silverBullets.length, 2, 'copy gave a third bullet night three');
+  g.assertNoViolations();
+});
+
+test('interactions', 'copied cupid chooses lovers night two, once, overwriting', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
+    seat('villager', 'cupid'), ...villagers(6)]);
+  await g.runNight({ wolfTarget: 'P9', copyTarget: 'P3',
+    targets: { cupid: ['P4', 'P5'] } });
+  assert.deepEqual(g.room.lovers.map(id =>
+    g.room.players.find(p => p.id === id).name), ['P4', 'P5'],
+    'copy cupid overwrote lovers on the copy night');
+  await g.runNight({ wolfTarget: 'P8',
+    onStep: async step => {
+      if (step !== 'vyshnanator') return false;
+      g.act('P2', 'power', { targetName: 'P6', target2Name: 'P7' });
+      return true;
+    } });
+  assert.deepEqual(g.room.lovers.map(id =>
+    g.room.players.find(p => p.id === id).name), ['P6', 'P7'],
+    'copy cupid did not choose lovers night two');
+  await g.runNight({ wolfTarget: 'P5',
+    onStep: async step => {
+      if (step !== 'vyshnanator') return false;
+      g.act('P2', 'power', { targetName: 'P4', target2Name: 'P3' });
+      g.act('P2', 'done');
+      return true;
+    } });
+  assert.deepEqual(g.room.lovers.map(id =>
+    g.room.players.find(p => p.id === id).name), ['P6', 'P7'],
+    'copy cupid re-chose lovers night three');
+  g.assertNoViolations();
+});
+
+test('interactions', 'copied soothsayer reads night two only', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
+    seat('villager', 'soothsayer'), ...villagers(6)]);
+  await g.runNight({ wolfTarget: 'P9', copyTarget: 'P3',
+    targets: { soothsayer: ['P1', 'P4'] } });
+  assert.equal(g.player('P2').readings.filter(r => r.power === 'soothsayer').length, 0,
+    'copy soothsayer read night one');
+  assert.equal(g.player('P3').readings.filter(r => r.power === 'soothsayer').length, 1);
+  await g.runNight({ wolfTarget: 'P8',
+    onStep: async step => {
+      if (step !== 'vyshnanator') return false;
+      g.act('P2', 'power', { targetName: 'P1', target2Name: 'P4' });
+      g.act('P2', 'done');
+      return true;
+    } });
+  assert.equal(g.player('P2').readings.filter(r => r.power === 'soothsayer').length, 1,
+    'copy soothsayer got no night-two reading');
+  await g.runNight({ wolfTarget: 'P7',
+    onStep: async step => {
+      if (step !== 'vyshnanator') return false;
+      g.act('P2', 'power', { targetName: 'P1', target2Name: 'P5' });
+      g.act('P2', 'done');
+      return true;
+    } });
+  assert.equal(g.player('P2').readings.filter(r => r.power === 'soothsayer').length, 1,
+    'copy soothsayer read again night three');
+  g.assertNoViolations();
+});
+
+test('interactions', 'copied medium receives signals from night two', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
+    seat('villager', 'medium'), ...villagers(5)],
+    { playerFields: { P4: { alive: false } } });
+  const signal = async step => {
+    if (step !== 'medium') return false;
+    g.act('P4', 'mediumSignal', { value: '🐺', targetName: 'P1' });
+    g.act('P3', 'done');
+    return true;
+  };
+  await g.runNight({ wolfTarget: 'P8', copyTarget: 'P3', onStep: signal });
+  assert.equal(g.stateOf('P2').me.mediumMessages, undefined,
+    'copy medium received signals on the copy night');
+  assert.equal(g.stateOf('P3').me.mediumMessages.length, 1);
+  await g.runNight({ wolfTarget: 'P7', onStep: signal });
+  const copyMessages = g.stateOf('P2').me.mediumMessages;
+  assert.equal(copyMessages.length, 1, 'copy medium got no night-two signal');
+  assert.equal(copyMessages[0].night, 2);
+  g.assertNoViolations();
+});
+
+test('interactions', 'copied daytime power dormant day one, live day two', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
+    seat('villager', 'cutthroat'), ...villagers(6)]);
+  await g.runNight({ wolfTarget: 'P9', copyTarget: 'P3' });
+  assert.equal(g.room.phase, 'day');
+  g.act('P2', 'cutthroat', { targetName: 'P3' });
+  await tick(5);
+  assert.ok(g.player('P3').alive, 'copy cutthroat struck on day one');
+  await g.runNight({ wolfTarget: 'P8' });
+  assert.equal(g.player('P2').power, 'cutthroat');
+  g.act('P2', 'cutthroat', { targetName: 'P3' });
+  await tick(5);
+  assert.equal(g.player('P3').alive, false, 'copy cutthroat could not strike day two');
+  g.assertNoViolations();
+});
+
+test('interactions', 'copied witch cannot potion night one, can night two', async () => {
+  const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
+    seat('villager', 'witch'), ...villagers(6)]);
+  await g.runNight({ wolfTarget: 'P9', copyTarget: 'P3', witch: 'keep',
+    onStep: async step => {
+      if (step !== 'vyshnanator') return false;
+      return false; // driver copies; copy witch attempt below is raw
+    } });
+  assert.equal(g.player('P9').alive, false, 'wolf kill vanished night one');
+  assert.equal(g.player('P2').witchUsed, false);
+  await g.runNight({ wolfTarget: 'P8', witch: 'keep',
+    onStep: async step => {
+      if (step !== 'vyshnanator') return false;
+      g.act('P2', 'witch', { value: 'save' });
+      return true;
+    } });
+  assert.equal(g.player('P2').witchUsed, true, 'copy witch save rejected night two');
+  assert.ok(g.player('P8').alive, 'copy witch save did not negate the kill');
   g.assertNoViolations();
 });

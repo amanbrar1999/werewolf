@@ -506,11 +506,9 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           if (POWERS[me.power].act(room, me, r1.effective, r2.effective, ctx)) {
             logRedirects(room, me, POWERS[actingPower].name, [r1, r2]);
             if (exempt) logRedirectException(room, me, POWERS[actingPower].name);
-            // Copying must not spend the copied power's first night.
-            me.lastPowerActionNight = actingPower === 'vyshnanator'
-              ? null : room.nightNumber;
-            // actingPower, not me.power: copying one of these powers
-            // must not close the step before the stolen action.
+            // Copying is the Vyshnanator's whole night-one action: the
+            // stolen power is dormant until night two (Aman, Dec 13).
+            me.lastPowerActionNight = room.nightNumber;
             if (['silencer', 'bodyguard', 'cupid', 'raven', 'distractor'].includes(actingPower)) room.done?.();
           }
         } else if (type === 'power' && room.step === 'piedpiper' && me.allegiance === 'piedpiper' && t && me.lastPiperNight !== room.nightNumber) {
@@ -551,19 +549,24 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           }
         } else if (type === 'silverbullet' && room.step === 'silverbullet' && t && t !== me &&
             !isDrained(room, me) &&
-            room.silverBullets?.some(b => !b.spent && b.holderId === me.id)) {
+            // No same-night shot: a bullet received tonight is usable
+            // from the next night on (Aman, Dec 13).
+            room.silverBullets?.some(b => !b.spent && b.holderId === me.id &&
+              (b.givenNight ?? 0) < room.nightNumber)) {
           // One shot per night: spending closes the step even if the
           // holder somehow holds a second bullet (copied Silversmith).
           // A distracted holder's shot lands on the Distractor, like
           // every other targeted night action.
           const r = redirectTarget(room, me, t);
-          room.silverBullets.find(b => !b.spent && b.holderId === me.id).spent = true;
+          room.silverBullets.find(b => !b.spent && b.holderId === me.id &&
+            (b.givenNight ?? 0) < room.nightNumber).spent = true;
           room.nightDeaths.push({ id: r.effective.id, cause: 'Silver bullet' });
           recordSecret(room, `Night ${room.nightNumber}: Key moment: ${me.name} fired the silver bullet at ${r.effective.name}.`, { key: true });
           logRedirects(room, me, 'silver bullet shot', [r]);
           room.done?.();
         } else if (type === 'done' && room.step === 'silverbullet' &&
-            room.silverBullets?.some(b => !b.spent && b.holderId === me.id)) {
+            room.silverBullets?.some(b => !b.spent && b.holderId === me.id &&
+              (b.givenNight ?? 0) < room.nightNumber)) {
           recordSecret(room, `Night ${room.nightNumber}: ${me.name} held the silver bullet.`);
           room.done?.();
         } else if (type === 'witch' && me.power === 'witch' && !me.witchUsed && !isDrained(room, me) &&

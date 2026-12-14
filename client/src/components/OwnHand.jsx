@@ -43,6 +43,12 @@ export function OwnHand({ g }) {
             <CardFace g={g} id={S.me.power} shake={S.phase === 'reveal'} /></div>
         ) : null}
       </div>
+      {S.me.power === 'vyshnanator' && S.me.vyshnanated && S.me.vyshnanated !== 'none' ? (
+        <Notice icon="🪞" style={{ marginTop: 12 }}>
+          You copied the <strong>{g.roleName(S.me.vyshnanated)}</strong> power.
+          It is dormant tonight and wakes on the second night — from then on
+          you act with it when {g.roleName('vyshnanator')} is called.</Notice>
+      ) : null}
       {masonNames.length ? (
         <Notice icon="◈" style={{ marginTop: 12 }}>
           Your fellow Mason{masonNames.length === 1 ? ' is' : 's are'} {masonNames.join(', ')}.</Notice>

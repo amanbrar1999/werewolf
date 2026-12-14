@@ -316,15 +316,18 @@ test('detectors', 'seedhir with fewer than two others: no reading, night advance
   g.assertNoViolations();
 });
 
-test('detectors', 'vyshnanator copies seedhir; both read the same night', async () => {
+test('detectors', 'vyshnanator copies seedhir; copy reads from night two', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
     seat('villager', 'seedhir'), ...villagers(6)]);
   await g.runNight({ wolfTarget: 'P8', copyTarget: 'P3',
     targets: { seedhir: ['P1', 'P4'] } });
-  for (const name of ['P2', 'P3']) {
+  assert.equal(g.player('P2').readings.filter(r => r.power === 'seedhir').length, 0,
+    'copy seedhir read on the copy night');
+  await g.runNight({ wolfTarget: 'P9', targets: { seedhir: ['P1', 'P4'] } });
+  for (const [name, count] of [['P2', 1], ['P3', 2]]) {
     const readings = g.player(name).readings.filter(r => r.power === 'seedhir');
-    assert.equal(readings.length, 1, `${name} got no seedhir reading`);
-    const shown = parseSeedhirSeen(readings[0].text, 'P1', 'P4');
+    assert.equal(readings.length, count, `${name} seedhir reading count`);
+    const shown = parseSeedhirSeen(readings[readings.length - 1].text, 'P1', 'P4');
     assert.equal([shown[0] !== true, shown[1] !== false].filter(Boolean).length, 1);
   }
   g.assertNoViolations();

@@ -93,10 +93,15 @@ const POWERS = {
     },
   },
   vyshnanator: {
-    // Called every night: night one they copy, then at this same step
-    // (and every later night) they perform the stolen power's action.
-    // The narrator never names the stolen power. The original holder
-    // still acts at their own step — both get to act.
+    // Called every night: night one they copy, and from night two they
+    // perform the stolen power's action at this step (Aman, Dec 13 —
+    // the copy does NOT act on the copy night). The copied power is
+    // dormant until night two begins: actor.power stays 'vyshnanator'
+    // through night one and day one (so passive/daytime copies are
+    // inactive too), and the engine swaps in the stolen power at the
+    // start of night two. The narrator never names the stolen power.
+    // The original holder still acts at their own step — both get to
+    // act, from night two.
     name: 'Vyshnanator', nightOrder: 6,
     // Same line every night — copy night and stolen-ability nights alike —
     // so the table cannot tell whether they are copying or using the power.
@@ -104,7 +109,8 @@ const POWERS = {
     sleep: 'Vyshnanator, close your eyes.',
     reminder: 'Vyshnanator, make your choice.',
     act(room, actor, target, second, ctx) {
-      if (!target || target === actor || room.nightNumber !== 1) return false;
+      if (!target || target === actor || room.nightNumber !== 1 ||
+          actor.vyshnanated) return false;
       let copied = target.power;
       // Copies respect allegiance restrictions: a restricted power will
       // not take hold on the wrong allegiance (copier gets nothing).
@@ -117,11 +123,12 @@ const POWERS = {
         if (!eligible) copied = null;
       }
       actor.vyshnanated = copied || 'none';
-      if (copied === 'guardianangel') assignGuardianWard(room, actor);
       actor.isVyshnanator = true;
-      if (copied) actor.power = copied;
+      // Dormant until night two: do not swap actor.power yet (the
+      // engine activates the copy when night two begins; a copied
+      // Guardian Angel gets their ward then, via assignGuardianWards).
       actor.seen = copied
-        ? `You copied ${shown(ctx, target)} and gained their power. Check your hand.`
+        ? `You copied ${shown(ctx, target)} and gained the ${POWERS[copied].name} power. It wakes on the second night — you cannot use it tonight.`
         : `${shown(ctx, target)}'s power would not take hold on you. You copied nothing.`;
       actor.readings.push({ power: 'vyshnanator', night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Key moment: Vyshnanator ${actor.name} copied ${target.name}${copied ? ` and gained ${copied}` : ', who had no power'}.`, { key: true });
@@ -172,6 +179,9 @@ const POWERS = {
     sleep: 'Cupid, close your eyes.',
     reminder: 'Cupid, make your choice.',
     act(room, actor, first, second) {
+      // First night only; a Vyshnanator copy (dormant night one) gets
+      // its one shot on night two, overwriting the original lovers.
+      if (room.nightNumber !== (actor.isVyshnanator ? 2 : 1)) return false;
       if (!first || !second || first === second) return false;
       room.lovers = [first.id, second.id];
       recordSecret(room, `Night ${room.nightNumber}: Key moment: Cupid ${actor.name} made ${first.name} and ${second.name} lovers.`, { key: true });
@@ -197,6 +207,8 @@ const POWERS = {
     sleep: 'Soothsayer, close your eyes.',
     reminder: 'Soothsayer, make your choice.',
     act(room, actor, first, second, ctx) {
+      // First night only; a Vyshnanator copy reads on night two instead.
+      if (room.nightNumber !== (actor.isVyshnanator ? 2 : 1)) return false;
       // A distracted Soothsayer's two picks both land on the Distractor:
       // the reading compares the Distractor with themselves (always
       // "share"), while the text still names the two chosen players.
@@ -372,18 +384,22 @@ const POWERS = {
     sleep: 'Guardian Angel, close your eyes.',
   },
   silversmith: {
-    // Villager-only. Night one only: give one other player a silver
-    // bullet. The holder is NOT told that night and cannot shoot until
-    // the next night (Aman, Dec 13): the grant is revealed at dawn
-    // (view.js gates on givenNight). The bullet step itself is called
-    // last every night by the engine (after the Pied Piper), whether
-    // or not a bullet is live or usable yet.
+    // Villager-only. Night one only (night two for a Vyshnanator copy,
+    // whose stolen power is dormant on the copy night): give one other
+    // player a silver bullet. The holder is NOT told that night and
+    // cannot shoot until the next night (Aman, Dec 13): the grant is
+    // revealed at dawn (view.js gates on givenNight). The bullet step
+    // itself is called last every night by the engine (after the Pied
+    // Piper), whether or not a bullet is live or usable yet.
     name: 'Silversmith', nightOrder: 12, firstNightOnly: true, allegiance: 'villager',
     wake: 'Silversmith, open your eyes and choose someone to receive the silver bullet.',
     sleep: 'Silversmith, close your eyes.',
     reminder: 'Silversmith, make your choice.',
     act(room, actor, target, second, ctx) {
-      if (!target || target === actor || room.nightNumber !== 1 || actor.silversmithGiven) return false;
+      // First night only; a Vyshnanator copy gives its bullet on night two.
+      if (!target || target === actor ||
+          room.nightNumber !== (actor.isVyshnanator ? 2 : 1) ||
+          actor.silversmithGiven) return false;
       actor.silversmithGiven = true;
       room.silverBullets = [...(room.silverBullets || []),
         { holderId: target.id, byId: actor.id, spent: false,
