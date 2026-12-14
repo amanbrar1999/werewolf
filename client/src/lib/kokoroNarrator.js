@@ -34,6 +34,13 @@ import { kokoroCarrier } from './kokoroNames.js';
 // only bounds uncovered sentences on slow devices.
 export const KOKORO_WAIT_MS = 6000;
 
+// Bump whenever generation changes (voice, IPA map, carrier,
+// extraction, device): cached name clips from an older pipeline
+// must never be reused. The cache is in-memory only, so this
+// guards a long-lived tab that hot-swaps bundles; the stale-tab
+// reload check in App.jsx covers tabs that never refresh.
+export const KOKORO_CACHE_VERSION = 2;
+
 let worker = null;
 let state = 'idle'; // idle | loading | ready | failed
 let progress = null; // { loaded, total } during model download
@@ -63,7 +70,7 @@ function notify() {
 }
 
 function keyFor(name, narratorVoice) {
-  return `${KOKORO_VOICES[narratorVoice]?.voice || KOKORO_VOICES.southern.voice}|${String(name).trim().toLowerCase()}`;
+  return `v${KOKORO_CACHE_VERSION}|${KOKORO_VOICES[narratorVoice]?.voice || KOKORO_VOICES.southern.voice}|${String(name).trim().toLowerCase()}`;
 }
 
 function ensureWorker() {
@@ -156,11 +163,11 @@ function pump() {
   busy = true;
   const id = nextId++;
   inflight.set(id, key);
-  const sep = key.indexOf('|');
+  const sep1 = key.indexOf('|'), sep2 = key.indexOf('|', sep1 + 1);
+  const voice = key.slice(sep1 + 1, sep2), name = key.slice(sep2 + 1);
   worker.postMessage({
-    type: 'generate', id,
-    voice: key.slice(0, sep),
-    carrier: kokoroCarrier(key.slice(sep + 1)),
+    type: 'generate', id, voice,
+    carrier: kokoroCarrier(name),
   });
 }
 

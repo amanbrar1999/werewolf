@@ -728,4 +728,15 @@ test('client', 'kokoro name narrator: splice templates, fragments, voices, fallb
     path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
   assert.match(app, /pregenKokoro\(/);
   assert.match(app, /if \(!narratorOn \|\| !rosterKey\) return;/);
+  // Live/offline parity (Aman Dec 13: Vraj live != samples, Aman
+  // heard as "Aggeh"): worker pinned to WASM q8 (WebGPU numerics
+  // differ from the verified offline pipeline), versioned name
+  // cache, stale-tab reload guard, Aman IPA that transcribes exact.
+  assert.equal(kokoro.NAME_IPA.aman, 'ˈɑmɑn');
+  assert.ok(kokoro.KOKORO_CACHE_VERSION >= 2);
+  const worker = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/lib/kokoroWorker.js'), 'utf8');
+  assert.match(worker, /device: 'wasm'/);
+  assert.doesNotMatch(worker, /webgpu/);
+  assert.match(app, /ww_reloaded_for/);
 });

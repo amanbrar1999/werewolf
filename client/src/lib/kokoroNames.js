@@ -20,7 +20,9 @@
 
 // Direct IPA for names the phonemizer mangles. Keys are lowercase.
 export const NAME_IPA = {
-  aman: 'əmˈɑn',
+  // Aman heard the old əmˈɑn as "Aggeh" live (Dec 13); ˈɑmɑn is
+  // the variant whose carrier transcribes exactly "Aman".
+  aman: 'ˈɑmɑn',
   binil: 'bɪnˈɪl',
   naman: 'nəmˈɑn',
   shyam: 'ʃˈɑm',
