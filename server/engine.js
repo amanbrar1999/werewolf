@@ -57,8 +57,9 @@ module.exports = function createEngine({ io, update }) {
     if (wait > 0) await sleep(wait);
   }
 
-  // Death stories: one server-picked story per death (see
-  // deathStories.js), spoken after the death announcement itself.
+  // Death stories: one server-picked story per WEREWOLF kill only
+  // (Aman, Dec 13 — vote/day/other deaths get the plain announcement,
+  // no story), spoken after the death announcement itself.
   // Zero pause: lines queue on narrator devices (TV included, via the
   // same 'say' broadcast) behind the preceding announcement; the
   // server never waits for speech. Stories are spoken in pronoun
@@ -68,7 +69,7 @@ module.exports = function createEngine({ io, update }) {
   // Synchronous on purpose: say() emits before its first await.
   function announceDeathStories(room, stories, leadIn, { announceWinner = false } = {}) {
     if (leadIn) say(room, leadIn, 0);
-    for (const story of stories) say(room, story.spoken, 0);
+    for (const story of stories) if (story.spoken) say(room, story.spoken, 0);
     if (announceWinner && room.winner)
       say(room, room.winner.endsWith('.') ? room.winner : `${room.winner}.`, 0);
   }
@@ -334,14 +335,18 @@ module.exports = function createEngine({ io, update }) {
     // silenced. If several Guardians guard the same ward, one heal is
     // spent per death attempt. The public line never names the Guardian.
     room.lastGuardianSaves = [];
-    // One death story per actual death (a Guardian save is not a
-    // death), appended to the public death message; the caller speaks
-    // them via announceDeathStories after the announcement itself.
+    // One death story per werewolf kill (cause 'Werewolf attack';
+    // Aman, Dec 13) — every other death (vote, Cutthroat, Vishvegas,
+    // Hunter/Terrorist/lover chains, Witch, silver bullet, ...) gets
+    // the plain announcement with no story in the log or narration.
+    // Entries still record every death's message for the caller's
+    // announcement lead-in; text/spoken are null without a story.
     const stories = [];
-    const noteDeath = (player, message) => {
-      const { text, spoken } = pickDeathStory(room, player.name);
-      stories.push({ name: player.name, text, spoken, message: message || null });
-      return text;
+    const noteDeath = (player, message, cause) => {
+      const story = cause === 'Werewolf attack'
+        ? pickDeathStory(room, player.name) : { text: null, spoken: null };
+      stories.push({ name: player.name, ...story, message: message || null });
+      return story.text;
     };
     const savedThisResolution = new Set();
     const guardianSave = (player, cause) => {
@@ -377,8 +382,8 @@ module.exports = function createEngine({ io, update }) {
       recordSecret(room, `${player.name} died${death.cause ? ` from ${death.cause}` : ''}.`);
       const message = death.message === false ? null
         : death.message || `${player.name} was killed in the night.`;
-      const story = noteDeath(player, message);
-      if (message) pushLog(room, `${message} ${story}`);
+      const story = noteDeath(player, message, death.cause);
+      if (message) pushLog(room, story ? `${message} ${story}` : message);
       if (player.power === 'hunter') hunterQueue.push(player.id);
       if (player.power === 'terrorist') terroristQueue.push(player.id);
     }
@@ -406,7 +411,8 @@ module.exports = function createEngine({ io, update }) {
           killed.push(neighbor.name);
           recordDeath(room, neighbor, `Terrorist explosion (${bomber.name})`);
           const message = `${neighbor.name} was caught in ${bomber.name}'s explosion.`;
-          pushLog(room, `${message} ${noteDeath(neighbor, message)}`);
+          noteDeath(neighbor, message, 'Terrorist explosion');
+          pushLog(room, message);
           recordSecret(room, `${neighbor.name} died in Terrorist ${bomber.name}'s explosion.`);
           if (neighbor.power === 'hunter') hunterQueue.push(neighbor.id);
           if (neighbor.power === 'terrorist') terroristQueue.push(neighbor.id);
@@ -432,7 +438,8 @@ module.exports = function createEngine({ io, update }) {
         killed.push(partner.name);
         recordDeath(room, partner, 'Broken heart (lover died)');
         const message = `${partner.name} died of a broken heart.`;
-        pushLog(room, `${message} ${noteDeath(partner, message)}`);
+        noteDeath(partner, message, 'Broken heart (lover died)');
+        pushLog(room, message);
         recordSecret(room, `${partner.name} died of a broken heart after their lover died.`);
         if (partner.power === 'hunter') hunterQueue.push(partner.id);
         if (partner.power === 'terrorist') terroristQueue.push(partner.id);
@@ -465,7 +472,8 @@ module.exports = function createEngine({ io, update }) {
       recordDeath(room, target, `Hunter shot (${hunter.name})`);
       emitSound(room, 'shot');
       const message = room.phase === 'night' ? `${target.name} was killed in the night.` : `${target.name} was taken by the Hunter.`;
-      pushLog(room, `${message} ${noteDeath(target, message)}`);
+      noteDeath(target, message, 'Hunter shot');
+      pushLog(room, message);
       recordSecret(room, `${hunter.name} the Hunter took ${target.name} with them.`);
       recordSecret(room, `${target.name} died from the Hunter's shot.`);
       if (target.power === 'hunter') hunterQueue.push(target.id);
@@ -810,10 +818,10 @@ module.exports = function createEngine({ io, update }) {
         room.phase = 'day';
         goNight = room.dayEliminations >= 2;
       }
-      // A Guardian save means no death and no story; the ballot entry
-      // stays as-is. Otherwise the target's story rides in it.
+      // Vote deaths get no death story (werewolf kills only), so the
+      // ballot entry stays as-is.
       const voteEntry = room.log.find(entry => entry.vote === voteRecord);
-      if (voteEntry && stories[0])
+      if (voteEntry && stories[0]?.text)
         voteEntry.text = voteEntry.text.replace(/ Yes: /, ` ${stories[0].text} Yes: `);
       update(room);
       if (stories.length) {

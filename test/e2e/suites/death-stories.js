@@ -1,6 +1,8 @@
 'use strict';
-// Death stories: one server-picked flavor story per death, in the
-// public log and queued on the narrator after the death announcement.
+// Death stories: one server-picked flavor story per WEREWOLF kill
+// only (Aman, Dec 13), in the public log and queued on the narrator
+// after the dawn announcement. Vote/day/other deaths: plain
+// announcement, no story anywhere.
 const assert = require('node:assert/strict');
 const { test } = require('../runner');
 const { Game, seat, villagers, tick } = require('../harness');
@@ -71,49 +73,44 @@ test('death-stories', 'dawn: story queued after the dawn announcement, in the pu
   g.assertNoViolations();
 });
 
-test('death-stories', 'multiple deaths at one dawn: one distinct story each', async () => {
+test('death-stories', 'multiple deaths at one dawn: story only for the werewolf victim', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'witch'), ...villagers(6)]);
   await g.runNight({ wolfTarget: 'P5', witch: ['kill', 'P6'] });
   assert.deepEqual(g.deadNames().sort(), ['P5', 'P6']);
   const stories = storySays(g);
-  assert.equal(stories.length, 2, `expected two stories, says: ${JSON.stringify(g.saysOf('P1'))}`);
-  assert.notEqual(stories[0], stories[1], 'same-dawn stories must differ');
-  assert.ok(logStory(g, 'P5') && logStory(g, 'P6'), 'log missing a name-form story');
+  assert.equal(stories.length, 1,
+    `expected one story (werewolf kill only), says: ${JSON.stringify(g.saysOf('P1'))}`);
+  assert.ok(logStory(g, 'P5'), 'log missing the werewolf victim story');
+  assert.ok(!logStory(g, 'P6'), 'Witch victim must not get a story in the log');
   g.assertNoViolations();
 });
 
-test('death-stories', 'vote elimination: announcement then story, story inside the ballot log entry', async () => {
+test('death-stories', 'vote elimination: announcement, no story in narration or ballot log', async () => {
   const g = Game.create([seat('werewolf'), ...villagers(6)],
     { phase: 'day', nightNumber: 1 });
   await g.voteOut('P4');
   assert.deepEqual(g.deadNames(), ['P4']);
   const says = g.saysOf('P1');
-  const announcedAt = says.indexOf('P4 was voted out.');
-  const stories = storySays(g);
-  assert.equal(stories.length, 1, `expected one story, says: ${JSON.stringify(says)}`);
-  assert.ok(announcedAt >= 0 && says.indexOf(stories[0]) === announcedAt + 1,
-    'story queues immediately after the vote announcement');
+  assert.ok(says.includes('P4 was voted out.'), `vote announcement missing: ${JSON.stringify(says)}`);
+  assert.equal(storySays(g).length, 0,
+    `vote death must not get a story, says: ${JSON.stringify(says)}`);
   const voteEntry = g.stateOf('P1').log.find(entry => entry.vote);
-  const named = logStory(g, 'P4');
-  assert.ok(named && voteEntry.text.includes(named), 'ballot log entry includes the story');
-  assert.ok(voteEntry.text.indexOf(named) < voteEntry.text.indexOf(' Yes: '),
-    'story sits before the Yes/No lists so the client headline shows it');
+  assert.ok(voteEntry && !logStory(g, 'P4'), 'ballot log entry must not carry a story');
   g.assertNoViolations();
 });
 
-test('death-stories', 'day death: death message then story on the narrator, story in the log', async () => {
+test('death-stories', 'day death: plain announcement, no story in narration or log', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'cutthroat'), ...villagers(6)],
     { phase: 'day', nightNumber: 1 });
   g.act('P2', 'cutthroat', { targetName: 'P3' });
   await g.waitFor(x => !x.player('P3').alive, 'cutthroat kill');
   await tick(5);
   const says = g.saysOf('P1');
-  const messageAt = says.indexOf('P3 was killed by the Cutthroat.');
-  const stories = storySays(g);
-  assert.equal(stories.length, 1, `expected one story, says: ${JSON.stringify(says)}`);
-  assert.ok(messageAt >= 0 && says.indexOf(stories[0]) === messageAt + 1,
-    'story queues immediately after the day-death message');
-  assert.ok(publicLog(g).includes(`P3 was killed by the Cutthroat. ${logStory(g, 'P3')}`),
-    'public log pairs the death message with its story');
+  assert.ok(says.includes('P3 was killed by the Cutthroat.'),
+    `day-death announcement missing: ${JSON.stringify(says)}`);
+  assert.equal(storySays(g).length, 0,
+    `Cutthroat death must not get a story, says: ${JSON.stringify(says)}`);
+  assert.ok(publicLog(g).includes('P3 was killed by the Cutthroat.'));
+  assert.ok(!logStory(g, 'P3'), 'log must not pair a story with a Cutthroat death');
   g.assertNoViolations();
 });
