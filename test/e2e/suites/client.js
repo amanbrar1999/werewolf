@@ -255,10 +255,19 @@ test('client', 'narrator voices: pack key parity, Southern default, per-device p
     path.join(__dirname, '../../../client/src/lib/narrator.js'), 'utf8');
   assert.match(src, /packPromises/);
   assert.match(src, /loadPack\(normalizeNarratorVoice\(voice\)\)/);
+  // Sound settings (narrator toggle, voice picker, SFX toggle) live
+  // behind one Sound tab on player and TV screens, out of the topbar.
   for (const file of ['client/src/components/Shell.jsx', 'client/src/components/Tv.jsx']) {
     const ui = fs.readFileSync(path.join(__dirname, '../../..', file), 'utf8');
-    assert.match(ui, /<NarratorVoicePicker g=\{g\} \/>/, `${file} lacks the voice picker`);
+    assert.match(ui, /<SoundSettings g=\{g\} \/>/, `${file} lacks the sound tab`);
+    assert.doesNotMatch(ui, /toggleNarrator|toggleSound|NarratorVoicePicker/,
+      `${file} still shows sound controls in the main UI`);
   }
+  const soundTab = fs.readFileSync(path.join(
+    __dirname, '../../../client/src/components/SoundSettings.jsx'), 'utf8');
+  assert.match(soundTab, /toggleNarrator/);
+  assert.match(soundTab, /<NarratorVoicePicker g=\{g\} \/>/);
+  assert.match(soundTab, /toggleSound/);
   // The picker is segmented toggle buttons, not a dropdown whose
   // affordance was invisible on mobile (Aman, 2026-12-13).
   const picker = fs.readFileSync(path.join(

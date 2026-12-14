@@ -1,5 +1,5 @@
 import { roleInfo } from '../lib/cards.js';
-import { NarratorVoicePicker } from './NarratorVoicePicker.jsx';
+import { SoundSettings } from './SoundSettings.jsx';
 
 function RoleReference({ g }) {
   const { S } = g;
@@ -87,11 +87,7 @@ export function Shell({ g, code, children }) {
         {code && S ? <RoleReference g={g} /> : null}
         {S ? (
           <>
-            <button className="button small" onClick={g.toggleNarrator} aria-pressed={g.narratorOn}>
-              {g.narratorOn ? '🔊' : '🔇'} Narrator</button>
-            <NarratorVoicePicker g={g} />
-            <button className="button small" onClick={g.toggleSound} aria-pressed={g.soundOn}>
-              {g.soundOn ? '🎵' : '🔇'} Sound</button>
+            <SoundSettings g={g} />
             {g.wakeLockActive ? (
               <span className="wake-chip" role="status"
                 title="Screen wake lock held — this phone won't sleep during the game"

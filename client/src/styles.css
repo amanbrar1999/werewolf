@@ -79,7 +79,17 @@ button:disabled { opacity: .42; cursor: not-allowed; }
 .brand-title { font-family: Georgia, serif; font-size: 19px; letter-spacing: .015em; }
 .brand-subtitle { color: var(--muted); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; }
 .room-chip, .phase-chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--panel-edge); border-radius: 999px; padding: 8px 12px; color: var(--moss); background: rgba(255,255,255,.035); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.role-reference { position: relative; flex: 0 0 auto; }
+.role-reference, .sound-settings { position: relative; flex: 0 0 auto; }
+.sound-settings summary { border: 1px solid var(--panel-edge); border-radius: 999px; padding: 8px 12px; color: var(--moss); background: rgba(255,255,255,.035); cursor: pointer; font-size: 11px; font-weight: 800; letter-spacing: .07em; list-style: none; text-transform: uppercase; display: inline-flex; align-items: center; gap: 8px; min-height: 38px; }
+.sound-settings summary::-webkit-details-marker { display: none; }
+.sound-settings summary:after { color: var(--gold); content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform .2s ease; }
+.sound-settings[open] summary:after { transform: rotate(225deg) translateY(-1px); }
+.sound-settings[open] summary { border-color: rgba(230,199,131,.55); color: var(--gold); }
+.sound-drawer { position: absolute; z-index: 20; top: calc(100% + 10px); right: 0; width: min(300px, calc(100vw - 28px)); display: grid; gap: 12px; border: 1px solid rgba(230,199,131,.28); border-radius: 18px; padding: 15px; background: var(--drawer); box-shadow: 0 20px 55px rgba(0,0,0,.48); }
+.sound-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--cream); font-size: 13px; font-weight: 750; }
+.sound-row .narrator-voice-picker { flex: 1 1 auto; justify-content: space-between; }
+.tv-controls .sound-settings summary { min-height: 50px; font-size: 14px; padding: 10px 16px; }
+.tv-controls .sound-drawer { width: min(360px, calc(100vw - 28px)); }
 .role-reference summary { border: 1px solid var(--panel-edge); border-radius: 999px; padding: 8px 12px; color: var(--moss); background: rgba(255,255,255,.035); cursor: pointer; font-size: 11px; font-weight: 800; letter-spacing: .07em; list-style: none; text-transform: uppercase; }
 .role-reference summary::-webkit-details-marker { display: none; }
 .role-reference summary { display: inline-flex; align-items: center; gap: 8px; }
