@@ -156,7 +156,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         } else {
           Object.assign(room, { phase: 'lobby', winner: null, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [], log: [],
             dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
-            protectedId: null, protectedIds: [], silences: [], drainedId: null, drainedIds: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null,
+            protectedId: null, protectedIds: [], silences: [], drainedId: null, drainedIds: [], distractions: [], lastProtectedId: null, lovers: null, prevLovers: null, loversSetNight: null, knightRevenge: null,
             playByPlay: [], gameSummary: null, narratorPrompt: null, announcement: null, silverBullets: [], charmed: [], charmCounts: {}, lastCharmNight: {}, charmHistory: [], charmNights: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], lastSilencedId: null, masonsRevealed: false, step: null, nightNumber: 0, mediumSubmissions: [], lastDeathStoryIndex: null });
           room.players.forEach(p => Object.assign(p, { alive: true, allegiance: null, power: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
@@ -480,7 +480,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         emitSound(room, 'deal');
         Object.assign(room, { phase: 'reveal', log: [], winner: null, narratorPrompt: null, announcement: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
           dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null, silverBullets: [],
-          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, charmHistory: [], charmNights: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null, mediumSubmissions: [], lastDeathStoryIndex: null });
+          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, prevLovers: null, loversSetNight: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, charmHistory: [], charmNights: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null, mediumSubmissions: [], lastDeathStoryIndex: null });
       } else if (type === 'ready' && room.phase === 'reveal') {
         me.ready = true;
         if (room.players.every(p => p.ready)) return night(room);

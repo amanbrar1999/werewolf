@@ -183,7 +183,12 @@ const POWERS = {
       // its one shot on night two, overwriting the original lovers.
       if (room.nightNumber !== (actor.isVyshnanator ? 2 : 1)) return false;
       if (!first || !second || first === second) return false;
+      // Lovers learn at dawn, not at the Cupid step (Aman, Dec 13):
+      // remember when the pair was set (and the pair it replaced, for
+      // a copied Cupid) so view.js can hide it until dawn.
+      room.prevLovers = room.lovers;
       room.lovers = [first.id, second.id];
+      room.loversSetNight = room.nightNumber;
       recordSecret(room, `Night ${room.nightNumber}: Key moment: Cupid ${actor.name} made ${first.name} and ${second.name} lovers.`, { key: true });
       return true;
     },

@@ -298,7 +298,7 @@ export function NightActions({ g, alive, others, findName }) {
     }
     if (step === 'cupid' && me.power === 'cupid') {
       return <TwoChoice g={g} eyebrow={S.step === 'vyshnanator' ? 'Cupid · second night' : 'Cupid · first night'} title="Choose two lovers."
-        lede={`${S.step === 'vyshnanator' ? 'Your copied Cupid power wakes tonight; your lovers replace any pair chosen on the first night. ' : ''}If one lover dies, the other dies too. If they are the last two standing, they win together — whatever their allegiances. You may choose yourself.`}
+        lede={`${S.step === 'vyshnanator' ? 'Your copied Cupid power wakes tonight; your lovers replace any pair chosen on the first night. ' : ''}They learn who each other are at dawn. If one lover dies, the other dies too. If they are the last two standing, they win together — whatever their allegiances. You may choose yourself.`}
         pool={alive} glyph="💘" secondTitle="Choose the second lover." firstLabel="First lover:" changeLabel="Change first lover"
         noteFor={p => (p.id === me.id ? 'yourself' : '')} />;
     }

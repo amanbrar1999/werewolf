@@ -440,11 +440,18 @@ test('interactions', 'copied cupid chooses lovers night two, once, overwriting',
     onStep: async step => {
       if (step !== 'vyshnanator') return false;
       g.act('P2', 'power', { targetName: 'P6', target2Name: 'P7' });
+      // Overwrite reveals at dawn: that night the old pair still
+      // shows and the new pair sees nothing (Aman, Dec 13).
+      assert.equal(g.stateOf('P4').me.lover, g.player('P5').id, 'old pair hidden early');
+      assert.equal(g.stateOf('P6').me.lover, undefined, 'new lover told during the night');
+      assert.equal(g.stateOf('P7').me.lover, undefined, 'new lover told during the night');
       return true;
     } });
   assert.deepEqual(g.room.lovers.map(id =>
     g.room.players.find(p => p.id === id).name), ['P6', 'P7'],
     'copy cupid did not choose lovers night two');
+  assert.equal(g.stateOf('P6').me.lover, g.player('P7').id, 'new pair not revealed at dawn');
+  assert.equal(g.stateOf('P4').me.lover, undefined, 'old pair still shown after dawn');
   await g.runNight({ wolfTarget: 'P5',
     onStep: async step => {
       if (step !== 'vyshnanator') return false;
