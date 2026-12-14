@@ -301,14 +301,21 @@ test('client', 'narrator voices: pack key parity, Southern default, per-device p
   assert.doesNotMatch(app, /is-tv-day/);
   const audio = fs.readFileSync(
     path.join(__dirname, '../../../client/src/lib/audio.js'), 'utf8');
-  // SFX are the approved mp3 files themselves (synthesis port degraded
-  // quality, Aman Dec 13): every mapped file ships in client/public/sfx.
-  assert.match(audio, /night: '\/sfx\/night\.mp3'/); // Nightfall E5
-  assert.match(audio, /dawn: '\/sfx\/dawn\.mp3'/); // Dawn H5
+  // SFX are the approved renders themselves (synthesis port and then
+  // mp3 both degraded quality, Aman Dec 13): lossless FLAC from the
+  // WAV masters is primary, approved mp3 the decode fallback. Every
+  // mapped sound ships both files in client/public/sfx.
+  assert.match(audio, /night: '\/sfx\/night'/); // Nightfall E5
+  assert.match(audio, /dawn: '\/sfx\/dawn'/); // Dawn H5
+  assert.match(audio, /fetchDecode\('flac'\)/);
+  assert.match(audio, /fetchDecode\('mp3'\)/);
   assert.match(audio, /decodeAudioData/);
-  for (const m of audio.matchAll(/'\/sfx\/([a-z-]+)\.mp3'/g))
-    assert.ok(fs.existsSync(path.join(
-      __dirname, '../../../client/public/sfx', `${m[1]}.mp3`)), m[1]);
+  assert.doesNotMatch(audio, /createDynamicsCompressor/);
+  for (const m of audio.matchAll(/'\/sfx\/([a-z-]+)'/g))
+    for (const ext of ['flac', 'mp3'])
+      assert.ok(fs.existsSync(path.join(
+        __dirname, '../../../client/public/sfx', `${m[1]}.${ext}`)),
+        `${m[1]}.${ext}`);
   assert.match(app, /loadNarratorVoice\(\)/);
   assert.match(app, /storeNarratorVoice\(voice\)/);
 });

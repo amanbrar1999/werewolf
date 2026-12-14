@@ -1,9 +1,13 @@
-// Sound effects: the actual mp3 renders Aman auditioned and approved
+// Sound effects: the renders Aman auditioned and approved
 // (2026-12-13), shipped in client/public/sfx/ and played back through
-// WebAudio. An earlier in-browser synthesis port of the same sounds
-// degraded the quality, so these are the approved files bit-for-bit.
-// The server only emits sounds for public events, so nothing here can
-// leak hidden information. Each player toggles sound on their own device.
+// WebAudio. An earlier in-browser synthesis port degraded the quality,
+// and the ~192kbps mp3s still sounded degraded on the TV sound system,
+// so the primary files are now lossless FLAC encoded from the WAV
+// masters (bit-exact PCM; Chrome decodeAudioData handles FLAC). The
+// approved mp3s remain as a fallback for browsers that cannot decode
+// FLAC (older Safari). The server only emits sounds for public
+// events, so nothing here can leak hidden information. Each player
+// toggles sound on their own device.
 
 import {
   nextAudioSeq, reserveSfx, waitForSpeechBefore, acceptSound,
@@ -24,28 +28,32 @@ export function ensureAudio() {
   if (!audioContext) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
-    audioContext = new Ctx();
+    // 'playback' asks for a larger output buffer than the default
+    // interactive one: on a TV browser feeding a sound system the
+    // extra headroom avoids underrun crackle, and the added latency
+    // (tens of ms) is inaudible against narrator sequencing.
+    try { audioContext = new Ctx({ latencyHint: 'playback' }); }
+    catch { audioContext = new Ctx(); }
     preloadSounds();
   }
   if (audioContext.state === 'suspended') audioContext.resume();
   return audioContext;
 }
 
-// Master limiter: the approved files peak at about -1dBFS, so the
-// threshold sits there — a single effect passes untouched, and only
-// overlapping effects summing past full scale get reined in instead
-// of clipping the TV amp / phone speaker.
+// Master output: a plain linear gain, nothing else in the chain.
+// This used to be a DynamicsCompressor limiter, but a compressor
+// sitting permanently in the path colors transients even below its
+// threshold — one of the quality killers on the TV system. The
+// approved files peak at about -1dBFS and blocking effects are
+// sequenced against each other, so a transparent -1dB trim is all
+// the headroom overlapping small effects need.
 let masterNode = null;
 function master(ctx) {
   if (!masterNode) {
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -1;
-    limiter.knee.value = 0;
-    limiter.ratio.value = 20;
-    limiter.attack.value = 0.001;
-    limiter.release.value = 0.12;
-    limiter.connect(ctx.destination);
-    masterNode = limiter;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.89;
+    gain.connect(ctx.destination);
+    masterNode = gain;
   }
   return masterNode;
 }
@@ -53,28 +61,30 @@ function master(ctx) {
 // Approved set (2026-12-13): Villagers B sunrise, Werewolves A pack,
 // Tanner clown, Pied Piper jig, Draw A sad trombone, White Wolf,
 // Lovers, Angel, Nightfall E5, Dawn H5, and the nine small events.
-// ~1.6MB total; preloaded once audio unlocks (first tap / joining),
-// small effects and transitions first since they fire earliest.
+// Each name maps to /sfx/<name>.flac (lossless, ~4MB for the set)
+// with /sfx/<name>.mp3 as the decode fallback. Preloaded once audio
+// unlocks (first tap / joining): small effects and transitions
+// first since they fire earliest, victory stingers deferred to idle.
 const SOUND_FILES = {
-  deal: '/sfx/deal.mp3',
-  nominate: '/sfx/nominate.mp3',
-  shot: '/sfx/shot.mp3',
-  night: '/sfx/night.mp3',
-  dawn: '/sfx/dawn.mp3',
-  bear: '/sfx/bear.mp3',
-  'vote-start': '/sfx/vote-start.mp3',
-  'vote-out': '/sfx/vote-out.mp3',
-  'vote-survived': '/sfx/vote-survived.mp3',
-  'guardian-save': '/sfx/guardian-save.mp3',
-  prince: '/sfx/prince.mp3',
-  'win-werewolves': '/sfx/win-werewolves.mp3',
-  'win-whitewolf': '/sfx/win-whitewolf.mp3',
-  'win-villagers': '/sfx/win-villagers.mp3',
-  'win-tanner': '/sfx/win-tanner.mp3',
-  'win-lovers': '/sfx/win-lovers.mp3',
-  'win-piper': '/sfx/win-piper.mp3',
-  'win-draw': '/sfx/win-draw.mp3',
-  'win-angel': '/sfx/win-angel.mp3',
+  deal: '/sfx/deal',
+  nominate: '/sfx/nominate',
+  shot: '/sfx/shot',
+  night: '/sfx/night',
+  dawn: '/sfx/dawn',
+  bear: '/sfx/bear',
+  'vote-start': '/sfx/vote-start',
+  'vote-out': '/sfx/vote-out',
+  'vote-survived': '/sfx/vote-survived',
+  'guardian-save': '/sfx/guardian-save',
+  prince: '/sfx/prince',
+  'win-werewolves': '/sfx/win-werewolves',
+  'win-whitewolf': '/sfx/win-whitewolf',
+  'win-villagers': '/sfx/win-villagers',
+  'win-tanner': '/sfx/win-tanner',
+  'win-lovers': '/sfx/win-lovers',
+  'win-piper': '/sfx/win-piper',
+  'win-draw': '/sfx/win-draw',
+  'win-angel': '/sfx/win-angel',
 };
 
 // Decoded buffers, cached as promises so concurrent requests for the
@@ -86,12 +96,16 @@ function loadBuffer(name) {
   if (!buffers.has(name)) {
     const ctx = ensureAudio();
     if (!ctx) return Promise.resolve(null);
-    const promise = fetch(SOUND_FILES[name])
+    const fetchDecode = ext => fetch(`${SOUND_FILES[name]}.${ext}`)
       .then(res => {
-        if (!res.ok) throw new Error(`sfx ${name}: ${res.status}`);
+        if (!res.ok) throw new Error(`sfx ${name}.${ext}: ${res.status}`);
         return res.arrayBuffer();
       })
-      .then(data => ctx.decodeAudioData(data))
+      .then(data => ctx.decodeAudioData(data));
+    // Lossless FLAC first; if this browser cannot decode it (older
+    // Safari), fall back to the approved mp3 of the same render.
+    const promise = fetchDecode('flac')
+      .catch(() => fetchDecode('mp3'))
       .catch(() => {
         buffers.delete(name);
         return null;
@@ -105,9 +119,21 @@ let preloaded = false;
 function preloadSounds() {
   if (preloaded) return;
   preloaded = true;
-  // Object key order above: small effects + transitions first, then
-  // the victory stingers. Fetches run in parallel; decode is cheap.
-  for (const name of Object.keys(SOUND_FILES)) loadBuffer(name);
+  // Small effects + transitions (~1MB of FLAC) load immediately in
+  // parallel — they fire from the first minute. The victory
+  // stingers (~3MB) are only needed at game end, so they preload
+  // staggered during idle time instead of competing with joining
+  // the game; loadBuffer still fetches on demand if a game somehow
+  // ends before the idle preload reaches that stinger.
+  const names = Object.keys(SOUND_FILES);
+  for (const name of names.filter(n => !n.startsWith('win-')))
+    loadBuffer(name);
+  const wins = names.filter(n => n.startsWith('win-'));
+  const idle = window.requestIdleCallback
+    ? cb => window.requestIdleCallback(cb, { timeout: 10000 })
+    : cb => setTimeout(cb, 3000);
+  idle(() => wins.forEach((name, i) =>
+    setTimeout(() => loadBuffer(name), i * 400)));
 }
 
 document.addEventListener('pointerdown', () => { if (soundOn()) ensureAudio(); });
