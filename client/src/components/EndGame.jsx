@@ -7,7 +7,7 @@ import { VoteResult } from './VoteResult.jsx';
 
 // Structured recap: who the wolves were and how each fell, then a
 // round-by-round timeline of deaths and votes.
-function GameSummary({ g }) {
+export function GameSummary({ g }) {
   const summary = g.S.gameSummary;
   if (!summary) return null;
   const timeline = summary.timeline || [];

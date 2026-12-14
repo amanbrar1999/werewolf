@@ -126,19 +126,24 @@ function checkStateInvariants(room, state, violations) {
   }
 }
 
-// Public spectator / TV payloads: deep-scan EVERY key at any depth, in
-// every phase including game over. The TV sits in the room (AirPlay), so
-// it must never carry a card, a private reading, a secret ballot, or even
-// a player id/token — players are referenced by seat only.
-const SPECTATOR_FORBIDDEN_KEYS = new Set([
-  'allegiance', 'power', 'powerName', 'cards', 'me', 'spectate',
-  'gameSummary', 'playByPlay', 'readings', 'seen', 'token', 'id',
-  'wolf', 'pick', 'votes', 'bribedBy', 'targetAllegiance', 'targetPower',
+// Public spectator / TV payloads: deep-scan EVERY key at any depth.
+// During play the TV must never carry a card, a private reading, a
+// secret ballot, or even a player id/token. At game over ('over') the
+// full reveal is deliberate (Aman, 2026-12-13): gameSummary with all
+// cards + secret play-by-play, exactly like seated players — but ids,
+// tokens and live private state stay forbidden even then.
+const SPECTATOR_ALWAYS_FORBIDDEN_KEYS = new Set([
+  'me', 'spectate', 'readings', 'seen', 'token', 'id',
+  'wolf', 'pick', 'bribedBy',
   'tannerId', 'lover', 'lovers', 'charmed', 'charmCount', 'masons',
   'wolves', 'drained', 'protectedId', 'protectedIds', 'witchUsed',
   'lastProtected', 'lastSilenced', 'cutthroatUsed', 'binibroUsed',
   'binillionaireUsed', 'foxLost', 'shyamsterUsed', 'vyshnanated',
   'toughGirlWounded', 'step', 'picks', 'settings-powers',
+]);
+const SPECTATOR_PRE_OVER_FORBIDDEN_KEYS = new Set([
+  'allegiance', 'power', 'powerName', 'cards',
+  'gameSummary', 'playByPlay', 'votes', 'targetAllegiance', 'targetPower',
 ]);
 function checkSpectatorInvariants(room, state, violations) {
   const bad = msg => violations.push(`TV spectator (${state.phase}): ${msg}`);
@@ -148,7 +153,8 @@ function checkSpectatorInvariants(room, state, violations) {
   const walk = (value, path) => {
     if (!value || typeof value !== 'object') return;
     for (const [key, child] of Object.entries(value)) {
-      if (SPECTATOR_FORBIDDEN_KEYS.has(key))
+      if (SPECTATOR_ALWAYS_FORBIDDEN_KEYS.has(key) ||
+          (state.phase !== 'over' && SPECTATOR_PRE_OVER_FORBIDDEN_KEYS.has(key)))
         bad(`forbidden key ${path}.${key}`);
       walk(child, `${path}.${key}`);
     }
@@ -170,6 +176,7 @@ function checkSpectatorInvariants(room, state, violations) {
   if (state.phase !== 'over') {
     if (state.winner) bad('winner leaked before game over');
     if (state.publicSummary) bad('publicSummary leaked before game over');
+    if (state.gameSummary) bad('gameSummary reveal leaked before game over');
   }
   if (state.phase === 'night' && state.ravenMarks?.length)
     bad('raven mark leaked during the night');

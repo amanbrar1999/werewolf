@@ -283,7 +283,8 @@ test('client', 'narrator voices: pack key parity, Southern default, per-device p
   assert.match(app, /classList\.toggle\('is-tv'/);
   const css = fs.readFileSync(
     path.join(__dirname, '../../../client/src/styles.css'), 'utf8');
-  assert.match(css, /html\.is-tv:not\(\.is-night\)/);
+  assert.match(css, /html\.is-tv\.is-tv-day/);
+  assert.match(app, /is-tv-day/);
   const audio = fs.readFileSync(
     path.join(__dirname, '../../../client/src/lib/audio.js'), 'utf8');
   assert.match(audio, /subTone\(ctx, \{ freq: 58, slideTo: 29/);
