@@ -591,11 +591,13 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             recordSecret(room, `Night ${room.nightNumber}: Witch ${me.name} kept the potion.`);
           room.done?.();
         }
-      } else if (type === 'nominate' && room.phase === 'day' && (room.dayEliminations || 0) < 2 && me.alive && !isSilenced(room, me) && t && t !== me) {
+      } else if (type === 'nominate' && room.phase === 'day' && (room.dayEliminations || 0) < 2 && me.alive && !isSilenced(room, me) && t) {
         // Multiple nominations can be open at once; the first one to be
         // seconded goes to a vote and supersedes the rest. One open
         // nomination per nominator, and a target is nominated once
         // (second the existing nomination instead of duplicating it).
+        // Self-nomination is allowed (Aman, 2026-12-13) and counts
+        // normally toward both limits.
         room.nominations = room.nominations || [];
         if (!room.nominations.some(x => x.by === me.id || x.target === t.id)) {
           room.nominations.push({ target: t.id, by: me.id });
@@ -603,10 +605,13 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           recordPublicEvent(room, `Day ${room.nightNumber}: ${me.name} nominated ${t.name}.`);
         }
       } else if (type === 'second' && room.phase === 'day' && me.alive && !isSilenced(room, me)) {
+        // The nominated player may second their own nomination (Aman,
+        // 2026-12-13); the nominator still cannot second their own
+        // nomination, so a vote always needs two distinct players.
         const open = room.nominations || [];
         const chosen = t ? open.find(x => x.target === t.id)
           : open.length === 1 ? open[0] : null;
-        if (chosen && me.id !== chosen.by && me.id !== chosen.target) {
+        if (chosen && me.id !== chosen.by) {
           // Defense phase: phase 'vote' with started=false. Ballots stay
           // locked until the party leader starts the vote, so the
           // nominated player has time to defend themselves.
