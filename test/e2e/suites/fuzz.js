@@ -79,7 +79,7 @@ async function fuzzDay(g, rand) {
     } else if (roll < 0.7) {
       const cut = living.find(p => p.power === 'cutthroat' && !p.cutthroatUsed);
       if (cut) {
-        const seats = [...g.room.players].sort((a, b) => a.seat - b.seat);
+        const seats = [...g.room.players].filter(p => p.alive).sort((a, b) => a.seat - b.seat);
         const i = seats.indexOf(cut);
         const neighbor = [seats[(i - 1 + seats.length) % seats.length],
           seats[(i + 1) % seats.length]].find(p => p.alive);

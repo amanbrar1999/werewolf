@@ -129,6 +129,16 @@ test('client', 'silenced daytime power controls render disabled with notice', as
   assert.match(vote, /silence blocks daytime powers, so you cannot bribe/);
 });
 
+test('client', 'cutthroat panel targets nearest living neighbours (dead seats skipped)', async () => {
+  const fs = require('node:fs');
+  const panels = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/components/PowerPanels.jsx'), 'utf8');
+  assert.match(panels, /\[\.\.\.S\.players\]\.filter\(p => p\.alive\)\.sort/);
+  assert.match(panels, /dead seats are skipped/);
+  const { roleInfo } = await lib('cards.js');
+  assert.match(roleInfo.cutthroat.caption, /nearest living neighbour/);
+});
+
 test('client', 'mason description says you cannot claim Mason', async () => {
   const { roleInfo } = await lib('cards.js');
   assert.match(roleInfo.mason.caption, /cannot claim to be a Mason/);

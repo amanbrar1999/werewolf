@@ -6,17 +6,19 @@ export function CutthroatPanel({ g }) {
   const { me, phase, step } = S;
   if (!me.alive || me.power !== 'cutthroat' || me.cutthroatUsed ||
       !['day', 'vote'].includes(phase) || step === 'hunter') return null;
-  const seats = [...S.players].sort((a, b) => a.seat - b.seat);
+  // Nearest living neighbour each side — dead seats are skipped, so the
+  // kill transfers to the new neighbour when the old one dies.
+  const seats = [...S.players].filter(p => p.alive).sort((a, b) => a.seat - b.seat);
   const index = seats.findIndex(p => p.id === me.id);
-  const adjacentIds = index < 0 || seats.length < 2 ? [] : [
+  const adjacentIds = index < 0 || seats.length < 2 ? [] : [...new Set([
     seats[(index - 1 + seats.length) % seats.length].id,
     seats[(index + 1) % seats.length].id,
-  ];
+  ])];
   const targets = S.players.filter(p => p.alive && adjacentIds.includes(p.id));
   return (
     <section className="panel">
       <p className="eyebrow">Cutthroat · once per game</p><h3>Strike at an adjacent seat</h3>
-      <p className="lede">You may use this during discussion, a defense, or an active vote — daytime only. The vote then continues without the dead (their ballots are removed); if the vote target dies, the vote is cancelled.</p>
+      <p className="lede">Strike your nearest living neighbour on either side — dead seats are skipped, so a new neighbour becomes targetable when the old one dies. You may use this during discussion, a defense, or an active vote — daytime only. The vote then continues without the dead (their ballots are removed); if the vote target dies, the vote is cancelled.</p>
       {me.silenced ? <Notice icon="⊘">You are silenced today — silence blocks daytime powers, so you cannot strike.</Notice> : null}
       {targets.length ? (
         <div className="choice-grid">
