@@ -225,6 +225,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
               room.phase = 'day';
               goNight = room.dayEliminations >= 2;
             }
+            if (!room.winner) emitSound(room, 'vote-out');
             update(room);
             announceDeathStories(room, stories,
               stories.map(story => story.message).filter(Boolean).join(' '),
@@ -336,7 +337,6 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           pushLog(room, isMason
             ? `${me2.name} said "Mason" — both Masons die.`
             : `${me2.name} said "Mason" and died.`);
-          emitSound(room, 'vote-out');
           room.nomination = null; room.nominations = [];
           room.phase = 'day';
           await resolveDeaths(room, doomed.map(p => ({
@@ -349,6 +349,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
               room.phase = 'day';
               goNight = room.dayEliminations >= 2;
             }
+            if (!room.winner) emitSound(room, 'vote-out');
             update(room);
             announceDeathStories(room, stories,
               stories.map(story => story.message).filter(Boolean).join(' '),

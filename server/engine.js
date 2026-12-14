@@ -13,6 +13,10 @@ module.exports = function createEngine({ io, update }) {
   // Sound effects are broadcast to everyone and only ever mark public
   // events (phase changes, vote results, wins) — never hidden information.
   function emitSound(room, name) {
+    // At game over only the winning party's end theme plays (Aman,
+    // Dec 13): a dawn/night transition or any other effect from the
+    // same resolution must not layer over it.
+    if (room.phase === 'over' && !name.startsWith('win-')) return;
     for (const player of room.players)
       if (player.socket) io.to(player.socket).emit('sound', name);
     // Public events only, so the TV spectator hears them too.
@@ -728,8 +732,12 @@ module.exports = function createEngine({ io, update }) {
         .map(d => d.message).join(' ');
       const guardianNews = (room.lastGuardianSaves || [])
         .map(save => `A guardian angel saved ${save.wardName}.`).join(' ');
-      emitSound(room, 'dawn');
-      if (growl) emitSound(room, 'bear');
+      // No dawn transition over the victory theme when the night
+      // resolution ended the game.
+      if (!gameOver) {
+        emitSound(room, 'dawn');
+        if (growl) emitSound(room, 'bear');
+      }
       const bearNews = bearInGame ? (growl ? 'The Bear growls.' : 'No Bear growl is heard.') : '';
       const silencedNews = silencedPlayers.map(s => `${s.name} is silenced and cannot speak or vote today.`).join(' ');
       const markedNews = markedPlayers.map(m => `The Raven marked ${m.name}. Votes against them count double today.`).join(' ');
@@ -754,7 +762,9 @@ module.exports = function createEngine({ io, update }) {
       (eligibleVoters.length + bribeExtra) / 2;
     recordSecret(room, `Day ${room.nightNumber}: Vote on ${target.name}: Yes — ${yes.map(p => p.name).join(', ') || 'nobody'}; No — ${no.map(p => p.name).join(', ') || 'nobody'}; ${eligibleVoters.length} eligible voters.`);
     recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} ${passed ? 'was voted out' : 'survived the vote'} (${yes.length} Yes${ravenBonus ? ` + ${ravenBonus} Raven votes` : ''}${bribeBonus ? ' + 2 bribed votes' : ''} of ${eligibleVoters.length + bribeExtra} weighted votes).`);
-    emitSound(room, passed ? 'vote-out' : 'vote-survived');
+    // A passed vote's sound is deferred until deaths resolve: if the
+    // elimination ends the game, only the end theme plays.
+    if (!passed) emitSound(room, 'vote-survived');
     const princeSurvived = passed &&
       ((target.power === 'prince' && !target.princeRevealed) ||
        (target.power === 'promisedprince' && !target.promisedPrinceRevealed));
@@ -782,6 +792,7 @@ module.exports = function createEngine({ io, update }) {
     if (princeSurvived) {
       // No death, but the survival spends an elimination slot.
       room.dayEliminations = (room.dayEliminations || 0) + 1;
+      emitSound(room, 'vote-out');
       emitSound(room, 'prince');
       if (target.power === 'promisedprince') {
         // Survival publicly reveals power AND allegiance (unlike Prince Naman).
@@ -818,6 +829,7 @@ module.exports = function createEngine({ io, update }) {
         room.phase = 'day';
         goNight = room.dayEliminations >= 2;
       }
+      if (!room.winner) emitSound(room, 'vote-out');
       // Vote deaths get no death story (werewolf kills only), so the
       // ballot entry stays as-is.
       const voteEntry = room.log.find(entry => entry.vote === voteRecord);
