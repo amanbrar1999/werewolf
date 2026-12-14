@@ -154,6 +154,47 @@ module.exports = function createEngine({ io, update }) {
     room.voteReminderTimer = timer;
   }
 
+  function wolfParity(room, alive, w) {
+    const wolfSide = w - alive.filter(p => p.power === 'vytlingwolf').length +
+      alive.filter(p => p.allegiance === 'minion').length;
+    const others = alive.filter(p =>
+      !['werewolf', 'minion'].includes(p.allegiance) ||
+      p.power === 'vytlingwolf').length;
+    return wolfSide >= others;
+  }
+
+  // Every way a wolf can still die at parity: a wolf-side King Vraj
+  // forced to vote yes; a silenced or Raven-marked wolf (the vote can
+  // actually pass today); a living Pied Piper (charm win); a pending
+  // Knight revenge; or a living non-wolf-side power that can kill or
+  // swing a vote. Tanner is deliberately absent (see checkWin).
+  function hasWolfKillPath(room, alive) {
+    const wolfSide = p => ['werewolf', 'minion'].includes(p.allegiance);
+    if (alive.some(p => wolfSide(p) && p.power === 'villageidiot')) return true;
+    if (alive.some(p => p.allegiance === 'piedpiper')) return true;
+    if (room.knightRevenge &&
+      alive.some(p => p.id === room.knightRevenge.targetId)) return true;
+    const silencedIds = new Set([
+      ...(room.silences || []).map(s => s.id),
+      ...(room.silencedId ? [room.silencedId] : []),
+    ]);
+    if (alive.some(p => p.allegiance === 'werewolf' && silencedIds.has(p.id)))
+      return true;
+    const markedIds = new Set([
+      ...(room.ravenMarks || []),
+      ...(room.ravenMark ? [room.ravenMark] : []),
+    ]);
+    if (alive.some(p => p.allegiance === 'werewolf' && markedIds.has(p.id)))
+      return true;
+    return alive.some(p => !wolfSide(p) && (
+      ['hunter', 'silencer', 'raven', 'knight', 'terrorist'].includes(p.power) ||
+      (p.power === 'cutthroat' && !p.cutthroatUsed) ||
+      (p.power === 'witch' && !p.witchUsed) ||
+      (p.power === 'binibro' && !p.binibroUsed) ||
+      (p.power === 'binillionaire' && !p.binillionaireUsed) ||
+      room.silverBullets?.some(b => !b.spent && b.holderId === p.id)));
+  }
+
   function checkWin(room) {
     const alive = living(room);
     // Everyone dead is a draw, whatever else the same death resolution
@@ -179,30 +220,22 @@ module.exports = function createEngine({ io, update }) {
     else if (alive.length === 2 && alive.some(p => p.allegiance === 'piedpiper') &&
       alive.some(p => p.allegiance === 'werewolf'))
       room.winner = 'Werewolves win';
+    // Piper + one uncharmed villager-side player proceeds to night so
+    // the Piper can charm them (ruling; ahead of the no-wolves win).
+    else if (w === 0 && alive.length === 2 &&
+      alive.some(p => p.allegiance === 'piedpiper') &&
+      alive.some(p => ['villager', 'mason'].includes(p.allegiance))) { /* night */ }
     else if (w === 0) room.winner = 'Villagers win';
     else if (w === 1 && alive.length === 2 && alive.some(p =>
       p.allegiance === 'villager' && p.power === 'toughgirl')) room.winner = 'Villagers win';
     // Werewolves win once they match or outnumber everyone else — unless
-    // the village still has a real path to kill a wolf at parity: a
-    // wolf-side Village Idiot forced to vote yes, a Tanner or Pied Piper
-    // wildcard who might hang a wolf, or a living village-side power that
-    // can kill or swing a vote (Hunter, Cutthroat, Witch, Knight,
-    // Silencer, Raven). A lone Bodyguard against a lone werewolf has no
-    // such path, so that game ends on the spot.
-    else if (w - alive.filter(p => p.power === 'vytlingwolf').length +
-        alive.filter(p => p.allegiance === 'minion').length >=
-      alive.filter(p => !['werewolf', 'minion'].includes(p.allegiance) ||
-        p.power === 'vytlingwolf').length &&
-      !alive.some(p => ['werewolf', 'minion'].includes(p.allegiance) && p.power === 'villageidiot') &&
-      !alive.some(p => ['tanner', 'piedpiper'].includes(p.allegiance)) &&
-      !alive.some(p => !['werewolf', 'minion'].includes(p.allegiance) &&
-        ['hunter', 'silencer', 'raven', 'knight'].includes(p.power) ||
-        (room.knightRevenge && alive.some(q => q.id === room.knightRevenge.targetId)) ||
-        (!['werewolf', 'minion'].includes(p.allegiance) &&
-          ((p.power === 'cutthroat' && !p.cutthroatUsed) ||
-           (p.power === 'witch' && !p.witchUsed)) ||
-        (!['werewolf', 'minion'].includes(p.allegiance) &&
-          room.silverBullets?.some(b => !b.spent && b.holderId === p.id)))))
+    // a real path to kill a wolf remains. A lone Bodyguard against a
+    // lone werewolf has none, so that game ends on the spot; likewise
+    // wolf + Tanner (Aman, Dec 13): the Tanner cannot swing a parity
+    // vote (yes votes cap at half the table) and has no night action,
+    // so the wolf simply kills them — mathematically decided. A living
+    // Pied Piper still blocks: they can charm the pack and win alone.
+    else if (wolfParity(room, alive, w) && !hasWolfKillPath(room, alive))
       room.winner = 'Werewolves win';
     if (room.winner) {
       room.phase = 'over';
