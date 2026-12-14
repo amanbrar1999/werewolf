@@ -421,12 +421,17 @@ module.exports = function createEngine({ io, update }) {
     await say(room, close, closePromptPause);
   }
 
-  async function runStep(room, step, wake, close, someoneAwake, reminder) {
-    await say(room, wake);
+  // `silent`: the step is guaranteed no-act by a public rule (silver
+  // bullet holder on night one — the bullet was just given and cannot
+  // fire until night two; White Wolf on odd nights). The narrator does
+  // not call anyone (Aman, Dec 13), but the step still gets its full
+  // sampled pause so night length/timing leaks nothing.
+  async function runStep(room, step, wake, close, someoneAwake, reminder, { silent = false } = {}) {
+    if (!silent) await say(room, wake);
     room.step = step;
     // Armed before knowing whether anyone can act, and reset by clearing
     // on step exit — the next step arms its own fresh interval.
-    const stopReminder = startNightReminder(room, step,
+    const stopReminder = silent ? () => {} : startNightReminder(room, step,
       reminder ?? POWERS[step]?.reminder ??
         (POWERS[step] ? `${POWERS[step].name}, make your choice.` : null));
     const done = new Promise(r => (room.done = r));
@@ -436,11 +441,11 @@ module.exports = function createEngine({ io, update }) {
     // nobody acts is indistinguishable from one where somebody does.
     const artificialPause = sleep(step === 'medium'
       ? sampleMediumStepPause() : sampleRoleStepPause());
-    await Promise.all([someoneAwake ? done : Promise.resolve(), artificialPause]);
+    await Promise.all([someoneAwake && !silent ? done : Promise.resolve(), artificialPause]);
     stopReminder();
     room.step = null;
     update(room);
-    await say(room, close, closePromptPause);
+    if (!silent) await say(room, close, closePromptPause);
   }
 
   function loverDeathPending(room) {
@@ -719,8 +724,11 @@ module.exports = function createEngine({ io, update }) {
       const awake = inPlay && living(room).some(p => id === 'vyshnanator'
         ? (p.isVyshnanator || p.power === 'vyshnanator')
         : (p.power === id && !p.isVyshnanator));
-      recordSecret(room, `Night ${room.nightNumber}: ${POWERS[id].name} were called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
-      await runStep(room, id, POWERS[id].wake, POWERS[id].sleep, awake);
+      // Guaranteed no-act by public rule: White Wolf hunts only on even
+      // nights, so odd nights get the sampled pause with no call.
+      const silent = id === 'whitewolf' && room.nightNumber % 2 === 1;
+      recordSecret(room, `Night ${room.nightNumber}: ${POWERS[id].name} were ${silent ? 'not called (guaranteed no-act night); the role step was given its full silent pause' : `called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}`}.`);
+      await runStep(room, id, POWERS[id].wake, POWERS[id].sleep, awake, undefined, { silent });
       if (stale()) return;
     }
     if (room.settings.piedpiper) {
@@ -737,15 +745,20 @@ module.exports = function createEngine({ io, update }) {
       // the Silversmith is in the deck — bullet live, spent, lost with a
       // dead holder, or never given — so the call leaks nothing.
       // A bullet received tonight cannot be fired tonight (earliest
-      // the next night), so on the grant night nobody is awake for
-      // this step — it still gets its full sampled pause.
+      // the next night), so on night one nobody can possibly act and
+      // the holder does not even know yet — the narrator does not call
+      // them (Aman, Dec 13), but the step still gets its full sampled
+      // pause silently so timing leaks nothing. From night two the
+      // holder is called every night, live/spent/lost/never given.
+      const silent = room.nightNumber === 1;
       const awake = living(room).some(p => !isDrained(room, p) &&
         room.silverBullets?.some(b => !b.spent && b.holderId === p.id &&
           (b.givenNight ?? 0) < room.nightNumber));
-      recordSecret(room, `Night ${room.nightNumber}: Silver bullet holder was called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
+      recordSecret(room, `Night ${room.nightNumber}: Silver bullet holder was ${silent ? 'not called (night one, bullet cannot fire yet); the role step was given its full silent pause' : `called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}`}.`);
       await runStep(room, 'silverbullet',
         'Silver bullet holder, open your eyes.',
-        'Silver bullet holder, close your eyes.', awake, STEP_REMINDERS.silverbullet);
+        'Silver bullet holder, close your eyes.', awake, STEP_REMINDERS.silverbullet,
+        { silent });
       if (stale()) return;
     }
 
