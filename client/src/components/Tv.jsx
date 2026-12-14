@@ -1,10 +1,12 @@
-import { EventLog } from './EventLog.jsx';
+import { EventLog, PlayByPlay } from './EventLog.jsx';
+import { GameSummary } from './EndGame.jsx';
 import { VoteResult } from './VoteResult.jsx';
 import { SoundSettings } from './SoundSettings.jsx';
 
 // Public spectator / TV display (AirPlay a spare tab to the room's TV).
-// The server only ever sends public information to this view — no seat,
-// no cards — so everything here is safe to show the whole table.
+// During play the server only sends public information to this view —
+// no seat, no cards. At game over it reveals everything (all cards +
+// secret play-by-play), like the phones (Aman, 2026-12-13).
 export function Tv({ g }) {
   const { S } = g;
   const nameOf = seat => S.players.find(p => p.seat === seat)?.name || 'Someone';
@@ -30,7 +32,7 @@ export function Tv({ g }) {
     vote: n && !n.started
       ? 'Hear the defense. Ballots open when the party leader starts the vote.'
       : 'Ballots are secret until everyone has voted.',
-    over: 'The cards stay on the phones — this screen only ever showed what the whole room knew.',
+    over: 'Every card is revealed — here is how it really went down.',
   }[S.phase] || '';
   const icon = S.phase === 'night' ? '☾'
     : S.phase === 'day' ? '☀'
@@ -129,7 +131,11 @@ export function Tv({ g }) {
           <div className="tv-players">
             {S.players.map(player => {
               const marked = player.alive && S.ravenMarks?.includes(player.seat);
-              const status = S.phase === 'reveal'
+              const card = S.phase === 'over'
+                ? S.gameSummary?.cards?.find(c => c.player === player.name) : null;
+              const status = card
+                ? `${g.roleName(card.allegiance)}${card.power ? ` · ${g.roleName(card.power)}` : ''} — ${player.alive ? 'survived' : 'eliminated'}`
+                : S.phase === 'reveal'
                 ? (player.ready ? '✓ Ready' : 'Not ready yet')
                 : S.phase === 'lobby' ? 'At the table'
                 : !player.alive ? 'Eliminated'
@@ -159,21 +165,11 @@ export function Tv({ g }) {
         </section>
 
         <div className="stack">
-          {S.phase === 'over' && S.publicSummary ? (
-            <section className="panel">
-              <div className="panel-head"><div>
-                <p className="eyebrow">Public summary</p>
-                <h3 className="panel-title">How it went down</h3></div></div>
-              {S.publicSummary.deaths.length ? S.publicSummary.deaths.map((d, i) => (
-                <p className="summary-death tv-summary-line" key={i}>
-                  {d.phase === 'night' ? '☾' : '☀'} {d.phase === 'night' ? 'Night' : 'Day'} {d.round}:{' '}
-                  <strong>{d.player}</strong> — {g.vanillaText(d.cause)}
-                </p>
-              )) : <p className="footnote">No deaths were recorded.</p>}
-              {S.publicSummary.ballots.map((vote, i) => (
-                <VoteResult g={g} key={i} vote={vote} compact />
-              ))}
-            </section>
+          {S.phase === 'over' && S.gameSummary ? (
+            <>
+              <GameSummary g={g} />
+              <PlayByPlay g={g} />
+            </>
           ) : null}
           <EventLog g={g} />
         </div>

@@ -563,10 +563,12 @@ html.is-night .deck-back, html.is-night .card-back-small {
   .topbar .narrator-voice-picker { flex: 1 1 auto; justify-content: center; min-height: 40px; }
 }
 
-/* TV/spectator bright day theme (Aman, 2026-12-13): during the day
-   the TV lights up the room — cream/sun backdrop, dark ink text.
-   Night keeps the dark indigo theme; phone UI never gets is-tv. */
-html.is-tv:not(.is-night) {
+/* TV/spectator bright day theme (Aman, 2026-12-13): during daytime
+   phases (day/vote/over, html.is-tv-day from App.jsx) the TV lights
+   up the room — cream/sun backdrop, dark ink text. Setup/lobby/reveal
+   keeps the normal green UI; night keeps the dark indigo theme;
+   phone UI never gets is-tv. */
+html.is-tv.is-tv-day {
   color-scheme: light;
   --night: #f7f1dc;
   --panel: rgba(255, 253, 244, .82);
@@ -581,19 +583,19 @@ html.is-tv:not(.is-night) {
   background: var(--night);
   color: var(--cream);
 }
-html.is-tv:not(.is-night) body::before {
+html.is-tv.is-tv-day body::before {
   background:
     radial-gradient(ellipse at 50% -18%, rgba(255, 214, 120, .85), transparent 58%),
     radial-gradient(ellipse at 100% 42%, rgba(255, 236, 180, .55), transparent 40%),
     linear-gradient(160deg, #fdf6dd 0%, #f7ecc8 55%, #f3e3b4 100%);
 }
-html.is-tv:not(.is-night) .tv .button,
-html.is-tv:not(.is-night) .tv .tv-player,
-html.is-tv:not(.is-night) .tv .sound-settings summary {
+html.is-tv.is-tv-day .tv .button,
+html.is-tv.is-tv-day .tv .tv-player,
+html.is-tv.is-tv-day .tv .sound-settings summary {
   background: rgba(255, 255, 255, .55);
   border-color: rgba(96, 84, 40, .35);
   color: var(--cream);
 }
-html.is-tv:not(.is-night) .tv .segmented { background: rgba(96, 84, 40, .12); border-color: rgba(96, 84, 40, .35); }
-html.is-tv:not(.is-night) .tv .segmented-option { color: var(--cream); }
-html.is-tv:not(.is-night) .tv .segmented-option.selected { background: #e6c783; color: #192019; }
+html.is-tv.is-tv-day .tv .segmented { background: rgba(96, 84, 40, .12); border-color: rgba(96, 84, 40, .35); }
+html.is-tv.is-tv-day .tv .segmented-option { color: var(--cream); }
+html.is-tv.is-tv-day .tv .segmented-option.selected { background: #e6c783; color: #192019; }

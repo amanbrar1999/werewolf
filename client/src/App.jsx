@@ -52,8 +52,11 @@ export default function App() {
   useEffect(() => {
     applyPhaseTheme(S?.phase, document.documentElement);
     // TV/spectator view gets a bright day theme (the TV lights the
-    // room); night stays dark. Phone UI is untouched.
+    // room) once the game is in a daytime phase; setup/lobby/reveal
+    // keeps the normal green UI, night stays dark (Aman, 2026-12-13).
     document.documentElement.classList.toggle('is-tv', !!S?.spectator);
+    document.documentElement.classList.toggle('is-tv-day',
+      !!S?.spectator && ['day', 'vote', 'over'].includes(S?.phase));
   }, [S?.phase, S?.spectator]);
 
   const stateRef = useRef(null);

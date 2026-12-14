@@ -1,10 +1,11 @@
 'use strict';
 // Public spectator / TV mode: join by lobby code with no seat, public
-// information only, in every phase. Every spectator payload emitted
-// during these scenarios is deep-scanned by checkSpectatorInvariants
-// (harness emit hook) for allegiance/power/private fields, player ids
-// and tokens — including at game over, where seated players get the
-// full reveal but the TV must not.
+// information only during play; at game over the TV reveals
+// everything (all cards + secret play-by-play, Aman 2026-12-13).
+// Every spectator payload emitted during these scenarios is
+// deep-scanned by checkSpectatorInvariants (harness emit hook):
+// allegiance/power/private fields forbidden before 'over', ids/tokens
+// forbidden always.
 const assert = require('node:assert/strict');
 const { test } = require('../runner');
 const { Game, seat, villagers, tick } = require('../harness');
@@ -74,7 +75,7 @@ test('spectator', 'spectator does not block the ready check', async () => {
   g.assertNoViolations();
 });
 
-test('spectator', 'public-only payload across night, defense, vote, bribe and game over', async () => {
+test('spectator', 'public-only during play, full reveal at game over', async () => {
   // P1 wolf; P2 Seer; P3 Raven; P4 Binillionaire; P5-P7 villagers.
   const g = Game.create([
     seat('werewolf'), seat('villager', 'seer'), seat('villager', 'raven'),
@@ -164,18 +165,34 @@ test('spectator', 'public-only payload across night, defense, vote, bribe and ga
   assert.deepEqual(state.publicSummary.deaths.map(d => d.player), ['P7', 'P1']);
   assert.equal(state.publicSummary.ballots.length, 2);
   assert.equal(state.publicSummary.ballots[1].bribeBonus, 2);
-  // Seated players get cards + play-by-play now; the TV never does.
+  // At game over the TV reveals everything, like the phones.
   assert.ok(g.stateOf('P2').gameSummary);
-  assert.equal(state.gameSummary, undefined);
+  assert.ok(state.gameSummary, 'TV full reveal missing at game over');
+  assert.deepEqual(
+    state.gameSummary.cards.map(c => [c.player, c.allegiance, c.power]),
+    [['P1', 'werewolf', null], ['P2', 'villager', 'seer'],
+     ['P3', 'villager', 'raven'], ['P4', 'villager', 'binillionaire'],
+     ['P5', 'villager', null], ['P6', 'villager', null],
+     ['P7', 'villager', null]]);
+  assert.ok(state.gameSummary.events.length, 'secret play-by-play missing on TV');
   assert.equal(state.spectate, undefined);
+  // ...but nothing secret reached the TV before the game ended.
+  for (const s of g.spectatorStates(tv).filter(x => x.phase !== 'over'))
+    assert.equal(s.gameSummary, undefined,
+      `reveal leaked to TV during ${s.phase}`);
   g.spectatorAct(tv, 'again');
   assert.equal(g.room.phase, 'over', 'spectator reset the game');
 
-  // Explicit deep scan of every payload the TV ever received.
-  const forbidden = /"(allegiance|power|cards|me|spectate|gameSummary|playByPlay|readings|seen|token|wolf|pick|votes|bribedBy|targetAllegiance|targetPower|step)":/;
+  // Explicit deep scan: secret fields forbidden before game over;
+  // ids/tokens/live private state forbidden always.
+  const preOver = /"(allegiance|power|cards|gameSummary|playByPlay|votes|targetAllegiance|targetPower)":/;
+  const always = /"(me|spectate|readings|seen|token|wolf|pick|bribedBy)":/;
   for (const s of g.spectatorStates(tv)) {
-    assert.ok(!forbidden.test(JSON.stringify(s)),
+    assert.ok(!always.test(JSON.stringify(s)),
       `forbidden field in TV payload (${s.phase}): ${JSON.stringify(s).slice(0, 200)}`);
+    if (s.phase !== 'over')
+      assert.ok(!preOver.test(JSON.stringify(s)),
+        `secret field in TV payload before game over (${s.phase})`);
   }
   const phases = new Set(g.spectatorStates(tv).map(s => s.phase));
   for (const phase of ['reveal', 'night', 'day', 'vote', 'over'])

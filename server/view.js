@@ -13,7 +13,7 @@ module.exports = function createView(io) {
     code: room.code, phase: room.phase, settings: room.settings, log: room.log,
     winner: room.winner, nomination: room.nomination,
     nominations: room.nominations || [], lastVote: room.lastVote || null,
-    gameSummary: over ? room.gameSummary : undefined,
+    ...(over ? { gameSummary: room.gameSummary } : {}),
     spectate: spectating ? {
       cards: room.players.map(p => ({ id: p.id, name: p.name, alive: p.alive,
         allegiance: p.allegiance, power: p.power ? (POWERS[p.power]?.name || p.power) + (p.isVyshnanator ? ' (Vyshnanator)' : '') : null })),
@@ -91,7 +91,8 @@ module.exports = function createView(io) {
 // A revealed ballot breakdown with the target's cards stripped out. The
 // raw vote record (room.lastVote, log entries, voteHistory) carries
 // targetAllegiance/targetPower for the end-game summary; none of that may
-// reach a public spectator, even after the game ends.
+// reach a public spectator during play (at game over the full
+// gameSummary reveal is sent deliberately, see spectatorView).
 function publicVote(vote) {
   if (!vote) return null;
   const { day, target, nominatedBy, secondedBy, yes, no, weightedYes,
@@ -154,8 +155,11 @@ function spectatorView(room) {
       ? { text: entry }
       : { text: entry.text,
           ...(entry.vote ? { vote: publicVote(entry.vote) } : {}) }),
-    // End outcome is public; the card reveal and secret play-by-play are
-    // for seated players only, so the TV summary omits them entirely.
+    // At game over the TV reveals everything (Aman, 2026-12-13): all
+    // cards and the secret play-by-play, same gameSummary seated
+    // players get. Strictly gated on phase 'over' — during play the
+    // payload above stays public-only.
+    ...(over ? { gameSummary: room.gameSummary } : {}),
     publicSummary: over ? {
       winner: room.winner,
       deaths: (room.timeline || []).map(d => ({
