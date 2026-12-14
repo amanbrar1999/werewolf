@@ -274,3 +274,43 @@ test('wins', 'wolf + tanner ends at dawn instead of going to night', async () =>
   assert.equal(g.room.phase, 'over');
   g.assertNoViolations();
 });
+
+test('wins', 'end summary explains why each faction won (piper charm timeline)', async () => {
+  // Piper through real nights: charm history + explanation + play-by-play.
+  const g = Game.create([seat('werewolf'), seat('piedpiper'), ...villagers(4)]);
+  await g.runNight({ wolfTarget: 'P5', targets: { piedpiper: ['P3', 'P4'] } });
+  await g.runNight({ wolfTarget: 'P6', targets: { piedpiper: ['P1', 'P3'] } });
+  assert.equal(g.room.winner, 'Pied Piper wins');
+  const s = g.room.gameSummary;
+  assert.match(s.winExplanation.lines[0], /P2 the Pied Piper wins alone: every other living player is charmed \(P1, P3, P4\)/);
+  assert.ok(s.winExplanation.lines.some(l => /Night 1: charmed P3 and P4/.test(l)));
+  assert.ok(s.winExplanation.lines.some(l => /Night 2: charmed P1 and P3 \(again\)/.test(l)));
+  assert.deepEqual(s.charms.map(c => c.night), [1, 2]);
+  assert.deepEqual(s.charmedLiving.sort(), ['P1', 'P3', 'P4']);
+  assert.ok(s.events.some(e => /Pied Piper P2 charmed/.test(e.text)),
+    'charm lines survive play-by-play compaction');
+  // Every other faction gets a concrete explanation too.
+  const cases = [
+    [[seat('werewolf'), seat('werewolf'), seat('villager', 'bodyguard'), seat('villager')], /match or outnumber.*2 wolf-side \(P1, P2\) vs 2 other/],
+    [[seat('villager'), seat('villager')], /every werewolf has been eliminated/],
+    [[seat('werewolf', 'whitewolf')], /White Wolf wins alone: they are the last player standing/],
+  ];
+  for (const [seats, re] of cases) {
+    const gg = Game.create(seats, { phase: 'day', nightNumber: 2 });
+    gg.engine.checkWin(gg.room);
+    assert.match(gg.room.gameSummary.winExplanation.lines.join(' '), re);
+  }
+  const lovers = Game.create([seat('werewolf'), seat('villager'), seat('villager')],
+    { phase: 'day', nightNumber: 2 });
+  lovers.room.lovers = [lovers.player('P1').id, lovers.player('P2').id];
+  lovers.player('P3').alive = false;
+  lovers.engine.checkWin(lovers.room);
+  assert.match(lovers.room.gameSummary.winExplanation.lines[0],
+    /P1, P2 win together: Cupid's lovers are the last two/);
+  const tanner = Game.create([seat('werewolf'), seat('tanner'), ...villagers(4)],
+    { phase: 'day', nightNumber: 1 });
+  await tanner.voteOut('P2');
+  assert.match(tanner.room.gameSummary.winExplanation.lines[0],
+    /P2 the Tanner wins alone: the village voted them out/);
+  g.assertNoViolations();
+});

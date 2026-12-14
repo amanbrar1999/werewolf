@@ -28,6 +28,28 @@ export function GameSummary({ g }) {
       <div className="panel-head"><div>
         <p className="eyebrow">Game summary</p>
         <h3 className="panel-title">How it went down</h3></div></div>
+      {(summary.winExplanation?.lines || []).length ? (
+        <div className="wolf-summary">
+          <p className="hand-label">🏆 Why they won</p>
+          {summary.winExplanation.lines.map((line, i) => (
+            <p key={i} className="wolf-row">{g.vanillaText(line)}</p>
+          ))}
+        </div>
+      ) : null}
+      {(summary.charms || []).length ? (
+        <div className="wolf-summary">
+          <p className="hand-label">🎶 Pied Piper charm progression</p>
+          {summary.charms.map((c, i) => (
+            <p key={i} className="wolf-row">
+              Night {c.night}: <strong>{c.piper}</strong> charmed{' '}
+              {c.targets.map(t => (c.again || []).includes(t) ? `${t} (again)` : t).join(' and ')}
+            </p>
+          ))}
+          {(summary.charmedLiving || []).length ? (
+            <p className="wolf-row">Still charmed at the end: {summary.charmedLiving.join(', ')}</p>
+          ) : null}
+        </div>
+      ) : null}
       {wolves.length ? (
         <div className="wolf-summary">
           <p className="hand-label">🐺 The werewolves</p>
@@ -99,6 +121,9 @@ export function EndGame({ g }) {
           <section className="end-banner">
             <p className="eyebrow">The outcome</p>
             <h2>{g.vanillaText(S.winner || 'The village is quiet.')}</h2>
+            {(S.gameSummary?.winExplanation?.lines || []).slice(0, 1).map((line, i) => (
+              <p key={i} className="lede">{g.vanillaText(line)}</p>
+            ))}
             {(S.gameSummary?.guardianAngelWins || []).map((win, i) => (
               <p key={i} className="lede">🪽 {win.guardian} the Guardian Angel additionally wins — their ward {win.ward} survived.</p>
             ))}
