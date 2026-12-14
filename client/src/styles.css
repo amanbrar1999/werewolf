@@ -88,6 +88,7 @@ button:disabled { opacity: .42; cursor: not-allowed; }
 .sound-drawer { position: absolute; z-index: 20; top: calc(100% + 10px); right: 0; width: min(300px, calc(100vw - 28px)); display: grid; gap: 12px; border: 1px solid rgba(230,199,131,.28); border-radius: 18px; padding: 15px; background: var(--drawer); box-shadow: 0 20px 55px rgba(0,0,0,.48); }
 .sound-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--cream); font-size: 13px; font-weight: 750; }
 .sound-row .narrator-voice-picker { flex: 1 1 auto; justify-content: space-between; }
+.sound-note { color: var(--moss); font-size: 12px; font-weight: 600; }
 .tv-controls .sound-settings summary { min-height: 50px; font-size: 14px; padding: 10px 16px; }
 .tv-controls .sound-drawer { width: min(360px, calc(100vw - 28px)); }
 .role-reference summary { border: 1px solid var(--panel-edge); border-radius: 999px; padding: 8px 12px; color: var(--moss); background: rgba(255,255,255,.035); cursor: pointer; font-size: 11px; font-weight: 800; letter-spacing: .07em; list-style: none; text-transform: uppercase; }
@@ -528,7 +529,6 @@ html.is-night .deck-back, html.is-night .card-back-small {
 .tv-hero h1 { font-size: clamp(44px, 7vw, 96px); }
 .tv-detail { color: var(--muted); font-size: clamp(18px, 2.2vw, 30px); line-height: 1.5; max-width: 1500px; }
 .tv-prompt { margin-top: 18px; border-left: 4px solid var(--gold); padding: 6px 0 6px 20px; color: var(--cream); font-family: Georgia, serif; font-size: clamp(24px, 3.4vw, 44px); line-height: 1.35; }
-.tv-narrator-line { margin-top: 14px; color: var(--muted); font-family: Georgia, serif; font-style: italic; font-size: clamp(18px, 2.2vw, 30px); line-height: 1.4; max-width: 1500px; }
 .tv-status { margin-bottom: 18px; }
 .tv-status-line { margin: 6px 0; color: var(--cream); font-size: clamp(20px, 2.6vw, 34px); line-height: 1.45; }
 .tv-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(460px, 1fr); gap: 22px; align-items: start; }

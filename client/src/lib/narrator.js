@@ -1,5 +1,6 @@
-// Narrator playback: pre-generated voice clips for fixed lines, device
-// text-to-speech for dynamic sentences (player names). Two voices ship
+// Narrator playback: pre-generated voice clips for fixed lines, Kokoro
+// on-device TTS for dynamic sentences (player names; device dictation
+// only as fallback — kokoroNarrator.js). Two voices ship
 // as separate base64 packs with identical clip keys — Southern (the
 // default, client/public/narrator-clips.json) and Indian-accent
 // (client/public/narrator-clips-indian.json) — decoded to blob URLs on
@@ -10,6 +11,22 @@
 // and the same clip plays whether the called role is alive or dead, so
 // timing leaks nothing.
 import { NARRATOR_CLIPS } from './narratorClips.js';
+import { kokoroClip, kokoroPlaybackRate } from './kokoroNarrator.js';
+import { parseNameSentence } from './kokoroTemplates.js';
+
+// Own AudioContext for splices (audio.js touches document at import
+// time, which would break Node-side client tests importing this file).
+let spliceContext = null;
+function ensureSpliceAudio() {
+  if (!spliceContext) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    try { spliceContext = new Ctx({ latencyHint: 'playback' }); }
+    catch { spliceContext = new Ctx(); }
+  }
+  if (spliceContext.state === 'suspended') spliceContext.resume();
+  return spliceContext;
+}
 import {
   nextAudioSeq, noteSpeechQueued, noteSpeechDone, waitForSfxBefore,
   resetAudioQueue,
@@ -121,7 +138,19 @@ async function playNext(gen) {
   // segment was queued (audioQueue.js arrival order).
   await waitForSfxBefore(segment.seq);
   if (gen !== generation) return;
-  const url = segment.clip ? await clipUrl(segment.clip, segment.voice) : null;
+  // Fixed lines play their voice clip. Dynamic name sentences are a
+  // splice (Aman, Dec 13): narrator-clip fragments around a
+  // Kokoro-generated name (pre-generated in the lobby, or on demand
+  // with a capped wait). Dictation is only the fallback when the
+  // sentence matches no template or Kokoro is not ready. Either way
+  // the segment keeps its audioQueue sequence slot, so SFX
+  // sequencing is preserved.
+  if (!segment.clip) {
+    if (await playNameSplice(segment, gen)) return;
+    if (gen !== generation) return;
+    speakTts(segment, gen); return;
+  }
+  const url = await clipUrl(segment.clip, segment.voice);
   if (gen !== generation) return;
   if (!url) { speakTts(segment, gen); return; }
   const audio = new Audio(url);
@@ -131,7 +160,93 @@ async function playNext(gen) {
   audio.play().catch(() => speakTts(segment, gen));
 }
 
-// Dynamic lines (player names, death stories) use device TTS, steered
+// --- Name splice -----------------------------------------------------
+// Parts are decoded to WebAudio buffers, silence-trimmed, and
+// scheduled back-to-back with a short natural gap. The Kokoro name is
+// pitch-shifted (Southern: Fenrir down) and gain-matched to the
+// narrator fragments' RMS so the splice sits at one level.
+const bufferCache = new Map(); // url -> Promise<AudioBuffer|null>
+
+function decodeUrl(ctx, url) {
+  if (!bufferCache.has(url)) {
+    bufferCache.set(url, fetch(url)
+      .then(r => r.arrayBuffer())
+      .then(bytes => ctx.decodeAudioData(bytes))
+      .catch(() => null));
+  }
+  return bufferCache.get(url);
+}
+
+function trimmedRange(buffer) {
+  const data = buffer.getChannelData(0);
+  const threshold = 0.01;
+  let start = 0, end = data.length;
+  while (start < end && Math.abs(data[start]) < threshold) start++;
+  while (end > start && Math.abs(data[end - 1]) < threshold) end--;
+  return { start: start / buffer.sampleRate, end: end / buffer.sampleRate };
+}
+
+function rms(buffer, { start, end }) {
+  const data = buffer.getChannelData(0);
+  const from = Math.floor(start * buffer.sampleRate);
+  const to = Math.floor(end * buffer.sampleRate);
+  let sum = 0;
+  for (let i = from; i < to; i += 4) sum += data[i] * data[i];
+  return Math.sqrt(sum / Math.max(1, (to - from) / 4)) || 0.0001;
+}
+
+async function playNameSplice(segment, gen) {
+  const parts = parseNameSentence(segment.text);
+  if (!parts) return false;
+  const urls = await Promise.all(parts.map(part => part.name !== undefined
+    ? kokoroClip(part.name, segment.voice)
+    : clipUrl(NARRATOR_CLIPS[part.fragment], segment.voice)));
+  if (gen !== generation) return true; // cancelled; queue already reset
+  if (urls.some(u => !u)) return false;
+  const ctx = ensureSpliceAudio();
+  if (!ctx) return false;
+  const buffers = await Promise.all(urls.map(u => decodeUrl(ctx, u)));
+  if (gen !== generation) return true;
+  if (buffers.some(b => !b)) return false;
+
+  const ranges = buffers.map(trimmedRange);
+  const fragmentRms = parts
+    .map((part, i) => part.fragment ? rms(buffers[i], ranges[i]) : null)
+    .filter(Boolean);
+  const targetRms = fragmentRms.length
+    ? fragmentRms.reduce((a, b) => a + b, 0) / fragmentRms.length : null;
+  const gap = 0.055;
+  let at = ctx.currentTime + 0.03;
+  let lastSource = null;
+  const sources = [];
+  parts.forEach((part, i) => {
+    const source = ctx.createBufferSource();
+    source.buffer = buffers[i];
+    const gain = ctx.createGain();
+    if (part.name !== undefined) {
+      source.playbackRate.value = kokoroPlaybackRate(segment.voice);
+      if (targetRms)
+        gain.gain.value = Math.min(2.5, Math.max(0.4,
+          targetRms / rms(buffers[i], ranges[i])));
+    }
+    source.connect(gain).connect(ctx.destination);
+    const { start, end } = ranges[i];
+    source.start(at, start, end - start);
+    at += (end - start) / source.playbackRate.value + gap;
+    lastSource = source;
+    sources.push(source);
+  });
+  currentAudio = {
+    pause: () => sources.forEach(s => { try { s.stop(); } catch {} }),
+  };
+  lastSource.onended = () => {
+    if (gen !== generation) return;
+    noteSpeechDone(segment.seq); playNext(gen);
+  };
+  return true;
+}
+
+// Fallback device TTS (Kokoro not ready/failed), steered
 // toward the selected accent when the device offers a matching voice
 // (e.g. an en-IN voice for the Indian narrator); otherwise the device
 // default speaks, exactly as before.
