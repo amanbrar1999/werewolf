@@ -71,7 +71,7 @@ flip it on if the TV should do the talking instead.
 - **Werewolves** win when they (plus any Minion) match or outnumber everyone else alive — unless the village still has a way to kill a wolf at parity, like a werewolf Village Idiot forced to vote yes or a living Hunter. A lone werewolf against a lone Bodyguard ends it on the spot.
 - **Tanner** is a lone role who wins only by being voted out.
 - **Minion** knows who the werewolves are (they don't know the Minion) and wins with them. The Seer reads the Minion as not a werewolf, and the Bear doesn't growl at them.
-- **Pied Piper** (at most one) charms two players each night and wins alone once every other living player is charmed.
+- **Pied Piper** (at most one) charms two players each night (they learn of it at dawn, not during the night) and wins alone once every other living player is charmed.
 
 ## Power cards
 

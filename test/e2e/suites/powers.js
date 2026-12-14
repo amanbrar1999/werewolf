@@ -176,10 +176,24 @@ test('powers', 'vampire: learns power, drains active power, passives unaffected'
   g.assertNoViolations();
 });
 
-test('powers', 'pied piper: charm two/night, charmed know, no additional power', async () => {
+test('powers', 'pied piper: charm two/night, told at dawn not that night, no additional power', async () => {
   const g = Game.create([seat('werewolf'), seat('piedpiper'), seat('villager', 'seer'), ...villagers(5)]);
   assert.equal(g.player('P2').power, null, 'piper dealt a power');
-  await g.runNight({ wolfTarget: 'P7', targets: { seer: 'P1', piedpiper: ['P3', 'P4'] } });
+  await g.runNight({ wolfTarget: 'P7', targets: { seer: 'P1' },
+    onStep: async step => {
+      if (step !== 'piedpiper') return false;
+      g.act('P2', 'power', { targetName: 'P3', target2Name: 'P4' });
+      // Assert synchronously: the act closes the step and dawn (with
+      // the reveal) follows on the next tick.
+      // Aman, Dec 13: no trace in the targets' views that night, so
+      // no toast/hand notice can leak the Piper step's timing.
+      for (const name of ['P3', 'P4']) {
+        assert.equal(g.stateOf(name).me.charmed, undefined, `${name} told of charm during the night`);
+        assert.equal(g.stateOf(name).me.charmCount, undefined);
+        assert.equal(g.stateOf(name).me.lastCharmNight, undefined);
+      }
+      return true;
+    } });
   assert.match(g.player('P3').seen, /P1 is a werewolf/);
   assert.equal(g.stateOf('P3').me.charmed, true);
   assert.equal(g.stateOf('P5').me.charmed, undefined);
@@ -187,14 +201,24 @@ test('powers', 'pied piper: charm two/night, charmed know, no additional power',
   g.assertNoViolations();
 });
 
-test('powers', 'pied piper re-charm: target explicitly told they were charmed again', async () => {
+test('powers', 'pied piper re-charm: told again at dawn, count hidden during the night', async () => {
   const g = Game.create([seat('werewolf'), seat('piedpiper'), ...villagers(6)]);
   await g.runNight({ wolfTarget: 'P7', targets: { piedpiper: ['P3', 'P4'] } });
-  assert.equal(g.stateOf('P3').me.charmCount, 1);
+  assert.equal(g.stateOf('P3').me.charmCount, 1, 'first charm not revealed at dawn');
   assert.equal(g.stateOf('P3').me.lastCharmNight, 1);
   assert.equal(g.stateOf('P5').me.charmCount, undefined, 'charm count leaked to uncharmed');
-  // Night 2: Piper re-charms P3 (already charmed) plus P5.
-  await g.runNight({ wolfTarget: 'P8', targets: { piedpiper: ['P3', 'P5'] } });
+  // Night 2: Piper re-charms P3 (already charmed) plus P5. During
+  // that night P3 still sees only the old count and P5 sees nothing.
+  await g.runNight({ wolfTarget: 'P8',
+    onStep: async step => {
+      if (step !== 'piedpiper') return false;
+      g.act('P2', 'power', { targetName: 'P3', target2Name: 'P5' });
+      // Synchronous assert, before dawn reveals the new count.
+      assert.equal(g.stateOf('P3').me.charmCount, 1, 're-charm count leaked during the night');
+      assert.equal(g.stateOf('P3').me.lastCharmNight, 1);
+      assert.equal(g.stateOf('P5').me.charmed, undefined, 'first charm leaked during the night');
+      return true;
+    } });
   assert.equal(g.stateOf('P3').me.charmed, true);
   assert.equal(g.stateOf('P3').me.charmCount, 2, 're-charm not counted for target notice');
   assert.equal(g.stateOf('P3').me.lastCharmNight, 2);

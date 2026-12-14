@@ -66,9 +66,14 @@ function checkStateInvariants(room, state, violations) {
     ['wolves', me.allegiance === 'minion'],
     ['masons', me.allegiance === 'mason' && room.masonsRevealed],
     ['lover', !!room.lovers?.includes(me.id)],
-    ['charmed', !!room.charmed?.includes(me.id)],
-    ['charmCount', !!room.charmed?.includes(me.id)],
-    ['lastCharmNight', !!room.charmed?.includes(me.id)],
+    // Dawn-deferred charm: tonight's charm (or re-charm count) must
+    // not appear in the target's view until dawn.
+    ['charmed', (room.charmNights?.[me.id] || []).some(
+      n => n < (room.nightNumber || 0) || room.phase !== 'night')],
+    ['charmCount', (room.charmNights?.[me.id] || []).some(
+      n => n < (room.nightNumber || 0) || room.phase !== 'night')],
+    ['lastCharmNight', (room.charmNights?.[me.id] || []).some(
+      n => n < (room.nightNumber || 0) || room.phase !== 'night')],
     ['drained', (room.drainedIds?.includes(me.id) || room.drainedId === me.id)],
     ['bribed', room.nomination?.bribedBy === me.id],
   ];
