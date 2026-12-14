@@ -11,7 +11,7 @@
 // and the same clip plays whether the called role is alive or dead, so
 // timing leaks nothing.
 import { NARRATOR_CLIPS } from './narratorClips.js';
-import { kokoroClip, kokoroNameText, kokoroPlaybackRate } from './kokoroNarrator.js';
+import { kokoroClip, kokoroPlaybackRate } from './kokoroNarrator.js';
 import { parseNameSentence } from './kokoroTemplates.js';
 
 // Own AudioContext for splices (audio.js touches document at import
@@ -199,7 +199,7 @@ async function playNameSplice(segment, gen) {
   const parts = parseNameSentence(segment.text);
   if (!parts) return false;
   const urls = await Promise.all(parts.map(part => part.name !== undefined
-    ? kokoroClip(kokoroNameText(part.name, part.position), segment.voice)
+    ? kokoroClip(part.name, segment.voice)
     : clipUrl(NARRATOR_CLIPS[part.fragment], segment.voice)));
   if (gen !== generation) return true; // cancelled; queue already reset
   if (urls.some(u => !u)) return false;
