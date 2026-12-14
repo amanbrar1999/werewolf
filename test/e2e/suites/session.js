@@ -6,6 +6,24 @@ const { test } = require('../runner');
 const { Game, seat, villagers, tick } = require('../harness');
 const { compactEvents } = require('../../../server/log');
 
+test('session', 'round-table seating: leader moveSeat steps reorder, non-leader cannot', async () => {
+  const g = new Game();
+  const host = g.connect('Ana');
+  for (const name of ['Ben', 'Cid', 'Dee', 'Eli']) g.connect(name, host.reply.code);
+  const order = () => [...g.room.players].sort((a, b) => a.seat - b.seat)
+    .map(p => p.name).join(',');
+  assert.equal(order(), 'Ana,Ben,Cid,Dee,Eli');
+  // Drag Eli from seat 5 to seat 2: three moveSeat steps, as the
+  // round-table client sends them.
+  for (let i = 0; i < 3; i++) g.act('Ana', 'moveSeat', { targetName: 'Eli', value: -1 });
+  assert.equal(order(), 'Ana,Eli,Ben,Cid,Dee');
+  g.act('Ben', 'moveSeat', { targetName: 'Ben', value: 1 }); // non-leader rejected
+  assert.equal(order(), 'Ana,Eli,Ben,Cid,Dee');
+  // Seats stay a permutation of 0..n-1 and every view agrees.
+  assert.deepEqual(g.stateOf('Cid').players.map(p => p.seat).sort(), [0, 1, 2, 3, 4]);
+  g.assertNoViolations();
+});
+
 test('session', 'reconnect by token and by name (case-insensitive); stale socket powerless', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'seer'), ...villagers(4)]);
   const token = g.clients[1].reply.token;
