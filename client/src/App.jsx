@@ -51,12 +51,10 @@ export default function App() {
   // the CSS variables in styles.css.
   useEffect(() => {
     applyPhaseTheme(S?.phase, document.documentElement);
-    // TV/spectator view gets a bright day theme (the TV lights the
-    // room) once the game is in a daytime phase; setup/lobby/reveal
-    // keeps the normal green UI, night stays dark (Aman, 2026-12-13).
+    // TV/spectator view keeps the normal green theme in every phase
+    // except night (dark) and game over (win colors) — the bright
+    // cream day theme was too bright (Aman, 2026-12-13).
     document.documentElement.classList.toggle('is-tv', !!S?.spectator);
-    document.documentElement.classList.toggle('is-tv-day',
-      !!S?.spectator && ['day', 'vote'].includes(S?.phase));
     // Win screen takes the winning faction's card color on every
     // screen (phones + TV); over phase only, cleared on restart.
     applyWinTheme(S?.phase, S?.winner, document.documentElement);

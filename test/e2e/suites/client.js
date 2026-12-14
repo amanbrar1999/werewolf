@@ -290,14 +290,15 @@ test('client', 'narrator voices: pack key parity, Southern default, per-device p
   assert.doesNotMatch(picker, /<select/);
   const app = fs.readFileSync(
     path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
-  // TV narrator defaults ON (explicit off remembered); bright day
-  // theme is TV-only; night/dawn SFX are subwoofer drop / rising sweep.
+  // TV narrator defaults ON (explicit off remembered); TV keeps the
+  // normal green theme by day (bright cream theme removed, Aman
+  // Dec 13); night/dawn SFX are the approved bass glides.
   assert.match(app, /tvNarratorPref !== '0'/);
   assert.match(app, /classList\.toggle\('is-tv'/);
   const css = fs.readFileSync(
     path.join(__dirname, '../../../client/src/styles.css'), 'utf8');
-  assert.match(css, /html\.is-tv\.is-tv-day/);
-  assert.match(app, /is-tv-day/);
+  assert.doesNotMatch(css, /is-tv-day/);
+  assert.doesNotMatch(app, /is-tv-day/);
   const audio = fs.readFileSync(
     path.join(__dirname, '../../../client/src/lib/audio.js'), 'utf8');
   assert.match(audio, /f0: 49, f1: 33/); // Nightfall E5 approved bass glide
