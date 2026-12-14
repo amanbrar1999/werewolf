@@ -116,8 +116,8 @@ export function Tv({ g }) {
         </section>
       ) : null}
 
-      <div className="tv-layout">
-        <section className="panel">
+      <div className={`tv-layout${S.phase === 'over' ? ' tv-layout-over' : ''}`}>
+        <section className="panel tv-village">
           <div className="panel-head">
             <div><p className="eyebrow">The village</p>
               <h3 className="panel-title">
@@ -164,14 +164,14 @@ export function Tv({ g }) {
           ) : null}
         </section>
 
-        <div className="stack">
+        <div className="stack tv-side">
           {S.phase === 'over' && S.gameSummary ? (
             <>
-              <GameSummary g={g} />
-              <PlayByPlay g={g} />
+              <div className="tv-summary-wrap"><GameSummary g={g} /></div>
+              <div className="tv-playbyplay-wrap"><PlayByPlay g={g} /></div>
             </>
           ) : null}
-          <EventLog g={g} />
+          <div className="tv-log-wrap"><EventLog g={g} /></div>
         </div>
       </div>
     </div>
