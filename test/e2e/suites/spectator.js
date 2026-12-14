@@ -96,6 +96,17 @@ test('spectator', 'public-only during play, full reveal at game over', async () 
     `wolf prompt missing from TV: ${prompts.join(' | ')}`);
   assert.ok(prompts.some(t => t.includes('P7 was killed in the night')),
     'dawn announcement missing from TV');
+  // TV headline (Aman, Dec 13): the dawn announcement is the big
+  // sentence and persists — the death story queued behind it overwrites
+  // narratorPrompt, so the announcement needs its own field or the TV
+  // only ever shows the narrator's fixed dictation lines.
+  let dawnState = g.spectatorState(tv);
+  assert.ok(dawnState.announcement?.includes('P7 was killed in the night'),
+    `TV headline missing dawn death: ${dawnState.announcement}`);
+  assert.ok(dawnState.announcement.includes('The Raven marked P1'),
+    `TV headline missing Raven mark: ${dawnState.announcement}`);
+  assert.notEqual(dawnState.narratorPrompt, dawnState.announcement,
+    'death story should be the narrator line, announcement the headline');
   for (const s of g.spectatorStates(tv).filter(s => s.phase === 'night'))
     assert.deepEqual(s.ravenMarks, [], 'raven mark shown during the night');
   let state = g.spectatorState(tv);
@@ -139,6 +150,8 @@ test('spectator', 'public-only during play, full reveal at game over', async () 
   state = g.spectatorState(tv);
   assert.equal(state.lastVote.target, 'P5');
   assert.equal(state.lastVote.passed, false);
+  assert.equal(state.announcement, 'P5 survived the vote.',
+    'TV headline should show the vote outcome');
   assert.deepEqual(state.lastVote.yes, ['P2']);
   assert.equal(state.lastVote.targetAllegiance, undefined);
   const logVote = state.log.find(e => e.vote);
@@ -160,6 +173,8 @@ test('spectator', 'public-only during play, full reveal at game over', async () 
   assert.equal(g.room.phase, 'over');
   state = g.spectatorState(tv);
   assert.equal(state.winner, 'Villagers win');
+  assert.equal(state.announcement, 'P1 was voted out.',
+    'TV headline should keep the final vote-out announcement at game over');
   assert.ok(state.publicSummary, 'public summary missing at game over');
   assert.equal(state.publicSummary.winner, 'Villagers win');
   assert.deepEqual(state.publicSummary.deaths.map(d => d.player), ['P7', 'P1']);

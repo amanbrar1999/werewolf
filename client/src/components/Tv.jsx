@@ -61,8 +61,19 @@ export function Tv({ g }) {
           : `Round ${S.nightNumber}`}</p>
         <h1>{phaseTitle}</h1>
         <p className="tv-detail">{phaseDetail}</p>
-        {S.narratorPrompt && !['lobby', 'over'].includes(S.phase) ? (
-          <p className="tv-prompt">“{g.vanillaText(S.narratorPrompt)}”</p>
+        {/* Big sentence: the latest announcement (dawn deaths, vote
+            outcome, daytime kill, save) — dynamic name lines included,
+            not only the narrator's fixed dictation (Aman, Dec 13). It
+            persists through the day; the current narrator line (night
+            prompt, death story, reminder) sits under it. At night the
+            announcement hides so stale day news doesn't sit over the
+            night prompts; dawn replaces it. */}
+        {S.announcement && ['day', 'vote', 'over'].includes(S.phase) ? (
+          <p className="tv-prompt tv-announcement">{g.vanillaText(S.announcement)}</p>
+        ) : null}
+        {S.narratorPrompt && !['lobby', 'over'].includes(S.phase) &&
+          S.narratorPrompt !== S.announcement ? (
+          <p className="tv-narrator-line">“{g.vanillaText(S.narratorPrompt)}”</p>
         ) : null}
       </section>
 

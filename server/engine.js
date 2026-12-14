@@ -45,8 +45,16 @@ module.exports = function createEngine({ io, update }) {
   // playback queue speaks lines in order. Rides the same 'say'
   // broadcast, so the per-device narrator toggle and vanilla-name
   // conversion apply, and dynamic name sentences fall back to TTS.
-  function announce(room, text) {
+  function announce(room, text, { headline = true } = {}) {
     if (!text) return;
+    // Dynamic announcements (deaths, vote outcomes, saves) are the TV
+    // headline (Aman, Dec 13): the big sentence must show "X was killed
+    // in the night" etc., not only the narrator's fixed dictation lines.
+    // narratorPrompt alone can't do that — queued lines emitted in the
+    // same tick (dawn news, then the death story) overwrite it before
+    // the TV ever renders the announcement. The headline persists until
+    // the next announcement; reminders opt out so they don't replace it.
+    if (headline) room.announcement = text.trim();
     emitSay(room, text);
     update(room);
   }
@@ -72,6 +80,9 @@ module.exports = function createEngine({ io, update }) {
   // before them names the victim and the log keeps the name form.
   // Synchronous on purpose: say() emits before its first await.
   function announceDeathStories(room, stories, leadIn, { announceWinner = false } = {}) {
+    // The lead-in names the dead (vote-out / daytime kill) — that is the
+    // TV headline; the story/winner lines queued after it must not bury it.
+    if (leadIn && leadIn.trim()) room.announcement = leadIn.trim();
     if (leadIn) say(room, leadIn, 0);
     for (const story of stories) if (story.spoken) say(room, story.spoken, 0);
     if (announceWinner && room.winner)
@@ -148,7 +159,8 @@ module.exports = function createEngine({ io, update }) {
         .filter(p => !isSilenced(room, p) && !(p.id in nomination.votes)).length;
       if (!outstanding) return; // ballot box full; resolution is imminent
       announce(room,
-        `Awaiting votes. ${outstanding} ballot${outstanding === 1 ? '' : 's'} still to cast.`);
+        `Awaiting votes. ${outstanding} ballot${outstanding === 1 ? '' : 's'} still to cast.`,
+        { headline: false });
     }, ms);
     timer.unref?.();
     room.voteReminderTimer = timer;
@@ -774,6 +786,11 @@ module.exports = function createEngine({ io, update }) {
       const bearNews = bearInGame ? (growl ? 'The Bear growls.' : 'No Bear growl is heard.') : '';
       const silencedNews = silencedPlayers.map(s => `${s.name} is silenced and cannot speak or vote today.`).join(' ');
       const markedNews = markedPlayers.map(m => `The Raven marked ${m.name}. Votes against them count double today.`).join(' ');
+      // Dawn news is the TV headline (who died, known causes, saves,
+      // Bear, silenced, marked) — set before the death stories queue
+      // behind it and overwrite narratorPrompt.
+      room.announcement = [news, causeNews, guardianNews, bearNews,
+        silencedNews, markedNews].filter(Boolean).join(' ');
       await say(room, `Everyone, open your eyes. ${news} ${causeNews} ${guardianNews} ${bearNews} ${silencedNews} ${markedNews} ${room.winner || ''}`);
       announceDeathStories(room, stories);
     });

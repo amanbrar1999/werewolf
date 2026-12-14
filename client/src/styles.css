@@ -528,6 +528,7 @@ html.is-night .deck-back, html.is-night .card-back-small {
 .tv-hero h1 { font-size: clamp(44px, 7vw, 96px); }
 .tv-detail { color: var(--muted); font-size: clamp(18px, 2.2vw, 30px); line-height: 1.5; max-width: 1500px; }
 .tv-prompt { margin-top: 18px; border-left: 4px solid var(--gold); padding: 6px 0 6px 20px; color: var(--cream); font-family: Georgia, serif; font-size: clamp(24px, 3.4vw, 44px); line-height: 1.35; }
+.tv-narrator-line { margin-top: 14px; color: var(--muted); font-family: Georgia, serif; font-style: italic; font-size: clamp(18px, 2.2vw, 30px); line-height: 1.4; max-width: 1500px; }
 .tv-status { margin-bottom: 18px; }
 .tv-status-line { margin: 6px 0; color: var(--cream); font-size: clamp(20px, 2.6vw, 34px); line-height: 1.45; }
 .tv-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(460px, 1fr); gap: 22px; align-items: start; }

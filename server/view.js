@@ -123,6 +123,10 @@ function spectatorView(room) {
     dayEliminations: room.dayEliminations || 0,
     // The last line the narrator spoke aloud to the whole room.
     narratorPrompt: room.narratorPrompt || null,
+    // Latest public announcement (dawn deaths, vote outcome, daytime
+    // kill, save, Prince survival) — the TV headline. All of it was
+    // spoken to the room and is in the public log, so it leaks nothing.
+    announcement: room.announcement || null,
     hunterPending: !!room.pendingHunter,
     winner: over ? room.winner : null,
     players: [...room.players].sort((a, b) => a.seat - b.seat).map(p => ({
