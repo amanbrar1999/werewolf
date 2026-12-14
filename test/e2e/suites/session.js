@@ -137,3 +137,37 @@ test('session', 'ready status visible to everyone during reveal (mixed ready sta
   assert.equal(g.room.phase, 'reveal', 'night started before everyone readied');
   g.assertNoViolations();
 });
+
+test('session', 'leave lobby: seat removed, leadership passes, last out closes, mid-game rejected', async () => {
+  const g = new Game();
+  const host = g.connect('P1');
+  g.connect('P2', host.reply.code);
+  g.connect('P3', host.reply.code);
+  assert.equal(g.room.phase, 'lobby');
+  // Non-leader leaves: seat closes up.
+  g.act('P2', 'leave');
+  assert.deepEqual(g.room.players.map(p => p.name), ['P1', 'P3']);
+  assert.deepEqual(g.room.players.map(p => p.seat), [0, 1]);
+  assert.equal(g.stateOf('P3').players.length, 2);
+  // Leader leaves: leadership passes to next player.
+  g.act('P1', 'leave');
+  assert.deepEqual(g.room.players.map(p => p.name), ['P3']);
+  assert.equal(g.stateOf('P3').me.host, true, 'leadership did not pass');
+  // Leaver can rejoin by name while setup lasts (fresh seat).
+  const back = g.connect('P1', host.reply.code);
+  assert.equal(back.reply.error, undefined);
+  assert.deepEqual(g.room.players.map(p => p.name), ['P3', 'P1']);
+  // Last players out closes the lobby.
+  g.act('P3', 'leave');
+  back.socket.emitFromClient('act', { type: 'leave' }, () => {});
+  assert.equal(g.rooms.size, 0, 'empty lobby not closed');
+  g.assertNoViolations();
+
+  // Mid-game leave is rejected (lobby only).
+  const g2 = Game.create([seat('werewolf'), ...villagers(4)]);
+  let reply;
+  g2.client('P2').socket.emitFromClient('act', { type: 'leave' }, r => { reply = r; });
+  assert.match(reply.error, /only leave during setup/);
+  assert.equal(g2.room.players.length, 5);
+  g2.assertNoViolations();
+});
