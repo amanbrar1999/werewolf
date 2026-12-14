@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { roleInfo, cardIllustration } from '../lib/cards.js';
 import { act } from '../lib/socket.js';
 import { CardFace, Notice } from './primitives.jsx';
@@ -36,6 +37,7 @@ function DeckFan({ count }) {
 
 export function Lobby({ g }) {
   const { S } = g;
+  const [armedLeave, setArmedLeave] = useState(false);
   const { me, players, settings, code } = S;
   const count = players.length;
   const wolves = Number(settings.werewolves), tanners = Number(settings.tanners);
@@ -211,6 +213,18 @@ export function Lobby({ g }) {
               <p>Everyone at the table joins with this code.</p></div></div>
             <div className="code-box"><strong>{code}</strong>
               <button className="button small" onClick={copyCode}>Copy code</button></div>
+          </section>
+          <section className="panel">
+            <div className="panel-head"><div>
+              <p className="eyebrow">Change of plans?</p><h3 className="panel-title">Leave lobby</h3>
+              <p>{me.host
+                ? (count > 1
+                  ? 'Leadership passes to the next player at the table.'
+                  : 'You are the last player — leaving closes this lobby.')
+                : 'Your seat is removed; you can rejoin with the code while setup lasts.'}</p></div></div>
+            <button className="button danger full" onClick={() => {
+              if (armedLeave) g.leaveLobby(); else setArmedLeave(true);
+            }}>{armedLeave ? 'Tap again to leave' : 'Leave lobby'}</button>
           </section>
         </div>
         <aside className="stack">

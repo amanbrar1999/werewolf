@@ -119,6 +119,26 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       // A token can reconnect on a new socket. The old connection must lose control.
       if (me.socket !== socket.id) return;
       const host = me === room.players[0];
+      // Leave lobby (setup phase only, Aman Dec 13): seat is removed,
+      // seats close up, leadership passes to the next player (leader is
+      // players[0]); last player out closes the lobby. Mid-game leave
+      // is not offered — reconnect-by-name covers dropped tabs.
+      if (type === 'leave') {
+        if (room.phase !== 'lobby')
+          return reply({ error: 'You can only leave during setup.' });
+        room.players = room.players.filter(p => p !== me);
+        room.players.forEach((p, i) => { p.seat = i; });
+        const leftRoom = room;
+        me = null; room = null;
+        // Remaining players (and TV) see the seat close up; an empty
+        // lobby closes — spectators get the empty state, then detach.
+        update(leftRoom);
+        if (!leftRoom.players.length) {
+          rooms.delete(leftRoom.code);
+          leftRoom.spectators?.clear();
+        }
+        return reply({ left: true });
+      }
       const t = room.players.find(p => p.id === target && p.alive);
       const n = room.nomination;
 

@@ -208,6 +208,14 @@ export default function App() {
     armedNomination, armedCutthroat, armedVishvegas, armedMasonReport, armedDrunkReport, armedLeaderAction,
     leaderTab, setLeaderTab, deadTab, setDeadTab,
     goHome: () => setS(null),
+    leaveLobby() {
+      socket.emit('act', { type: 'leave' }, response => {
+        if (response?.error) { alert(response.error); return; }
+        sessionStorage.removeItem('ww');
+        prevRef.current = null; stateRef.current = null;
+        setS(null);
+      });
+    },
     toggleNarrator() {
       const next = !narratorOn;
       if (S?.spectator) {
