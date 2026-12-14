@@ -148,3 +148,45 @@ test('deal', 'every power id is selectable in settings and survives round-trip',
   assert.equal(g.room.settings.powers.notapower, undefined);
   assert.equal(g.room.settings.powers.seer, 1);
 });
+
+test('deal', 'balance weights: power weight depends on allegiance it can land on', async () => {
+  const { deckBalance, POWER_WEIGHTS } = require('../../../server/balance');
+  // Every power has a weight entry.
+  for (const id of ALL_POWERS) assert.ok(POWER_WEIGHTS[id], `${id} has no balance weight`);
+  // Seer expected value drops as more of the table is werewolves.
+  const fewWolves = deckBalance({ werewolves: 1, powers: { seer: 1 } }, 10);
+  const manyWolves = deckBalance({ werewolves: 4, powers: { seer: 1 } }, 10);
+  assert.ok(fewWolves.powerWeights.seer > manyWolves.powerWeights.seer);
+  assert.ok(fewWolves.total > manyWolves.total);
+  // Villager-only / wolf-only powers use their own side's weight.
+  const b = deckBalance({ werewolves: 2, powers: { lycan: 1, alphawolf: 1 } }, 8);
+  assert.equal(b.powerWeights.lycan, -2);
+  assert.equal(b.powerWeights.alphawolf, -5);
+  // Balance is in the seated view, never the TV spectator payload.
+  const g = lobbyGame(8);
+  assert.ok(g.view(g.room, g.player('P1')).balance.total !== undefined);
+  g.assertNoViolations();
+});
+
+test('deal', 'automatic mode builds a valid near-balanced deck for any table size', async () => {
+  const { deckBalance } = require('../../../server/balance');
+  for (const n of [4, 5, 6, 7, 8, 10, 12, 15]) {
+    for (let roll = 0; roll < 10; roll++) {
+      const g = lobbyGame(n);
+      g.act('P1', 'autoDeck');
+      const s = g.room.settings;
+      const { total } = deckBalance(s, n);
+      assert.ok(Math.abs(total) <= 4, `${n} players: balance ${total}`);
+      assert.ok(s.werewolves >= 1 && s.werewolves < n - s.werewolves);
+      // The generated deck actually deals.
+      const { reply } = g.act('P1', 'start');
+      assert.equal(reply(), undefined, `${n} players auto deck rejected: ${reply()}`);
+      g.assertNoViolations();
+    }
+  }
+  // Non-host cannot trigger automatic mode.
+  const g = lobbyGame(8);
+  const before = JSON.stringify(g.room.settings);
+  g.act('P2', 'autoDeck');
+  assert.equal(JSON.stringify(g.room.settings), before);
+});

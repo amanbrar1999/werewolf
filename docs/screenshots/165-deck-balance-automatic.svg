@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="430" height="510">
+<rect width="100%" height="100%" fill="#22301f"/>
+<text x="40" y="60" fill="#f4edda" font-family="Georgia" font-size="30">Deck balance + automatic</text>
+<text x="40" y="95" fill="#b9c4a8" font-size="16">8 players · real local server session · autoDeck</text>
+<text x="40" y="145" fill="#e8e2cd" font-size="19">⚖️ Deck balance</text>
+<text x="390" y="145" fill="#f4edda" font-size="19" text-anchor="end">+0.1 · Balanced</text>
+<rect x="40" y="160" width="350" height="12" rx="6" fill="#ffffff22"/>
+<rect x="215" y="160" width="0.875" height="12" rx="6" fill="#9db380"/>
+<rect x="214" y="160" width="2" height="12" fill="#f4edda"/>
+<text x="40" y="205" fill="#b9c4a8" font-size="15">Werewolves 2 · Tanners 0 · Minions 0 · Piper 0 · Masons 2</text>
+<text x="40" y="240" fill="#b9c4a8" font-size="15">🎲 Automatic deck powers (expected weights):</text>
+<text x="40" y="300" fill="#e8e2cd" font-size="19">knight</text><text x="390" y="300" fill="#e6c783" font-size="19" text-anchor="end">+2.3</text><text x="40" y="334" fill="#e8e2cd" font-size="19">prince</text><text x="390" y="334" fill="#e6c783" font-size="19" text-anchor="end">+1</text><text x="40" y="368" fill="#e8e2cd" font-size="19">villageidiot</text><text x="390" y="368" fill="#e6c783" font-size="19" text-anchor="end">-0.2</text><text x="40" y="402" fill="#e8e2cd" font-size="19">cursed</text><text x="390" y="402" fill="#e6c783" font-size="19" text-anchor="end">-2</text><text x="40" y="436" fill="#e8e2cd" font-size="19">guardianangel</text><text x="390" y="436" fill="#e6c783" font-size="19" text-anchor="end">+3</text></svg>

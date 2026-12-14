@@ -124,7 +124,11 @@ export function Lobby({ g }) {
                   onClick={() => togglePower(power.id)}>
                   <span className="power-art" aria-hidden="true"
                     dangerouslySetInnerHTML={{ __html: cardIllustration(power.id) }} />
-                  <span><strong>{g.roleName(power.id)}</strong>
+                  <span><strong>{g.roleName(power.id)}
+                    {S.balance?.powerWeights?.[power.id] !== undefined ? (
+                      <span className="weight-chip" title="Balance weight (expected)">
+                        {S.balance.powerWeights[power.id] > 0 ? '+' : ''}{S.balance.powerWeights[power.id]}
+                      </span>) : null}</strong>
                     <small>{g.vanillaText(roleInfo[power.id]?.caption || 'A secret ability for the night.')}</small></span>
                   <span className="power-check" aria-hidden="true">{settings.powers[power.id] ? '✓' : readOnly ? '—' : '+'}</span>
                 </button>
@@ -137,6 +141,29 @@ export function Lobby({ g }) {
         <span><strong>{deckCount}</strong> allegiance cards · <strong>{powerCardCount}</strong> power cards</span>
         <DeckFan count={deckCount + powerCardCount} />
       </div>
+      {S.balance ? (
+        <div className="balance-meter" role="status">
+          <div className="balance-head">
+            <span>⚖️ Deck balance</span>
+            <strong>{S.balance.total > 0 ? '+' : ''}{S.balance.total} · {S.balance.label}</strong>
+          </div>
+          <div className="balance-bar" aria-hidden="true">
+            <span className="balance-fill" style={{
+              left: S.balance.total < 0 ? `${50 + Math.max(-50, S.balance.total * 2.5)}%` : '50%',
+              width: `${Math.min(50, Math.abs(S.balance.total) * 2.5)}%`,
+              background: Math.abs(S.balance.total) <= 2 ? '#9db380'
+                : S.balance.total > 0 ? '#7aa2c9' : '#c96a5a',
+            }} />
+            <span className="balance-center" />
+          </div>
+          <small>Negative favors the werewolves, positive favors the village.
+            Power weights are the expected value over the allegiance they could land on.</small>
+          {readOnly ? null : (
+            <button className="button small" onClick={() => act('autoDeck')}>
+              🎲 Automatic: build a balanced deck</button>
+          )}
+        </div>
+      ) : null}
       {!canDeal ? (
         <Notice icon="!" style={{ marginTop: 14 }}>
           {count < 4 ? 'Invite at least four players to begin.'
