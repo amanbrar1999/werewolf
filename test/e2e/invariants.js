@@ -65,7 +65,10 @@ function checkStateInvariants(room, state, violations) {
       ((b.givenNight ?? 0) < (room.nightNumber || 0) || room.phase !== 'night'))],
     ['wolves', me.allegiance === 'minion'],
     ['masons', me.allegiance === 'mason' && room.masonsRevealed],
-    ['lover', !!room.lovers?.includes(me.id)],
+    // Dawn-deferred lovers: a pair set tonight must not appear in
+    // either lover's view until dawn (old pair still shows).
+    ['lover', !!(((room.loversSetNight ?? 0) < (room.nightNumber || 0) ||
+      room.phase !== 'night' ? room.lovers : room.prevLovers)?.includes(me.id))],
     // Dawn-deferred charm: tonight's charm (or re-charm count) must
     // not appear in the target's view until dawn.
     ['charmed', (room.charmNights?.[me.id] || []).some(

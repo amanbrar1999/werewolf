@@ -72,7 +72,16 @@ module.exports = function createView(io) {
       charmed: knownCharmNights.length ? true : undefined,
       charmCount: knownCharmNights.length || undefined,
       lastCharmNight: knownCharmNights[knownCharmNights.length - 1] || undefined,
-      lover: room.lovers?.includes(me.id) ? room.lovers.find(id => id !== me.id) : undefined,
+      // Cupid's lovers learn at dawn (Aman, Dec 13): a pair set
+      // tonight is absent from both lovers' views until the phase
+      // leaves 'night' (no toast/hand leak of the Cupid step's
+      // timing). A copied Cupid overwriting the pair on night two
+      // still shows the old, already-known pair that night.
+      lover: (() => {
+        const known = (room.loversSetNight ?? 0) < (room.nightNumber || 0) ||
+          room.phase !== 'night' ? room.lovers : room.prevLovers;
+        return known?.includes(me.id) ? known.find(id => id !== me.id) : undefined;
+      })(),
       wolves: me.allegiance === 'minion'
         ? room.players.filter(p => p.allegiance === 'werewolf').map(p => p.id) : undefined,
       wolfReady: room.wolfReady?.[me.id] || undefined,

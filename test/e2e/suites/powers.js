@@ -154,9 +154,18 @@ test('powers', 'white wolf: odd night cannot kill, even night kill/spare', async
   g.assertNoViolations();
 });
 
-test('powers', 'cupid: lovers learn each other, self allowed, first night only', async () => {
+test('powers', 'cupid: lovers learn each other at dawn, self allowed, first night only', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'cupid'), ...villagers(5)]);
-  await g.runNight({ wolfTarget: 'P6', targets: { cupid: ['P2', 'P3'] } });
+  await g.runNight({ wolfTarget: 'P6',
+    onStep: async step => {
+      if (step !== 'cupid') return false;
+      g.act('P2', 'power', { targetName: 'P2', target2Name: 'P3' });
+      // Synchronous assert, before dawn: Aman, Dec 13 — no trace in
+      // either lover's view that night (no toast/hand timing leak).
+      assert.equal(g.stateOf('P2').me.lover, undefined, 'lover told during the night');
+      assert.equal(g.stateOf('P3').me.lover, undefined, 'lover told during the night');
+      return true;
+    } });
   assert.equal(g.stateOf('P2').me.lover, g.player('P3').id);
   assert.equal(g.stateOf('P3').me.lover, g.player('P2').id);
   assert.equal(g.stateOf('P4').me.lover, undefined);
