@@ -125,10 +125,16 @@ export function Lobby({ g }) {
                   <span className="power-art" aria-hidden="true"
                     dangerouslySetInnerHTML={{ __html: cardIllustration(power.id) }} />
                   <span><strong>{g.roleName(power.id)}
-                    {S.balance?.powerWeights?.[power.id] !== undefined ? (
-                      <span className="weight-chip" title="Balance weight (expected)">
-                        {S.balance.powerWeights[power.id] > 0 ? '+' : ''}{S.balance.powerWeights[power.id]}
-                      </span>) : null}</strong>
+                    {S.balance?.sideWeights?.[power.id] ? (() => {
+                      const [v, w] = S.balance.sideWeights[power.id];
+                      const fmt = n => (n > 0 ? '+' : '') + n;
+                      const info = roleInfo[power.id];
+                      return (
+                        <span className="weight-chip"
+                          title="Balance weight: villager-side / wolf-side">
+                          {info?.wolfOnly ? '–' : fmt(v)} / {info?.villagerOnly ? '–' : fmt(w)}
+                        </span>);
+                    })() : null}</strong>
                     <small>{g.vanillaText(roleInfo[power.id]?.caption || 'A secret ability for the night.')}</small></span>
                   <span className="power-check" aria-hidden="true">{settings.powers[power.id] ? '✓' : readOnly ? '—' : '+'}</span>
                 </button>
@@ -157,7 +163,8 @@ export function Lobby({ g }) {
             <span className="balance-center" />
           </div>
           <small>Negative favors the werewolves, positive favors the village.
-            Power weights are the expected value over the allegiance they could land on.</small>
+            Each power shows villager-side / wolf-side weights; the net total uses
+            the expected value over the allegiance they could land on.</small>
           {readOnly ? null : (
             <button className="button small" onClick={() => act('autoDeck')}>
               🎲 Automatic: build a balanced deck</button>
