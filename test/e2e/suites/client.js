@@ -277,6 +277,17 @@ test('client', 'narrator voices: pack key parity, Southern default, per-device p
   assert.doesNotMatch(picker, /<select/);
   const app = fs.readFileSync(
     path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
+  // TV narrator defaults ON (explicit off remembered); bright day
+  // theme is TV-only; night/dawn SFX are subwoofer drop / rising sweep.
+  assert.match(app, /tvNarratorPref !== '0'/);
+  assert.match(app, /classList\.toggle\('is-tv'/);
+  const css = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/styles.css'), 'utf8');
+  assert.match(css, /html\.is-tv:not\(\.is-night\)/);
+  const audio = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/lib/audio.js'), 'utf8');
+  assert.match(audio, /freq: 72, slideTo: 34/);
+  assert.match(audio, /freq: 46, slideTo: 196/);
   assert.match(app, /loadNarratorVoice\(\)/);
   assert.match(app, /storeNarratorVoice\(voice\)/);
 });

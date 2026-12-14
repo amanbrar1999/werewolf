@@ -83,16 +83,24 @@ const SOUNDS = {
     noise(ctx, { dur: 0.25, gain: 0.45, freq: 900, q: 0.6, slideTo: 150 });
     tone(ctx, { freq: 160, slideTo: 60, type: 'triangle', dur: 0.4, gain: 0.16 });
   },
-  // Night falls: a low drone and a distant owl.
+  // Night falls: a deep subwoofer drop — low sine gliding down into
+  // rumble range with a long decay, a harmonic above it, low noise
+  // underneath, and a distant owl. Built to be felt on a TV sound
+  // system with a sub (Aman, 2026-12-13).
   night(ctx) {
-    tone(ctx, { freq: 98, slideTo: 82, type: 'triangle', dur: 1.6, gain: 0.12 });
-    tone(ctx, { freq: 392, start: 0.5, dur: 0.25, gain: 0.05 });
-    tone(ctx, { freq: 330, start: 0.95, dur: 0.4, gain: 0.05 });
+    tone(ctx, { freq: 72, slideTo: 34, type: 'sine', dur: 2.8, gain: 0.26 });
+    tone(ctx, { freq: 144, slideTo: 68, type: 'triangle', dur: 2.4, gain: 0.1 });
+    noise(ctx, { dur: 2.2, gain: 0.16, freq: 90, q: 0.7, slideTo: 45 });
+    tone(ctx, { freq: 392, start: 0.9, dur: 0.25, gain: 0.04 });
+    tone(ctx, { freq: 330, start: 1.35, dur: 0.4, gain: 0.04 });
   },
-  // Dawn: birdsong arpeggio.
+  // Dawn: the opposite contour — a deep rising sweep out of the
+  // subwoofer range up into morning, then birdsong.
   dawn(ctx) {
+    tone(ctx, { freq: 46, slideTo: 196, type: 'sine', dur: 2.2, gain: 0.22 });
+    tone(ctx, { freq: 92, slideTo: 392, type: 'triangle', dur: 2.2, gain: 0.08 });
     [880, 1175, 988, 1319, 1175].forEach((freq, i) =>
-      tone(ctx, { freq, slideTo: freq * 1.2, start: i * 0.14, dur: 0.16, gain: 0.06 }));
+      tone(ctx, { freq, slideTo: freq * 1.2, start: 1.1 + i * 0.14, dur: 0.16, gain: 0.06 }));
   },
   bear(ctx) {
     noise(ctx, { dur: 0.9, gain: 0.3, freq: 160, q: 2, slideTo: 90 });
