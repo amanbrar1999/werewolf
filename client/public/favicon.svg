@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#101815"/>
+  <!-- crescent moon -->
+  <path d="M46 8a20 20 0 1 0 10 32A16 16 0 0 1 46 8z" fill="#e6c783"/>
+  <!-- wolf head silhouette -->
+  <path fill="#0b100e" d="M18 22l6 8 8-4 8 4 6-8-1 14-6 10-7 8-7-8-6-10z"/>
+  <path fill="#e6c783" d="M25 38l3 2-3 1zM39 38l-3 2 3 1z"/>
+</svg>
