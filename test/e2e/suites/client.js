@@ -300,8 +300,8 @@ test('client', 'narrator voices: pack key parity, Southern default, per-device p
   assert.match(app, /is-tv-day/);
   const audio = fs.readFileSync(
     path.join(__dirname, '../../../client/src/lib/audio.js'), 'utf8');
-  assert.match(audio, /freq: 72, slideTo: 34/);
-  assert.match(audio, /freq: 46, slideTo: 196/);
+  assert.match(audio, /f0: 49, f1: 33/); // Nightfall E5 approved bass glide
+  assert.match(audio, /f0: 37, f1: 62/); // Dawn H5 approved bass glide
   assert.match(app, /loadNarratorVoice\(\)/);
   assert.match(app, /storeNarratorVoice\(voice\)/);
 });
