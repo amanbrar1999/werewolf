@@ -290,7 +290,7 @@ export function NightActions({ g, alive, others, findName }) {
     }
     if (step === 'piedpiper' && me.allegiance === 'piedpiper') {
       return <TwoChoice g={g} eyebrow="Pied Piper awake" title="Choose two to charm."
-        lede="Charmed players learn they are charmed — re-charming someone tells them they were charmed again. Charm every living player to win alone."
+        lede="Charmed players learn at dawn, not tonight — re-charming someone tells them at dawn they were charmed again. Charm every living player to win alone."
         pool={others} glyph="🎵" firstLabel="First:" changeLabel="Change first" />;
     }
     if (step === 'cupid' && me.power === 'cupid') {

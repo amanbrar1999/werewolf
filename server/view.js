@@ -9,6 +9,12 @@ module.exports = function createView(io) {
     // Dead players spectate with full information.
     const spectating = !me.alive && !['lobby', 'reveal'].includes(room.phase);
     const isWolf = me.allegiance === 'werewolf';
+    // Charms land secretly and are revealed at dawn (Aman, Dec 13):
+    // a charm from tonight is absent from the target's view until the
+    // phase leaves 'night'; earlier charms stay known through later
+    // nights, and a re-charm tonight still shows only the old count.
+    const knownCharmNights = (room.charmNights?.[me.id] || [])
+      .filter(n => n < (room.nightNumber || 0) || room.phase !== 'night');
   return {
     code: room.code, phase: room.phase, settings: room.settings, log: room.log,
     winner: room.winner, nomination: room.nomination,
@@ -63,9 +69,9 @@ module.exports = function createView(io) {
         return known.length ? known.filter(b => !b.spent).length : undefined;
       })(),
       vyshnanated: me.vyshnanated || undefined,
-      charmed: room.charmed?.includes(me.id) || undefined,
-      charmCount: room.charmCounts?.[me.id] || undefined,
-      lastCharmNight: room.lastCharmNight?.[me.id] || undefined,
+      charmed: knownCharmNights.length ? true : undefined,
+      charmCount: knownCharmNights.length || undefined,
+      lastCharmNight: knownCharmNights[knownCharmNights.length - 1] || undefined,
       lover: room.lovers?.includes(me.id) ? room.lovers.find(id => id !== me.id) : undefined,
       wolves: me.allegiance === 'minion'
         ? room.players.filter(p => p.allegiance === 'werewolf').map(p => p.id) : undefined,
