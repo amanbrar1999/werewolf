@@ -150,19 +150,24 @@ export const SOUND_DURATIONS = {
   'win-draw': 5.4, 'win-angel': 5.0,
 };
 
-// Big transition/victory effects sequence against narrator speech:
-// they wait for the narrator to finish, then reserve the soundscape
-// so the next narrator line waits for them (audioQueue.js).
-const BLOCKING_SFX = new Set(['night', 'dawn',
-  ...Object.keys(SOUND_DURATIONS).filter(n => n.startsWith('win-'))]);
+// EVERY effect sequences against narrator speech (Aman, Dec 13 —
+// vote-out SFX overlapped "X was voted out"; audit found the same for
+// vote-survived, guardian-save, prince, and bear vs the dawn news):
+// an effect waits for speech queued before it, then reserves the
+// soundscape so the next narrator line waits for it (audioQueue.js).
+// Effects still layer over each other (bear over the dawn tail,
+// prince over vote-out); only speech is sequenced.
+const BLOCKING_SFX = new Set(Object.keys(SOUND_DURATIONS));
 
 export async function playSound(name) {
   if (!soundOn() || !SOUND_FILES[name]) return;
   const blocking = BLOCKING_SFX.has(name);
   // Dedupe synchronously on arrival: a transition/victory effect
   // never replays within its own duration, however many times the
-  // trigger fires; small effects get a short guard window.
-  const windowMs = blocking ? (SOUND_DURATIONS[name] || 3) * 1000 : 250;
+  // trigger fires; small effects get a short guard window so rapid
+  // repeat nominations still sound.
+  const big = name === 'night' || name === 'dawn' || name.startsWith('win-');
+  const windowMs = big ? (SOUND_DURATIONS[name] || 3) * 1000 : 250;
   if (!acceptSound(name, windowMs)) return;
   // Reserve the soundscape slot synchronously, before any fetch or
   // decode, so speech queued after this effect (e.g. "Night falls")

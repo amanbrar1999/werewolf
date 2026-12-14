@@ -608,3 +608,46 @@ test('client', 'audio sequencing: arrival order, no overlap, no double transitio
     'SFX slot reserved before loading');
   assert.match(audio, /await waitForSpeechBefore\(seq\)/);
 });
+
+test('client', 'every SFX sequences against narrator speech (audit)', async () => {
+  const q = await lib('audioQueue.js');
+  const fs = require('node:fs');
+  const audio = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/lib/audio.js'), 'utf8');
+  // No small-effect exemption: the sequenced set is every sound.
+  assert.match(audio, /const BLOCKING_SFX = new Set\(Object\.keys\(SOUND_DURATIONS\)\)/);
+  const durations = audio.slice(audio.indexOf('SOUND_DURATIONS'),
+    audio.indexOf('};', audio.indexOf('SOUND_DURATIONS')));
+  const names = [...durations.matchAll(/'?([\w-]+)'?: [\d.]+/g)].map(m => m[1]);
+  assert.ok(names.length >= 19, `sound list parsed: ${names}`);
+  const flush = () => new Promise(r => setTimeout(r, 20));
+  for (const name of names) {
+    // Announcement first, then SFX: SFX waits for the announcement.
+    const speechSeq = q.nextAudioSeq();
+    q.noteSpeechQueued(speechSeq);
+    const sfxSeq = q.nextAudioSeq();
+    const gate = q.reserveSfx(sfxSeq);
+    let sfxStarted = false;
+    const sfx = q.waitForSpeechBefore(sfxSeq).then(() => { sfxStarted = true; });
+    await flush();
+    assert.equal(sfxStarted, false, `${name} started over prior dictation`);
+    q.noteSpeechDone(speechSeq);
+    await sfx;
+    assert.equal(sfxStarted, true, `${name} never started`);
+    gate.start(0);
+    // SFX first, then announcement: announcement waits for the SFX.
+    const sfxSeq2 = q.nextAudioSeq();
+    const gate2 = q.reserveSfx(sfxSeq2);
+    gate2.start(0.05);
+    const speechSeq2 = q.nextAudioSeq();
+    q.noteSpeechQueued(speechSeq2);
+    let speechStarted = false;
+    const speech = q.waitForSfxBefore(speechSeq2)
+      .then(() => { speechStarted = true; });
+    await flush();
+    assert.equal(speechStarted, false, `dictation started over ${name}`);
+    await speech;
+    assert.equal(speechStarted, true);
+    q.noteSpeechDone(speechSeq2);
+  }
+});
