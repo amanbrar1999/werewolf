@@ -706,3 +706,22 @@ html.win-tanner .button, html.win-angel .button, html.win-whitewolf .button {
 .tv-player-meta { font-size: clamp(17px, 1.8vw, 22px); }
 .tv .play-event { font-size: clamp(18px, 1.7vw, 24px); }
 .tv-controls .button { font-size: 18px; }
+
+/* Persistent status banners (charmed, silver bullet, lovers, silenced,
+   Raven marked, ward, copied power, Mason, drained): prominent and
+   outside the hidden hand so they cannot be forgotten (Aman, Dec 13). */
+.status-banners { display: grid; gap: 10px; }
+.status-banner { display: flex; align-items: center; gap: 14px; border: 2px solid var(--gold); border-left-width: 8px; border-radius: 16px; padding: 14px 16px; background: linear-gradient(90deg, rgba(230,199,131,.22), rgba(230,199,131,.07)); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.status-icon { flex: 0 0 auto; font-size: 30px; line-height: 1; }
+.status-text { display: grid; gap: 2px; min-width: 0; }
+.status-text strong { color: var(--cream); font-size: 19px; letter-spacing: .01em; }
+.status-detail { color: var(--moss); font-size: 13px; line-height: 1.45; }
+.status-banner.tone-piper { border-color: #2dd4bf; background: linear-gradient(90deg, rgba(45,212,191,.25), rgba(45,212,191,.07)); }
+.status-banner.tone-silver { border-color: #d8dde2; background: linear-gradient(90deg, rgba(216,221,226,.28), rgba(216,221,226,.08)); }
+.status-banner.tone-lover { border-color: #fb7185; background: linear-gradient(90deg, rgba(251,113,133,.25), rgba(251,113,133,.07)); }
+.status-banner.tone-silenced { border-color: #f87171; background: linear-gradient(90deg, rgba(248,113,113,.28), rgba(248,113,113,.08)); }
+.status-banner.tone-raven { border-color: #a78bfa; background: linear-gradient(90deg, rgba(167,139,250,.25), rgba(167,139,250,.07)); }
+.status-banner.tone-guardian { border-color: #fbbf24; background: linear-gradient(90deg, rgba(251,191,36,.25), rgba(251,191,36,.07)); }
+.status-banner.tone-copied { border-color: #93c5fd; background: linear-gradient(90deg, rgba(147,197,253,.25), rgba(147,197,253,.07)); }
+.status-banner.tone-mason { border-color: #86efac; background: linear-gradient(90deg, rgba(134,239,172,.22), rgba(134,239,172,.06)); }
+.status-banner.tone-drained { border-color: #c084fc; background: linear-gradient(90deg, rgba(192,132,252,.25), rgba(192,132,252,.07)); }

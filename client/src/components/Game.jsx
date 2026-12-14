@@ -1,5 +1,6 @@
 import { Shell } from './Shell.jsx';
 import { OwnHand } from './OwnHand.jsx';
+import { StatusBanners } from './StatusBanners.jsx';
 import { PlayerList } from './PlayerList.jsx';
 import { EventLog } from './EventLog.jsx';
 import { SpectatePanel } from './SpectatePanel.jsx';
@@ -53,7 +54,7 @@ export function Game({ g }) {
             ? <LeaderActions g={g} />
             : !S.me.alive && g.deadTab === 'all' && S.spectate
               ? <SpectatePanel g={g} />
-              : <><OwnHand g={g} /><CutthroatPanel g={g} /><BinibroPanel g={g} /><GameActions g={g} /></>}
+              : <><StatusBanners g={g} /><OwnHand g={g} /><CutthroatPanel g={g} /><BinibroPanel g={g} /><GameActions g={g} /></>}
           <EventLog g={g} />
         </div>
         <aside className="stack">
