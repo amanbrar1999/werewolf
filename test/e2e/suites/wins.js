@@ -18,8 +18,10 @@ const PARITY_PATHS = [
     seat('villager', 'bodyguard'), seat('villager')], 'Werewolves win'],
   ['wolf-side king vraj', [seat('werewolf', 'villageidiot'), seat('werewolf'),
     seat('villager'), seat('villager')], null],
-  ['living tanner', [seat('werewolf'), seat('werewolf'),
-    seat('tanner'), seat('villager')], null],
+  // Tanner cannot swing a parity vote and has no night action, so
+  // parity with a Tanner is mathematically decided (Aman, Dec 13).
+  ['living tanner (no path)', [seat('werewolf'), seat('werewolf'),
+    seat('tanner'), seat('villager')], 'Werewolves win'],
   ['living pied piper', [seat('werewolf'), seat('werewolf'),
     seat('piedpiper'), seat('villager')], null],
   ['village hunter', [seat('werewolf'), seat('werewolf'),
@@ -75,8 +77,9 @@ test('wins', 'vytlingwolf counts as villager for parity but must be eliminated',
 test('wins', 'lone wolf vs lone bodyguard ends; lone tough girl beats lone wolf', async () => {
   assert.equal(winOf([seat('werewolf'), seat('villager', 'bodyguard')]), 'Werewolves win');
   assert.equal(winOf([seat('werewolf'), seat('villager', 'toughgirl')]), 'Villagers win');
-  // Tough girl on a non-villager allegiance does not get the special win.
-  assert.equal(winOf([seat('werewolf'), seat('tanner', 'toughgirl')]), null);
+  // Tough girl on a non-villager allegiance does not get the special
+  // win; she only delays the wolf kill, so wolves still win.
+  assert.equal(winOf([seat('werewolf'), seat('tanner', 'toughgirl')]), 'Werewolves win');
 });
 
 test('wins', 'white wolf sole survivor; normal wolf outnumber is werewolves win', async () => {
@@ -204,5 +207,70 @@ test('wins', 'game-ending vote: only win theme, no vote-out sound', async () => 
   const sounds = g.soundsOf('P2');
   assert.ok(sounds.includes('win-villagers'), `sounds: ${sounds}`);
   assert.ok(!sounds.includes('vote-out'), `vote-out layered over win theme: ${sounds}`);
+  g.assertNoViolations();
+});
+
+test('wins', 'two-player endgame matrix', async () => {
+  const cases = [
+    // Wolf + Tanner: decided, no pointless night (Aman, Dec 13).
+    [[seat('werewolf'), seat('tanner')], 'Werewolves win'],
+    [[seat('werewolf', 'whitewolf'), seat('tanner')], 'Werewolves win'],
+    // Tanner with a real kill path still plays.
+    [[seat('werewolf'), seat('tanner', 'hunter')], null],
+    [[seat('werewolf'), seat('tanner', 'cutthroat')], null],
+    [[seat('werewolf'), seat('tanner', 'witch')], null],
+    [[seat('werewolf'), seat('tanner', 'terrorist')], null],
+    [[seat('werewolf', 'villageidiot'), seat('tanner')], null],
+    [[seat('werewolf'), seat('minion')], 'Werewolves win'],
+    [[seat('werewolf'), seat('mason')], 'Werewolves win'],
+    [[seat('werewolf'), seat('villager')], 'Werewolves win'],
+    [[seat('werewolf'), seat('villager', 'hunter')], null],
+    [[seat('werewolf'), seat('piedpiper')], 'Werewolves win'],
+    // Piper + uncharmed villager proceeds to night to charm.
+    [[seat('piedpiper'), seat('villager')], null],
+    [[seat('piedpiper'), seat('mason')], null],
+    // No wolves left: villagers win (Tanner/Minion alive or not).
+    [[seat('tanner'), seat('villager')], 'Villagers win'],
+    [[seat('minion'), seat('villager')], 'Villagers win'],
+  ];
+  for (const [seats, winner] of cases)
+    assert.equal(winOf(seats), winner,
+      `${seats.map(s => s.allegiance + (s.power ? '/' + s.power : '')).join(' + ')}`);
+  // Charmed villager: Piper wins.
+  const g = Game.create([seat('piedpiper'), seat('villager')],
+    { phase: 'day', nightNumber: 2 });
+  g.room.charmed = [g.player('P2').id];
+  g.engine.checkWin(g.room);
+  assert.equal(g.room.winner, 'Pied Piper wins');
+});
+
+test('wins', 'parity paths: bribe, Vishvegas, terrorist, silenced/marked wolf', async () => {
+  assert.equal(winOf([seat('werewolf'), seat('werewolf'),
+    seat('villager', 'binillionaire'), seat('villager')]), null);
+  assert.equal(winOf([seat('werewolf'), seat('werewolf'),
+    seat('villager', 'binibro'), seat('villager')]), null);
+  assert.equal(winOf([seat('werewolf'), seat('werewolf'),
+    seat('villager', 'terrorist'), seat('villager')]), null);
+  assert.equal(winOf([seat('werewolf'), seat('werewolf'),
+    seat('villager', 'binillionaire'), seat('villager')],
+    { playerFields: { P3: { binillionaireUsed: true } } }), 'Werewolves win');
+  const silenced = Game.create([seat('werewolf'), seat('villager')],
+    { phase: 'day', nightNumber: 2 });
+  silenced.room.silences = [{ id: silenced.player('P1').id, by: 'x' }];
+  silenced.engine.checkWin(silenced.room);
+  assert.equal(silenced.room.winner, null);
+  const marked = Game.create([seat('werewolf'), seat('villager')],
+    { phase: 'day', nightNumber: 2 });
+  marked.room.ravenMarks = [marked.player('P1').id];
+  marked.engine.checkWin(marked.room);
+  assert.equal(marked.room.winner, null);
+});
+
+test('wins', 'wolf + tanner ends at dawn instead of going to night', async () => {
+  const g = Game.create([seat('werewolf'), seat('tanner'), seat('villager')],
+    { phase: 'day', nightNumber: 2 });
+  await g.runNight({ wolfTarget: 'P3' });
+  assert.equal(g.room.winner, 'Werewolves win');
+  assert.equal(g.room.phase, 'over');
   g.assertNoViolations();
 });
