@@ -257,6 +257,85 @@ module.exports = function createEngine({ io, update }) {
     return !!room.winner;
   }
 
+  // Why the game ended, in plain lines for the end summary (phones +
+  // TV). Every faction gets its actual win condition with the names
+  // and numbers that satisfied it — a Pied Piper win must show the
+  // charm progression, not just "Pied Piper wins" (Aman, Dec 13).
+  function winExplanation(room) {
+    const winner = room.winner || '';
+    const alive = living(room);
+    const names = list => list.map(p => p.name).join(', ');
+    const fate = name => {
+      const d = (room.timeline || []).find(t => t.player === name);
+      if (!d) return 'survived';
+      return d.cause === 'Village vote'
+        ? `voted out Day ${d.round}` : `died ${d.phase === 'night' ? 'Night' : 'Day'} ${d.round} (${d.cause})`;
+    };
+    const lines = [];
+    if (winner.includes('Pied Piper')) {
+      const piper = room.players.find(p => p.allegiance === 'piedpiper');
+      const charmedAlive = alive.filter(p => p !== piper);
+      lines.push(`${piper?.name || 'The Pied Piper'} the Pied Piper wins alone: ` +
+        `every other living player is charmed (${names(charmedAlive) || 'nobody else remains'}).`);
+      for (const c of room.charmHistory || [])
+        lines.push(`Night ${c.night}: charmed ${c.targets.map(t =>
+          c.again?.includes(t) ? `${t} (again)` : t).join(' and ')}.`);
+      const deadCharmed = room.players.filter(p => !p.alive && room.charmed?.includes(p.id));
+      if (deadCharmed.length)
+        lines.push(`Charmed along the way but did not survive: ${names(deadCharmed)}.`);
+    } else if (winner.includes('Tanner')) {
+      const tanner = room.players.find(p => p.allegiance === 'tanner');
+      const voted = (room.timeline || []).some(d =>
+        d.player === tanner?.name && d.cause === 'Village vote');
+      lines.push(voted
+        ? `${tanner.name} the Tanner wins alone: the village voted them out — exactly what a Tanner wants.`
+        : `${tanner?.name || 'The Tanner'} the Tanner wins alone: the Shyamster explicitly revealed them.`);
+    } else if (winner.includes('Angel')) {
+      const angel = room.players.find(p => p.power === 'angel');
+      lines.push(`${angel?.name || 'The Angel'} the Angel wins alone: ` +
+        `they died in the first round (${angel ? fate(angel.name) : 'first round'}).`);
+    } else if (winner.includes('Lovers')) {
+      const lovers = (room.lovers || [])
+        .map(id => room.players.find(p => p.id === id)).filter(Boolean);
+      lines.push(`${names(lovers)} win together: Cupid's lovers are the last two players standing.`);
+    } else if (winner.includes('White Wolf')) {
+      lines.push(`${alive[0]?.name || 'The White Wolf'} the White Wolf wins alone: ` +
+        'they are the last player standing, pack included.');
+    } else if (winner.includes('Draw')) {
+      lines.push('Nobody wins: every player died in the same resolution.');
+      const last = (room.timeline || []).slice(-3);
+      if (last.length) lines.push(`Last to fall: ${last.map(d => `${d.player} (${d.cause})`).join(', ')}.`);
+    } else if (winner.includes('Werewolves')) {
+      const wolfSide = alive.filter(p => ['werewolf', 'minion'].includes(p.allegiance));
+      const others = alive.filter(p => !wolfSide.includes(p));
+      if (!others.length)
+        lines.push(`Only werewolves remain standing (${names(alive)}); there is nobody left to eliminate.`);
+      else if (alive.length === 2 && others.some(p => p.allegiance === 'piedpiper'))
+        lines.push(`Pied Piper + one werewolf: the Piper cannot charm their way out, so the werewolves win (${names(wolfSide)} over ${names(others)}).`);
+      else
+        lines.push(`The werewolves match or outnumber everyone else — ` +
+          `${wolfSide.length} wolf-side (${names(wolfSide)}) vs ${others.length} other (${names(others)}) — ` +
+          'and the village has no remaining way to kill a wolf, so the outcome is decided.');
+    } else if (winner.includes('Villagers')) {
+      const wolfList = room.players.filter(p => p.allegiance === 'werewolf');
+      const wolfAlive = wolfList.filter(p => p.alive);
+      if (wolfAlive.length)
+        lines.push(`Villagers win: the last werewolf (${names(wolfAlive)}) is left ` +
+          'one-on-one with the Tough Girl, whose delayed death leaves the village standing.');
+      else
+        lines.push(`Villagers win: every werewolf has been eliminated — ` +
+          `${wolfList.map(w => `${w.name} (${fate(w.name)})`).join(', ') || 'no werewolves remained'}.`);
+      const minionAlive = alive.filter(p => p.allegiance === 'minion');
+      if (minionAlive.length)
+        lines.push(`The Minion (${names(minionAlive)}) survives, but with no werewolves left the village still wins.`);
+    } else if (winner.includes('ended by the party leader')) {
+      lines.push('The party leader ended the game early, so no faction wins. Cards are revealed below.');
+    } else if (winner) {
+      lines.push(`${winner}.`);
+    }
+    return { headline: winner, lines };
+  }
+
   function revealGameSummary(room) {
     if (room.gameSummary) return;
     const winner = room.winner || '';
@@ -295,6 +374,10 @@ module.exports = function createEngine({ io, update }) {
       timeline: room.timeline || [],
       votes: room.voteHistory || [],
       guardianAngelWins,
+      winExplanation: winExplanation(room),
+      charms: room.charmHistory || [],
+      charmedLiving: living(room)
+        .filter(p => room.charmed?.includes(p.id)).map(p => p.name),
       events: compactEvents(room.playByPlay),
     };
   }
