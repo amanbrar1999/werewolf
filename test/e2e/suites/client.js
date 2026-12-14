@@ -664,21 +664,30 @@ test('client', 'kokoro name narrator: splice templates, fragments, voices, fallb
   assert.ok(narratorSegments('Awaiting votes. 3 ballots still to cast.')[1].clip);
   // Splice parsing: only the name comes from Kokoro.
   assert.deepEqual(parseNameSentence('Binil was voted out.'),
-    [{ name: 'Binil' }, { fragment: 'was voted out.' }]);
+    [{ name: 'Binil', position: 'initial' }, { fragment: 'was voted out.' }]);
   assert.deepEqual(parseNameSentence('A guardian angel saved Vishvam.'),
-    [{ fragment: 'A guardian angel saved' }, { name: 'Vishvam' }]);
+    [{ fragment: 'A guardian angel saved' },
+     { name: 'Vishvam', position: 'final' }]);
   assert.deepEqual(parseNameSentence('Binil and Vishvam were killed in the night.'),
-    [{ name: 'Binil' }, { fragment: 'and' }, { name: 'Vishvam' },
+    [{ name: 'Binil', position: 'initial' }, { fragment: 'and' },
+     { name: 'Vishvam', position: 'medial' },
      { fragment: 'were killed in the night.' }]);
   assert.deepEqual(parseNameSentence("Binil was caught in Vishvam's explosion."),
-    [{ name: 'Binil' }, { fragment: 'was caught in' }, { name: 'Vishvam' },
+    [{ name: 'Binil', position: 'initial' }, { fragment: 'was caught in' },
+     { name: 'Vishvam', position: 'medial' },
      { fragment: "'s explosion." }]);
   assert.equal(parseNameSentence('Something else entirely.'), null);
-  // Voice mapping: Southern = Fenrir pitched down; Indian = closest
-  // available (British male, no Indian-English Kokoro voice).
-  assert.equal(kokoro.KOKORO_VOICES.southern.voice, 'am_fenrir');
-  assert.ok(kokoro.KOKORO_VOICES.southern.playbackRate < 1);
-  assert.equal(kokoro.KOKORO_VOICES.indian.voice, 'bm_george');
+  // Voice mapping: pitch-matched to each narrator (Southern ~85-95Hz
+  // -> am_onyx ~83Hz; Indian ~95Hz -> bm_lewis ~107Hz). Fenrir
+  // (~165Hz) was nearly an octave above the Southern narrator and
+  // sounded terrible sentence-finally (Aman, Dec 13).
+  assert.equal(kokoro.KOKORO_VOICES.southern.voice, 'am_onyx');
+  assert.equal(kokoro.KOKORO_VOICES.southern.playbackRate, 1);
+  assert.equal(kokoro.KOKORO_VOICES.indian.voice, 'bm_lewis');
+  // Position prosody variants.
+  assert.equal(kokoro.kokoroNameText('Binil', 'initial'), 'Binil');
+  assert.equal(kokoro.kokoroNameText('Binil', 'medial'), 'Binil,');
+  assert.equal(kokoro.kokoroNameText('Binil', 'final'), 'Binil.');
   // Not ready (no worker in Node): clip resolves null -> dictation.
   assert.equal(await kokoro.kokoroClip('Binil', 'southern', 10), null);
   // Wiring: dynamic segments splice before dictation; pregen is
@@ -687,7 +696,7 @@ test('client', 'kokoro name narrator: splice templates, fragments, voices, fallb
   const narrator = fs.readFileSync(
     path.join(__dirname, '../../../client/src/lib/narrator.js'), 'utf8');
   assert.match(narrator, /playNameSplice\(segment, gen\)/);
-  assert.match(narrator, /kokoroClip\(part\.name, segment\.voice\)/);
+  assert.match(narrator, /kokoroClip\(kokoroNameText\(part\.name, part\.position\), segment\.voice\)/);
   const app = fs.readFileSync(
     path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
   assert.match(app, /pregenKokoro\(/);

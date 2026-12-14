@@ -11,7 +11,7 @@
 // and the same clip plays whether the called role is alive or dead, so
 // timing leaks nothing.
 import { NARRATOR_CLIPS } from './narratorClips.js';
-import { kokoroClip, kokoroPlaybackRate } from './kokoroNarrator.js';
+import { kokoroClip, kokoroNameText, kokoroPlaybackRate } from './kokoroNarrator.js';
 import { parseNameSentence } from './kokoroTemplates.js';
 
 // Own AudioContext for splices (audio.js touches document at import
@@ -199,7 +199,7 @@ async function playNameSplice(segment, gen) {
   const parts = parseNameSentence(segment.text);
   if (!parts) return false;
   const urls = await Promise.all(parts.map(part => part.name !== undefined
-    ? kokoroClip(part.name, segment.voice)
+    ? kokoroClip(kokoroNameText(part.name, part.position), segment.voice)
     : clipUrl(NARRATOR_CLIPS[part.fragment], segment.voice)));
   if (gen !== generation) return true; // cancelled; queue already reset
   if (urls.some(u => !u)) return false;
@@ -215,7 +215,10 @@ async function playNameSplice(segment, gen) {
     .filter(Boolean);
   const targetRms = fragmentRms.length
     ? fragmentRms.reduce((a, b) => a + b, 0) / fragmentRms.length : null;
-  const gap = 0.055;
+  // Short gap so fragments + name read as one sentence; the
+  // possessive fragment ("'s explosion.") attaches almost directly.
+  const gapAfter = i => parts[i + 1]?.fragment?.startsWith("'")
+    ? 0.01 : 0.04;
   let at = ctx.currentTime + 0.03;
   let lastSource = null;
   const sources = [];
@@ -232,7 +235,7 @@ async function playNameSplice(segment, gen) {
     source.connect(gain).connect(ctx.destination);
     const { start, end } = ranges[i];
     source.start(at, start, end - start);
-    at += (end - start) / source.playbackRate.value + gap;
+    at += (end - start) / source.playbackRate.value + gapAfter(i);
     lastSource = source;
     sources.push(source);
   });
