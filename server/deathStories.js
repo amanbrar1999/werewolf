@@ -6,6 +6,15 @@ const { randomInt } = require('crypto');
 // cause, role, or allegiance, so a story can never leak hidden
 // information (the actual cause stays in the death message / secret
 // play-by-play exactly as before). {name} is the dead player's name.
+//
+// Spoken form: the narrator must never revert to device TTS for the
+// story (Aman, 2026-12-13 — the voice has to match the chosen
+// narrator setting), and a name makes the line dynamic, so the story
+// is spoken in pronoun form ("They were walking to Nepal...") as a
+// pre-generated clip in both narrator voices. The death announcement
+// right before it names the victim, and the public log keeps the
+// name version, so attribution is never lost. Every template's
+// spoken form has a clip in narratorClips.js (e2e-asserted).
 const DEATH_STORIES = [
   // Goofy / absurd.
   '{name} was walking to Nepal when Mount Everest fell on them, and that was that.',
@@ -51,6 +60,21 @@ const DEATH_STORIES = [
 // same game (room.lastDeathStoryIndex). Sequential picks — e.g. several
 // deaths at one dawn — therefore always get distinct stories. `rand`
 // is injectable for tests; production uses crypto randomness.
+// Pronoun form of a template, for narration. Grammar fixes for the
+// templates where {name} is not a plain subject; everything else
+// takes "They" (past-tense verbs read the same).
+function spokenDeathStory(template) {
+  return template
+    .replace('{name} was', 'They were')
+    .replace('{name} is gone', 'They are gone')
+    .replace('for {name}', 'for them')
+    .replace('They found {name}', 'Found')
+    .replace('moment {name} fell', 'moment they fell')
+    .replace('{name}', 'They');
+}
+
+// Returns { text, spoken }: text names the dead (public log), spoken
+// is the pronoun clip line the narrator plays.
 function pickDeathStory(room, name, rand = randomInt) {
   const last = room.lastDeathStoryIndex;
   let index;
@@ -62,7 +86,10 @@ function pickDeathStory(room, name, rand = randomInt) {
     index = rand(DEATH_STORIES.length);
   }
   room.lastDeathStoryIndex = index;
-  return DEATH_STORIES[index].replace('{name}', name);
+  return {
+    text: DEATH_STORIES[index].replace('{name}', name),
+    spoken: spokenDeathStory(DEATH_STORIES[index]),
+  };
 }
 
-module.exports = { DEATH_STORIES, pickDeathStory };
+module.exports = { DEATH_STORIES, pickDeathStory, spokenDeathStory };

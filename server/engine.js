@@ -61,12 +61,14 @@ module.exports = function createEngine({ io, update }) {
   // deathStories.js), spoken after the death announcement itself.
   // Zero pause: lines queue on narrator devices (TV included, via the
   // same 'say' broadcast) behind the preceding announcement; the
-  // server never waits for speech. Stories contain the player's
-  // name, so they use device TTS like other dynamic lines.
+  // server never waits for speech. Stories are spoken in pronoun
+  // form (story.spoken) so they always play the chosen narrator
+  // voice's pre-generated clip, never device TTS; the announcement
+  // before them names the victim and the log keeps the name form.
   // Synchronous on purpose: say() emits before its first await.
   function announceDeathStories(room, stories, leadIn, { announceWinner = false } = {}) {
     if (leadIn) say(room, leadIn, 0);
-    for (const story of stories) say(room, story.text, 0);
+    for (const story of stories) say(room, story.spoken, 0);
     if (announceWinner && room.winner)
       say(room, room.winner.endsWith('.') ? room.winner : `${room.winner}.`, 0);
   }
@@ -337,8 +339,8 @@ module.exports = function createEngine({ io, update }) {
     // them via announceDeathStories after the announcement itself.
     const stories = [];
     const noteDeath = (player, message) => {
-      const text = pickDeathStory(room, player.name);
-      stories.push({ name: player.name, text, message: message || null });
+      const { text, spoken } = pickDeathStory(room, player.name);
+      stories.push({ name: player.name, text, spoken, message: message || null });
       return text;
     };
     const savedThisResolution = new Set();

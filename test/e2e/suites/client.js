@@ -195,6 +195,16 @@ test('client', 'narrator clips cover every wake/sleep line in both name modes', 
   const voteReminder = narratorSegments('Awaiting votes. 3 ballots still to cast.');
   assert.deepEqual(voteReminder.map(s => !!s.clip), [true, false]);
   assert.ok(Buffer.from(pack[NARRATOR_CLIPS['Awaiting votes.']] || '', 'base64').length > 1000);
+  // Death stories: every spoken pronoun form is a full clip (never
+  // device TTS), so the story matches the chosen narrator voice.
+  const { DEATH_STORIES, spokenDeathStory } =
+    require('../../../server/deathStories');
+  for (const template of DEATH_STORIES) {
+    const line = spokenDeathStory(template);
+    const segments = narratorSegments(line);
+    assert.equal(segments.length, 1, `story splits into segments: ${line}`);
+    assert.ok(segments[0].clip, `no narrator clip for death story "${line}"`);
+  }
   const dawn = narratorSegments(
     'Everyone, open your eyes. Ana was killed in the night. The Bear growls. Villagers win');
   assert.deepEqual(dawn.map(s => !!s.clip), [true, false, true, true]);
