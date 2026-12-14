@@ -300,8 +300,14 @@ test('client', 'narrator voices: pack key parity, Southern default, per-device p
   assert.match(app, /is-tv-day/);
   const audio = fs.readFileSync(
     path.join(__dirname, '../../../client/src/lib/audio.js'), 'utf8');
-  assert.match(audio, /f0: 49, f1: 33/); // Nightfall E5 approved bass glide
-  assert.match(audio, /f0: 37, f1: 62/); // Dawn H5 approved bass glide
+  // SFX are the approved mp3 files themselves (synthesis port degraded
+  // quality, Aman Dec 13): every mapped file ships in client/public/sfx.
+  assert.match(audio, /night: '\/sfx\/night\.mp3'/); // Nightfall E5
+  assert.match(audio, /dawn: '\/sfx\/dawn\.mp3'/); // Dawn H5
+  assert.match(audio, /decodeAudioData/);
+  for (const m of audio.matchAll(/'\/sfx\/([a-z-]+)\.mp3'/g))
+    assert.ok(fs.existsSync(path.join(
+      __dirname, '../../../client/public/sfx', `${m[1]}.mp3`)), m[1]);
   assert.match(app, /loadNarratorVoice\(\)/);
   assert.match(app, /storeNarratorVoice\(voice\)/);
 });
