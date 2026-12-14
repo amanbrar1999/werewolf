@@ -116,16 +116,36 @@ test('voting', 'bribe after voting rejected; bribe once per game; bribe no-vote 
   g.assertNoViolations();
 });
 
-test('voting', 'nomination guards: self, dead, silenced, second by nominator/target, withdraw', async () => {
+test('voting', 'nomination guards: self-nominate/second allowed, nominator cannot second own, withdraw', async () => {
   const g = Game.create([seat('werewolf'), ...villagers(5)],
     { phase: 'day', nightNumber: 1 });
+  // Self-nomination is allowed and counts normally (Aman, 2026-12-13).
   g.act('P2', 'nominate', { targetName: 'P2' });
-  assert.equal((g.room.nominations || []).length, 0, 'self-nomination accepted');
+  assert.equal(g.room.nominations.length, 1, 'self-nomination rejected');
+  assert.equal(g.room.nominations[0].target, g.player('P2').id);
+  // One open nomination per nominator: P2 cannot also nominate P1.
+  g.act('P2', 'nominate', { targetName: 'P1' });
+  assert.equal(g.room.nominations.length, 1, 'second open nomination accepted');
+  // The nominator cannot second their own nomination, even on themselves.
+  g.act('P2', 'second');
+  assert.equal(g.room.phase, 'day', 'nominator seconded own nomination');
+  // Someone else seconds the self-nomination: defense begins.
+  g.act('P3', 'second', { targetName: 'P2' });
+  assert.equal(g.room.phase, 'vote', 'self-nomination could not be seconded');
+  assert.equal(g.room.nomination.target, g.player('P2').id);
+  assert.equal(g.room.nomination.secondedBy, g.player('P3').id);
+  g.act('P1', 'dismissVote');
+  assert.equal(g.room.phase, 'day');
+  // Seconding a nomination on yourself is allowed.
   g.act('P2', 'nominate', { targetName: 'P1' });
   g.act('P2', 'second');
   assert.equal(g.room.phase, 'day', 'nominator seconded own nomination');
   g.act('P1', 'second');
-  assert.equal(g.room.phase, 'day', 'target seconded own nomination');
+  assert.equal(g.room.phase, 'vote', 'target could not second own nomination');
+  assert.equal(g.room.nomination.secondedBy, g.player('P1').id);
+  g.act('P1', 'dismissVote');
+  assert.equal(g.room.phase, 'day');
+  g.act('P2', 'nominate', { targetName: 'P1' });
   g.act('P4', 'withdraw', { targetName: 'P1' }); // neither nominator nor host
   assert.equal(g.room.nominations.length, 1, 'bystander withdrew nomination');
   g.act('P2', 'withdraw', { targetName: 'P1' });

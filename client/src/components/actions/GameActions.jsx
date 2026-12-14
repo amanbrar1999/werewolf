@@ -74,7 +74,7 @@ export function GameActions({ g }) {
   if (phase === 'night')
     return <NightActions g={g} alive={alive} others={others} findName={findName} />;
   if (phase === 'day')
-    return <DayActions g={g} others={others} findName={findName} />;
+    return <DayActions g={g} alive={alive} findName={findName} />;
   if (phase === 'vote')
     return <VotePanel g={g} alive={alive} findName={findName} />;
   return null;
