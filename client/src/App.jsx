@@ -31,8 +31,10 @@ export default function App() {
   const [deadTab, setDeadTab] = useState('hand');
   const [sound, setSoundState] = useState(() => soundOn());
   const [narratorPref, setNarratorPref] = useState(() => sessionStorage.getItem('ww_narrator'));
-  // TV narrator is its own preference and defaults OFF: the leader's
-  // device already narrates, so the TV must not double-speak by default.
+  // TV narrator is its own preference and defaults ON (Aman,
+  // 2026-12-13: the TV has the good sound system — it should be the
+  // room's narrator). Still toggleable in the Sound tab; an explicit
+  // off is remembered for the tab/session.
   const [tvNarratorPref, setTvNarratorPref] = useState(() => sessionStorage.getItem('ww_tv_narrator'));
   // Narrator voice (Southern default / Indian accent) is per-device:
   // localStorage, shared by the player and TV screens on this device.
@@ -49,7 +51,10 @@ export default function App() {
   // the CSS variables in styles.css.
   useEffect(() => {
     applyPhaseTheme(S?.phase, document.documentElement);
-  }, [S?.phase]);
+    // TV/spectator view gets a bright day theme (the TV lights the
+    // room); night stays dark. Phone UI is untouched.
+    document.documentElement.classList.toggle('is-tv', !!S?.spectator);
+  }, [S?.phase, S?.spectator]);
 
   const stateRef = useRef(null);
   const prevRef = useRef(null);
@@ -60,7 +65,7 @@ export default function App() {
   // game (or another tab on the same browser) must not turn narration on
   // for every player.
   const narratorOn = S?.spectator
-    ? tvNarratorPref === '1'
+    ? tvNarratorPref !== '0'
     : narratorPref !== null ? narratorPref === '1' : !!S?.me?.host;
   const narratorRef = useRef(narratorOn);
   narratorRef.current = narratorOn;
