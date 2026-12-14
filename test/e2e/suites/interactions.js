@@ -122,6 +122,54 @@ test('interactions', 'vyshnanator copies powerless player; both seers act same n
   g.assertNoViolations(); g2.assertNoViolations();
 });
 
+test('interactions', 'copy holder is not the actor at the original holder step (Seer panel leak)', async () => {
+  // Regression (Aman playtest 2026-12-13): Vyshnanator copied Seer,
+  // acted at the Vyshnanator step, then at the real Seer step their
+  // client showed the Seer's "Close your eyes" panel (me.power is now
+  // 'seer'), whose button did nothing; it closed only when the real
+  // Seer finished. The client now treats the copy holder as waiting
+  // at that step (isCopyHolderWaiting); the server must also keep
+  // rejecting their ack/power there so the steps stay independent.
+  const { isCopyHolderWaiting } = await import(
+    require('node:url').pathToFileURL(
+      require('node:path').join(__dirname, '../../../client/src/lib/nightStep.js')).href);
+  const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
+    seat('villager', 'seer'), ...villagers(5)]);
+  let atSeerStep = null;
+  await g.runNight({ wolfTarget: 'P7', copyTarget: 'P3', targets: { seer: 'P1' },
+    onStep: async step => {
+      if (step === 'seer') {
+        const copyView = g.stateOf('P2');
+        const seerView = g.stateOf('P3');
+        atSeerStep = {
+          copyWaiting: isCopyHolderWaiting(copyView.me, copyView.step),
+          seerWaiting: isCopyHolderWaiting(seerView.me, seerView.step),
+        };
+        // Copy holder's ack/power at the real Seer step must not
+        // close or hijack it.
+        g.act('P2', 'done');
+        g.act('P2', 'power', { targetName: 'P4' });
+        await tick(3);
+        atSeerStep.stepAfterCopyActs = g.room.step;
+        return false; // driver lets the real Seer act
+      }
+      return false;
+    } });
+  assert.deepEqual(atSeerStep,
+    { copyWaiting: true, seerWaiting: false, stepAfterCopyActs: 'seer' });
+  assert.match(g.player('P2').seen, /werewolf/, 'copy seer reading lost');
+  assert.match(g.player('P3').seen, /werewolf/, 'original seer reading lost');
+  // Helper edges: Medium copy still receives signals at Medium step;
+  // copy holder at the Vyshnanator step is the actor, not waiting.
+  assert.equal(isCopyHolderWaiting(
+    { power: 'medium', vyshnanated: 'medium' }, 'medium'), false);
+  assert.equal(isCopyHolderWaiting(
+    { power: 'seer', vyshnanated: 'seer' }, 'vyshnanator'), false);
+  assert.equal(isCopyHolderWaiting(
+    { power: 'vyshnanator', vyshnanated: 'none' }, 'vyshnanator'), false);
+  g.assertNoViolations();
+});
+
 test('interactions', 'two bodyguards/silencers/ravens via copy do not overwrite', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
     seat('villager', 'bodyguard'), ...villagers(6)]);

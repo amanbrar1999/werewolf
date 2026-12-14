@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { act } from '../../lib/socket.js';
+import { isCopyHolderWaiting } from '../../lib/nightStep.js';
 import { ActionChoice, Choice, Notice, Panel, SeenPanel, TwoChoice } from '../primitives.jsx';
 
 // Every night step panel: pack, each active power, Pied Piper.
@@ -11,6 +12,17 @@ export function NightActions({ g, alive, others, findName }) {
   const step = S.step === 'vyshnanator' && me.vyshnanated && me.power !== 'vyshnanator' && !me.drained
     ? me.power : S.step;
   const powerPick = id => act('power', { target: id });
+    // Copy holder at the original holder's step: not the actor (they
+    // already acted at the Vyshnanator step) — sleeping panel, never
+    // the original holder's panel/ack. Medium copy excepted (signals).
+    if (isCopyHolderWaiting(me, S.step)) {
+      return (
+        <Panel eyebrow="Night · listen for your cue" title="The village is sleeping.">
+          <Notice icon="☾">You already used your copied power tonight.
+            Leave your phone face-up and listen for the next cue.</Notice>
+        </Panel>
+      );
+    }
     if (step === 'masons' && me.allegiance === 'mason') {
       const partnerNames = (me.masons || []).map(findName);
       return (
