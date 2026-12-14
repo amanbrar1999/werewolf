@@ -60,8 +60,10 @@ export function parseNameSentence(text) {
     const match = sentence.match(new RegExp(pattern));
     if (!match) continue;
     let nameIndex = 1;
-    const parts = template.map(part => part === NAME
-      ? { name: match[nameIndex++].trim() }
+    const parts = template.map((part, i) => part === NAME
+      ? { name: match[nameIndex++].trim(),
+          position: i === 0 ? 'initial'
+            : i === template.length - 1 ? 'final' : 'medial' }
       : { fragment: part });
     if (parts.some(p => p.name !== undefined && !p.name)) continue;
     return parts;

@@ -11,8 +11,12 @@ Harbor"). The choice is per-device (`localStorage` key
 Dynamic sentences with player names splice a Kokoro-generated name
 (on-device TTS, `client/src/lib/kokoroNarrator.js`) between narrator
 fragment clips (`client/src/lib/kokoroTemplates.js`) — only the name
-is Kokoro (Southern: am_fenrir pitched down; Indian: bm_george, the
-closest available), the rest is the narrator voice. Device dictation
+is Kokoro (Southern: am_onyx, pitch-matched ~83Hz to the narrator's
+~85-95Hz — am_fenrir at ~165Hz was nearly an octave off and
+sounded terrible sentence-finally; Indian: bm_lewis ~107Hz vs
+~95Hz, the closest available). Name clips are generated in
+three prosody variants by sentence position (plain initial,
+comma medial, period final), the rest is the narrator voice. Device dictation
 is fallback only when the model is not ready or a sentence matches no
 template.
 Death stories are the exception: they are spoken in pronoun form
