@@ -691,3 +691,18 @@ html.win-tanner .tv-player, html.win-angel .tv-player, html.win-whitewolf .tv-pl
 html.win-tanner .button, html.win-angel .button, html.win-whitewolf .button {
   background: rgba(255,255,255,.45); color: var(--cream);
 }
+
+/* Non-leader setup: same deck builder, read-only (Dec 13) */
+.setup-waiting { display: flex; align-items: center; gap: 11px; margin: 14px 0; border: 1px solid rgba(230,199,131,.35); border-radius: 15px; padding: 13px 14px; background: rgba(230,199,131,.1); color: var(--cream); font-size: 13px; line-height: 1.5; }
+.quantity.readonly { grid-template-columns: 1fr; }
+.power-option.readonly { cursor: default; opacity: 1; }
+.power-option.readonly:hover { border-color: rgba(239,230,206,.14); }
+.power-option.readonly.selected:hover { border-color: rgba(230,199,131,.62); }
+.power-option.readonly:active { transform: none; }
+
+/* TV narrator line: couch-readable, announcement-level prominence (Dec 13) */
+.tv-narrator-line { margin-top: 20px; border-left: 4px solid rgba(230,199,131,.55); padding: 8px 0 8px 20px; color: var(--cream); font-family: Georgia, serif; font-style: italic; font-size: clamp(30px, 3.9vw, 56px); line-height: 1.3; max-width: 1700px; }
+.tv-detail { font-size: clamp(20px, 2.4vw, 32px); }
+.tv-player-meta { font-size: clamp(17px, 1.8vw, 22px); }
+.tv .play-event { font-size: clamp(18px, 1.7vw, 24px); }
+.tv-controls .button { font-size: 18px; }

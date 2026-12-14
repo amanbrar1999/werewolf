@@ -177,7 +177,7 @@ class Table {
       await page.type('#player-name-join', name);
       await page.type('#lobby-code', this.code);
       await clickButton(page, 'Join the lobby');
-      await waitText(page, 'Cards are on the table');
+      await waitText(page, 'The deck being built');
     }
     cover(`landing create (${hostName}) + ${rest.length} joins, lobby ${this.code}`);
   }
