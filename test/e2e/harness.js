@@ -252,7 +252,8 @@ class Game {
     return this.room.players.filter(p => p.alive &&
       (step === 'vyshnanator' ? (p.power === 'vyshnanator' || p.isVyshnanator)
         : step === 'piedpiper' ? p.allegiance === 'piedpiper'
-        : step === 'silverbullet' ? this.room.silverBullets?.some(b => !b.spent && b.holderId === p.id)
+        : step === 'silverbullet' ? this.room.silverBullets?.some(b => !b.spent &&
+            b.holderId === p.id && (b.givenNight ?? 0) < this.room.nightNumber)
         : p.power === step && !p.isVyshnanator));
   }
 

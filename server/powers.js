@@ -373,8 +373,11 @@ const POWERS = {
   },
   silversmith: {
     // Villager-only. Night one only: give one other player a silver
-    // bullet. The bullet step itself is called last every night by the
-    // engine (after the Pied Piper), whether or not a bullet is live.
+    // bullet. The holder is NOT told that night and cannot shoot until
+    // the next night (Aman, Dec 13): the grant is revealed at dawn
+    // (view.js gates on givenNight). The bullet step itself is called
+    // last every night by the engine (after the Pied Piper), whether
+    // or not a bullet is live or usable yet.
     name: 'Silversmith', nightOrder: 12, firstNightOnly: true, allegiance: 'villager',
     wake: 'Silversmith, open your eyes and choose someone to receive the silver bullet.',
     sleep: 'Silversmith, close your eyes.',
@@ -383,8 +386,9 @@ const POWERS = {
       if (!target || target === actor || room.nightNumber !== 1 || actor.silversmithGiven) return false;
       actor.silversmithGiven = true;
       room.silverBullets = [...(room.silverBullets || []),
-        { holderId: target.id, byId: actor.id, spent: false }];
-      actor.seen = `You gave the silver bullet to ${shown(ctx, target)}. They may shoot one player on any night, or hold it.`;
+        { holderId: target.id, byId: actor.id, spent: false,
+          givenNight: room.nightNumber }];
+      actor.seen = `You gave the silver bullet to ${shown(ctx, target)}. They will learn of it at dawn and may shoot one player from the next night on, or hold it.`;
       actor.readings.push({ power: 'silversmith', night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Key moment: Silversmith ${actor.name} gave the silver bullet to ${target.name}.`, { key: true });
       return true;

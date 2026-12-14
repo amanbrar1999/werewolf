@@ -9,6 +9,7 @@
 //   * werewolves: pack identities (wolf flag) and pack picks during wolves step
 //   * minion: wolf identities; masons: each other after night-1 reveal
 //   * shyamster: tanner identity; lovers: each other; charmed: own charm
+//     (dawn-deferred); silver bullet: own count from dawn after the grant
 //   * dead players: full spectator information; everyone at game over
 //   * public: seats, alive, ready, silenced (day), prince reveal,
 //     promised-prince power+allegiance (only after vote survival), raven
@@ -59,7 +60,9 @@ function checkStateInvariants(room, state, violations) {
     ['guardianWardId', me.power === 'guardianangel'],
     ['guardianHealUsed', me.power === 'guardianangel'],
     ['silversmithGiven', me.power === 'silversmith'],
-    ['silverBulletCount', !!room.silverBullets?.some(b => b.holderId === me.id)],
+    // Dawn-deferred grant: no trace of a bullet received tonight.
+    ['silverBulletCount', !!room.silverBullets?.some(b => b.holderId === me.id &&
+      ((b.givenNight ?? 0) < (room.nightNumber || 0) || room.phase !== 'night'))],
     ['wolves', me.allegiance === 'minion'],
     ['masons', me.allegiance === 'mason' && room.masonsRevealed],
     ['lover', !!room.lovers?.includes(me.id)],

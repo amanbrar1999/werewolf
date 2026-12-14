@@ -139,7 +139,7 @@ export function NightActions({ g, alive, others, findName }) {
         return <SeenPanel g={g} eyebrow="Silversmith · first night" title="The bullet is given." seen={me.seen} />;
       return (
         <Panel eyebrow="Silversmith · first night" title="Choose who receives the silver bullet."
-          lede="Another player — not yourself. On any night they may shoot one player, called last after the Pied Piper, or hold the bullet. If they die holding it, it is lost.">
+          lede="Another player — not yourself. They will learn of it at dawn and may shoot one player from tomorrow night on, called last after the Pied Piper, or hold the bullet. If they die holding it, it is lost.">
           <div className="choice-grid">
             {others.map(p => <ActionChoice key={p.id} player={p} onPick={powerPick} />)}
           </div>
