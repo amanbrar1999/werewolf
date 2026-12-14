@@ -1,6 +1,6 @@
 import { EventLog } from './EventLog.jsx';
 import { VoteResult } from './VoteResult.jsx';
-import { NarratorVoicePicker } from './NarratorVoicePicker.jsx';
+import { SoundSettings } from './SoundSettings.jsx';
 
 // Public spectator / TV display (AirPlay a spare tab to the room's TV).
 // The server only ever sends public information to this view — no seat,
@@ -46,11 +46,7 @@ export function Tv({ g }) {
             <span className="brand-subtitle">Spectator · TV</span></span>
         </div>
         <div className="tv-controls">
-          <button className="button" onClick={g.toggleNarrator} aria-pressed={g.narratorOn}>
-            {g.narratorOn ? '🔊' : '🔇'} Narrator {g.narratorOn ? 'on' : 'off'}</button>
-          <NarratorVoicePicker g={g} />
-          <button className="button" onClick={g.toggleSound} aria-pressed={g.soundOn}>
-            {g.soundOn ? '🎵' : '🔇'} Sound</button>
+          <SoundSettings g={g} />
           <a className="button tv-exit" href="/">Leave TV view</a>
         </div>
         <div className="room-chip tv-code"><span>Lobby</span><strong>{S.code}</strong></div>
