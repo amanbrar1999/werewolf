@@ -8,6 +8,7 @@ import { speakNarrator, cancelNarrator, preloadNarratorClips,
   loadNarratorVoice, storeNarratorVoice,
   setNarratorVoice as setNarratorVoiceLib } from './lib/narrator.js';
 import { useWakeLock, wakeLockWantedForPhase } from './lib/wakeLock.js';
+import { pregenKokoro } from './lib/kokoroNarrator.js';
 import { Home } from './components/Home.jsx';
 import { Lobby } from './components/Lobby.jsx';
 import { Game } from './components/Game.jsx';
@@ -78,6 +79,17 @@ export default function App() {
   // the narrator's — a sleeping leader phone blocks narration); released
   // in the lobby and at game over. Silent no-op where unsupported.
   const wakeLockActive = useWakeLock(wakeLockWantedForPhase(S?.phase));
+
+  // Kokoro name narrator: on narrator devices only, lazy-load the
+  // model and pre-generate every player's name sentences in the
+  // background (uniformly, from the lobby on) so dynamic announcements
+  // never use browser dictation. Never blocks game start; roster,
+  // vanilla-names, or voice changes just enqueue what's missing.
+  const rosterKey = (S?.players || []).map(p => p.name).join('\n');
+  useEffect(() => {
+    if (!narratorOn || !rosterKey) return;
+    pregenKokoro(rosterKey.split('\n'), narratorVoice);
+  }, [narratorOn, rosterKey, narratorVoice]);
 
   const vanilla = !!S?.settings?.vanillaNames;
   const roleName = id => roleNameFor(vanilla, id);
