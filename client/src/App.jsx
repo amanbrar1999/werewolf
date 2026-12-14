@@ -3,7 +3,7 @@ import { socket, act } from './lib/socket.js';
 import { roleNameFor, vanillaTextFor, applyVanillaText } from './lib/names.js';
 import { soundOn, setSound, playSound } from './lib/audio.js';
 import { diffToasts } from './lib/toasts.js';
-import { applyPhaseTheme } from './lib/theme.js';
+import { applyPhaseTheme, applyWinTheme } from './lib/theme.js';
 import { speakNarrator, cancelNarrator, preloadNarratorClips,
   loadNarratorVoice, storeNarratorVoice,
   setNarratorVoice as setNarratorVoiceLib } from './lib/narrator.js';
@@ -56,8 +56,11 @@ export default function App() {
     // keeps the normal green UI, night stays dark (Aman, 2026-12-13).
     document.documentElement.classList.toggle('is-tv', !!S?.spectator);
     document.documentElement.classList.toggle('is-tv-day',
-      !!S?.spectator && ['day', 'vote', 'over'].includes(S?.phase));
-  }, [S?.phase, S?.spectator]);
+      !!S?.spectator && ['day', 'vote'].includes(S?.phase));
+    // Win screen takes the winning faction's card color on every
+    // screen (phones + TV); over phase only, cleared on restart.
+    applyWinTheme(S?.phase, S?.winner, document.documentElement);
+  }, [S?.phase, S?.spectator, S?.winner]);
 
   const stateRef = useRef(null);
   const prevRef = useRef(null);
