@@ -7,11 +7,16 @@
 // model once and generates one sentence at a time.
 //
 // Messages in:  { type: 'load' }
-//               { type: 'generate', id, text, voice }
+//               { type: 'generate', id, carrier, voice }
+//                 carrier: { text, isIpa, nameWeight, tailWeight }
+//                 (kokoroNames.js — the name is generated inside a
+//                 carrier sentence and extracted; bare names garble)
 // Messages out: { type: 'progress', loaded, total }
 //               { type: 'ready', device }
 //               { type: 'audio', id, wav: ArrayBuffer }
 //               { type: 'error', id?, message }
+
+import { extractNameSegment, encodeWavPcm16 } from './kokoroNames.js';
 
 let ttsPromise = null;
 
@@ -60,8 +65,16 @@ self.onmessage = async event => {
       await load();
     } else if (msg.type === 'generate') {
       const tts = await load();
-      const audio = await tts.generate(msg.text, { voice: msg.voice });
-      const wav = await audio.toBlob().arrayBuffer();
+      const { carrier } = msg;
+      const audio = carrier.isIpa
+        ? await tts.generate_from_ids(
+            tts.tokenizer(carrier.text, { truncation: true }).input_ids,
+            { voice: msg.voice })
+        : await tts.generate(carrier.text, { voice: msg.voice });
+      const segment = extractNameSegment(
+        audio.audio, audio.sampling_rate,
+        carrier.nameWeight, carrier.tailWeight);
+      const wav = encodeWavPcm16(segment, audio.sampling_rate);
       postMessage({ type: 'audio', id: msg.id, wav }, [wav]);
     }
   } catch (err) {

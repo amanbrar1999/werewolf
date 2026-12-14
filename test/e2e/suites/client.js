@@ -687,17 +687,34 @@ test('client', 'kokoro name narrator: splice templates, fragments, voices, fallb
      { name: 'Vishvam', position: 'medial' },
      { fragment: "'s explosion." }]);
   assert.equal(parseNameSentence('Something else entirely.'), null);
-  // Voice mapping: pitch-matched to each narrator (Southern ~85-95Hz
-  // -> am_onyx ~83Hz; Indian ~95Hz -> bm_lewis ~107Hz). Fenrir
-  // (~165Hz) was nearly an octave above the Southern narrator and
-  // sounded terrible sentence-finally (Aman, Dec 13).
-  assert.equal(kokoro.KOKORO_VOICES.southern.voice, 'am_onyx');
-  assert.equal(kokoro.KOKORO_VOICES.southern.playbackRate, 1);
+  // Voice: bm_lewis for both narrators. Pitch-matched am_onyx
+  // garbled names into different words (Vraj/Vum, Aman Dec 13);
+  // lewis transcribes clean. Southern plays at 0.94 toward the
+  // Southern narrator's pitch.
+  assert.equal(kokoro.KOKORO_VOICES.southern.voice, 'bm_lewis');
+  assert.equal(kokoro.KOKORO_VOICES.southern.playbackRate, 0.94);
   assert.equal(kokoro.KOKORO_VOICES.indian.voice, 'bm_lewis');
-  // Position prosody variants.
-  assert.equal(kokoro.kokoroNameText('Binil', 'initial'), 'Binil');
-  assert.equal(kokoro.kokoroNameText('Binil', 'medial'), 'Binil,');
-  assert.equal(kokoro.kokoroNameText('Binil', 'final'), 'Binil.');
+  // Carrier generation, never bare names: known Indic names go
+  // direct-IPA (phonemizer mangles them), others respelled.
+  const vraj = kokoro.kokoroCarrier('Vraj');
+  assert.equal(vraj.isIpa, true);
+  assert.match(vraj.text, /^vɹˈɑdʒ /);
+  assert.equal(kokoro.kokoroCarrier('Vum').isIpa, true);
+  assert.equal(kokoro.kokoroCarrier('Michael').text,
+    'Michael was voted out.');
+  assert.equal(kokoro.respellName('Priya'), 'Priyaa');
+  // Extraction: name segment cut from a synthetic carrier (loud
+  // name, dip, loud tail) lands in the dip, not inside either word.
+  const { extractNameSegment, encodeWavPcm16 } =
+    await lib('kokoroNames.js');
+  const sr = 24000, samples = new Float32Array(sr * 2);
+  samples.fill(0.2, sr * 0.3, sr * 0.8);   // name
+  samples.fill(0.001, sr * 0.8, sr * 0.9); // boundary dip
+  samples.fill(0.2, sr * 0.9, sr * 1.7);   // tail
+  const seg = extractNameSegment(samples, sr, 3, 10);
+  assert.ok(seg.length / sr > 0.4 && seg.length / sr < 0.65,
+    `extracted ${seg.length / sr}s`);
+  assert.equal(new DataView(encodeWavPcm16(seg, sr)).getUint32(24, true), sr);
   // Not ready (no worker in Node): clip resolves null -> dictation.
   assert.equal(await kokoro.kokoroClip('Binil', 'southern', 10), null);
   // Wiring: dynamic segments splice before dictation; pregen is
@@ -706,7 +723,7 @@ test('client', 'kokoro name narrator: splice templates, fragments, voices, fallb
   const narrator = fs.readFileSync(
     path.join(__dirname, '../../../client/src/lib/narrator.js'), 'utf8');
   assert.match(narrator, /playNameSplice\(segment, gen\)/);
-  assert.match(narrator, /kokoroClip\(kokoroNameText\(part\.name, part\.position\), segment\.voice\)/);
+  assert.match(narrator, /kokoroClip\(part\.name, segment\.voice\)/);
   const app = fs.readFileSync(
     path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
   assert.match(app, /pregenKokoro\(/);

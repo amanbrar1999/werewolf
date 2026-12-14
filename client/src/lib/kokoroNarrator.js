@@ -3,14 +3,15 @@
 // segments (Aman, Dec 13). Fixed lines still play the pre-generated
 // Southern/Indian voice clips; only name sentences use Kokoro, in the
 // closest matching voice:
-//   southern -> am_onyx (measured ~83Hz median f0, matching the
-//               Southern narrator's ~85-95Hz; am_fenrir sat at
-//               ~165Hz, nearly an octave above the narrator, which
-//               sounded terrible when the name landed sentence-final
-//               after a narrator fragment — Aman, Dec 13)
-//   indian   -> bm_lewis (~107Hz vs the Indian narrator's ~95Hz;
-//               bm_george was ~132Hz. Kokoro has no Indian-English
-//               voice; British male is the closest register)
+//   both     -> bm_lewis (~107Hz). Pitch-matching picked am_onyx
+//               (~83Hz) for Southern, but onyx is Kokoro's worst
+//               voice for intelligibility — Vishvam came out "This
+//               one", Vraj/Vum as different words (Aman, Dec 13).
+//               Lewis transcribes clean for every tested name;
+//               Southern plays it at 0.94 rate (~100Hz) toward the
+//               Southern narrator's ~85-95Hz. Names are generated
+//               in a carrier sentence and extracted, never bare
+//               (kokoroNames.js).
 // The model (~92MB q8) lazy-loads in a Web Worker only on a device
 // with narration on, never blocks game start, and is cached by the
 // browser after first download. One name clip per joined player is
@@ -20,21 +21,13 @@
 // the model failed or is not ready.
 
 export const KOKORO_VOICES = {
-  southern: { voice: 'am_onyx', playbackRate: 1 },
+  southern: { voice: 'bm_lewis', playbackRate: 0.94 },
   indian: { voice: 'bm_lewis', playbackRate: 1 },
 };
 
-// Name prosody depends on where the name sits in the sentence: a
-// citation-form name spliced sentence-finally keeps its rising
-// contour and sounds pasted on. Punctuation steers Kokoro's contour
-// (plain = sentence-initial subject, comma = medial continuation,
-// period = sentence-final fall). One clip per variant per player is
-// pre-generated uniformly in the lobby.
-export function kokoroNameText(name, position) {
-  if (position === 'final') return `${name}.`;
-  if (position === 'medial') return `${name},`;
-  return name;
-}
+// Re-exported for tests/callers that build carrier specs directly.
+export { kokoroCarrier, respellName, NAME_IPA } from './kokoroNames.js';
+import { kokoroCarrier } from './kokoroNames.js';
 
 // How long a spoken segment waits for on-demand generation before
 // falling back to dictation. Pre-generated clips play instantly; this
@@ -47,7 +40,7 @@ let progress = null; // { loaded, total } during model download
 let generated = 0;
 let queuedTotal = 0;
 const listeners = new Set();
-const cache = new Map(); // `${voice}|${text}` -> blob URL
+const cache = new Map(); // `${voice}|${name}` -> blob URL
 const pending = new Map(); // key -> { promise, resolve }
 let queue = []; // keys waiting to generate, priority first
 let busy = false;
@@ -69,8 +62,8 @@ function notify() {
   for (const fn of listeners) fn(status);
 }
 
-function keyFor(text, narratorVoice) {
-  return `${KOKORO_VOICES[narratorVoice]?.voice || KOKORO_VOICES.southern.voice}|${text}`;
+function keyFor(name, narratorVoice) {
+  return `${KOKORO_VOICES[narratorVoice]?.voice || KOKORO_VOICES.southern.voice}|${String(name).trim().toLowerCase()}`;
 }
 
 function ensureWorker() {
@@ -166,7 +159,8 @@ function pump() {
   const sep = key.indexOf('|');
   worker.postMessage({
     type: 'generate', id,
-    voice: key.slice(0, sep), text: key.slice(sep + 1),
+    voice: key.slice(0, sep),
+    carrier: kokoroCarrier(key.slice(sep + 1)),
   });
 }
 
@@ -178,18 +172,17 @@ export function pregenKokoro(names, narratorVoice) {
   ensureKokoro();
   if (state === 'failed') return;
   for (const name of new Set(names.map(n => String(n).trim()).filter(Boolean)))
-    for (const position of ['initial', 'medial', 'final'])
-      enqueue(keyFor(kokoroNameText(name, position), narratorVoice), false);
+    enqueue(keyFor(name, narratorVoice), false);
   notify();
 }
 
-// Clip URL for a dynamic sentence, generating on demand (priority)
+// Clip URL for a player name, generating on demand (priority)
 // when not pre-generated. Resolves null when the model is not ready,
 // failed, or generation exceeds the wait cap — caller falls back to
 // device dictation. A late generation still lands in the cache.
-export async function kokoroClip(text, narratorVoice,
+export async function kokoroClip(name, narratorVoice,
   waitMs = KOKORO_WAIT_MS) {
-  const key = keyFor(text, narratorVoice);
+  const key = keyFor(name, narratorVoice);
   if (cache.has(key)) return cache.get(key);
   if (state !== 'ready') return null;
   const generatedPromise = enqueue(key, true);
