@@ -5,7 +5,9 @@
 // The server only emits sounds for public events, so nothing here can
 // leak hidden information. Each player toggles sound on their own device.
 
-import { markSfx, waitForSpeech } from './audioQueue.js';
+import {
+  nextAudioSeq, reserveSfx, waitForSpeechBefore, acceptSound,
+} from './audioQueue.js';
 
 let audioContext = null;
 
@@ -130,8 +132,20 @@ const BLOCKING_SFX = new Set(['night', 'dawn',
 
 export async function playSound(name) {
   if (!soundOn() || !SOUND_FILES[name]) return;
+  const blocking = BLOCKING_SFX.has(name);
+  // Dedupe synchronously on arrival: a transition/victory effect
+  // never replays within its own duration, however many times the
+  // trigger fires; small effects get a short guard window.
+  const windowMs = blocking ? (SOUND_DURATIONS[name] || 3) * 1000 : 250;
+  if (!acceptSound(name, windowMs)) return;
+  // Reserve the soundscape slot synchronously, before any fetch or
+  // decode, so speech queued after this effect (e.g. "Night falls")
+  // waits behind it and speech queued before it (the vote-out
+  // announcement) finishes first — arrival order, no overlap.
+  const seq = nextAudioSeq();
+  const gate = blocking ? reserveSfx(seq) : null;
   const ctx = ensureAudio();
-  if (!ctx) return;
+  if (!ctx) { gate?.start(0); return; }
   // Normally preloaded; if this is the very first play, wait for the
   // fetch+decode but not forever — a stale effect seconds late is
   // worse than silence.
@@ -139,14 +153,14 @@ export async function playSound(name) {
     loadBuffer(name),
     new Promise(resolve => setTimeout(() => resolve(null), 2500)),
   ]);
-  if (!buffer || !soundOn()) return;
-  if (BLOCKING_SFX.has(name)) {
-    await waitForSpeech();
-    if (!soundOn()) return;
-    markSfx(SOUND_DURATIONS[name] || 0);
+  if (!buffer || !soundOn()) { gate?.start(0); return; }
+  if (blocking) {
+    await waitForSpeechBefore(seq);
+    if (!soundOn()) { gate.start(0); return; }
   }
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.connect(master(ctx));
   source.start();
+  gate?.start(SOUND_DURATIONS[name] || 0);
 }

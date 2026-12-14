@@ -534,39 +534,70 @@ test('client', 'seedhir vanilla name is Double Seer everywhere', async () => {
   assert.match(panel, /roleName\('seedhir'\)/, 'night panel not vanilla-aware');
 });
 
-test('client', 'audio sequencing: SFX and narrator speech never overlap', async () => {
+test('client', 'audio sequencing: arrival order, no overlap, no double transition', async () => {
   const q = await lib('audioQueue.js');
+  const flush = () => new Promise(r => setTimeout(r, 30));
+  // Regression (Aman, Dec 13): vote-out announcement, then nightfall
+  // transition, then "Night falls" must play in that exact order —
+  // later speech must not jump ahead of the transition, and the
+  // transition must not land over the announcement.
   const order = [];
-  // Speech waits for a reserved SFX window.
-  q.markSfx(0.15);
-  const speech = q.waitForSfx().then(() => order.push('speech'));
-  await new Promise(r => setTimeout(r, 40));
-  assert.deepEqual(order, [], 'speech started during SFX');
-  await speech;
-  assert.deepEqual(order, ['speech']);
-  // Blocking SFX waits for active speech to go idle.
-  q.setSpeechActive(true);
-  let sfxStarted = false;
-  const sfx = q.waitForSpeech().then(() => { sfxStarted = true; });
-  await new Promise(r => setTimeout(r, 40));
-  assert.equal(sfxStarted, false, 'SFX started during speech');
-  q.setSpeechActive(false);
-  await sfx;
-  assert.equal(sfxStarted, true);
+  const voteSeq = q.nextAudioSeq();
+  q.noteSpeechQueued(voteSeq);
+  const nightSeq = q.nextAudioSeq();
+  const gate = q.reserveSfx(nightSeq);
+  const fallsSeq = q.nextAudioSeq();
+  q.noteSpeechQueued(fallsSeq);
+  const night = q.waitForSpeechBefore(nightSeq).then(() => {
+    order.push('night-sfx');
+    gate.start(0.12);
+  });
+  const falls = q.waitForSfxBefore(fallsSeq).then(() => order.push('night-falls'));
+  await flush();
+  assert.deepEqual(order, [], 'transition started over vote announcement');
+  order.push('vote-announcement');
+  q.noteSpeechDone(voteSeq);
+  await flush();
+  assert.deepEqual(order, ['vote-announcement', 'night-sfx'],
+    '"Night falls" jumped ahead of the transition');
+  await Promise.all([night, falls]);
+  assert.deepEqual(order, ['vote-announcement', 'night-sfx', 'night-falls']);
+  q.noteSpeechDone(fallsSeq);
+  // Speech queued before an SFX never waits for it (no deadlock when
+  // an announcement has several segments).
+  const segSeq = q.nextAudioSeq();
+  q.noteSpeechQueued(segSeq);
+  const gate2 = q.reserveSfx(q.nextAudioSeq());
+  await q.waitForSfxBefore(segSeq);
+  gate2.start(0);
+  q.noteSpeechDone(segSeq);
+  // Duplicate transitions dedupe within their duration window.
+  assert.equal(q.acceptSound('night', 5000, 100000), true);
+  assert.equal(q.acceptSound('night', 5000, 100100), false, 'double nightfall');
+  assert.equal(q.acceptSound('night', 5000, 106000), true, 'next night plays');
+  assert.equal(q.acceptSound('dawn', 4800, 100100), true, 'dawn unaffected');
   // Reset clears both sides (narrator cancel path).
-  q.markSfx(5);
+  const stuckSeq = q.nextAudioSeq();
+  q.noteSpeechQueued(stuckSeq);
+  const gate3 = q.reserveSfx(q.nextAudioSeq());
   q.resetAudioQueue();
-  await q.waitForSfx();
-  await q.waitForSpeech();
-  // Wiring: narrator waits for SFX, blocking SFX waits for speech.
+  await q.waitForSpeechBefore(stuckSeq + 1);
+  await q.waitForSfxBefore(stuckSeq + 2);
+  gate3.start(0);
+  // Wiring: reservation + dedupe happen synchronously on arrival,
+  // before any fetch/decode; narrator segments carry sequence numbers.
   const fs = require('node:fs');
   const narrator = fs.readFileSync(
     path.join(__dirname, '../../../client/src/lib/narrator.js'), 'utf8');
-  assert.match(narrator, /await waitForSfx\(\)/);
-  assert.match(narrator, /setSpeechActive\(true\)/);
+  assert.match(narrator, /await waitForSfxBefore\(segment\.seq\)/);
+  assert.match(narrator, /noteSpeechQueued\(seq\)/);
+  assert.match(narrator, /noteSpeechDone\(segment\.seq\)/);
   const audio = fs.readFileSync(
     path.join(__dirname, '../../../client/src/lib/audio.js'), 'utf8');
   assert.match(audio, /BLOCKING_SFX/);
-  assert.match(audio, /await waitForSpeech\(\)/);
-  assert.match(audio, /markSfx\(SOUND_DURATIONS\[name\]/);
+  assert.match(audio, /acceptSound\(name, windowMs\)/);
+  const playFn = audio.slice(audio.indexOf('export async function playSound'));
+  assert.ok(playFn.indexOf('reserveSfx(seq)') < playFn.indexOf('loadBuffer(name)'),
+    'SFX slot reserved before loading');
+  assert.match(audio, /await waitForSpeechBefore\(seq\)/);
 });

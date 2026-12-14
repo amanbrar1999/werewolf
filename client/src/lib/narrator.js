@@ -10,7 +10,10 @@
 // and the same clip plays whether the called role is alive or dead, so
 // timing leaks nothing.
 import { NARRATOR_CLIPS } from './narratorClips.js';
-import { waitForSfx, setSpeechActive, resetAudioQueue } from './audioQueue.js';
+import {
+  nextAudioSeq, noteSpeechQueued, noteSpeechDone, waitForSfxBefore,
+  resetAudioQueue,
+} from './audioQueue.js';
 
 export const NARRATOR_VOICE_KEY = 'ww_narrator_voice';
 export const DEFAULT_NARRATOR_VOICE = 'southern';
@@ -111,19 +114,19 @@ async function playNext(gen) {
   if (gen !== generation) return;
   const segment = queue.shift();
   if (!segment) {
-    playing = false; currentAudio = null; setSpeechActive(false); return;
+    playing = false; currentAudio = null; return;
   }
   playing = true;
-  setSpeechActive(true);
-  // Never talk over a transition/victory effect (audioQueue.js).
-  await waitForSfx();
+  // Never talk over a transition/victory effect reserved before this
+  // segment was queued (audioQueue.js arrival order).
+  await waitForSfxBefore(segment.seq);
   if (gen !== generation) return;
   const url = segment.clip ? await clipUrl(segment.clip, segment.voice) : null;
   if (gen !== generation) return;
   if (!url) { speakTts(segment, gen); return; }
   const audio = new Audio(url);
   currentAudio = audio;
-  audio.onended = () => playNext(gen);
+  audio.onended = () => { noteSpeechDone(segment.seq); playNext(gen); };
   audio.onerror = () => speakTts(segment, gen);
   audio.play().catch(() => speakTts(segment, gen));
 }
@@ -133,7 +136,9 @@ async function playNext(gen) {
 // (e.g. an en-IN voice for the Indian narrator); otherwise the device
 // default speaks, exactly as before.
 function speakTts(segment, gen) {
-  if (!('speechSynthesis' in window)) { playNext(gen); return; }
+  if (!('speechSynthesis' in window)) {
+    noteSpeechDone(segment.seq); playNext(gen); return;
+  }
   const utterance = new SpeechSynthesisUtterance(segment.text);
   utterance.rate = 0.9;
   const { lang } = NARRATOR_VOICES.find(v => v.id === segment.voice);
@@ -141,15 +146,19 @@ function speakTts(segment, gen) {
   const match = speechSynthesis.getVoices?.()
     .find(v => v.lang?.toLowerCase().startsWith(lang.toLowerCase()));
   if (match) utterance.voice = match;
-  utterance.onend = () => playNext(gen);
-  utterance.onerror = () => playNext(gen);
+  utterance.onend = () => { noteSpeechDone(segment.seq); playNext(gen); };
+  utterance.onerror = () => { noteSpeechDone(segment.seq); playNext(gen); };
   speechSynthesis.speak(utterance);
 }
 
 export function speakNarrator(text) {
   // Capture the voice at queue time so a mid-queue switch (which also
   // cancels) can never mix voices within one announcement.
-  queue.push(...narratorSegments(text).map(s => ({ ...s, voice: currentVoice })));
+  queue.push(...narratorSegments(text).map(s => {
+    const seq = nextAudioSeq();
+    noteSpeechQueued(seq);
+    return { ...s, voice: currentVoice, seq };
+  }));
   if (!playing) { playing = true; playNext(generation); }
 }
 
