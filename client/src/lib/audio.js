@@ -2,6 +2,8 @@
 // The server only emits sounds for public events, so nothing here can
 // leak hidden information. Each player toggles sound on their own device.
 
+import { markSfx, waitForSpeech } from './audioQueue.js';
+
 let audioContext = null;
 
 export function soundOn() {
@@ -278,8 +280,19 @@ export const SOUND_DURATIONS = {
   'win-draw': 2.8, 'win-angel': 3.6,
 };
 
-export function playSound(name) {
+// Big transition/victory effects sequence against narrator speech:
+// they wait for the narrator to finish, then reserve the soundscape
+// so the next narrator line waits for them (audioQueue.js).
+const BLOCKING_SFX = new Set(['night', 'dawn',
+  ...Object.keys(SOUND_DURATIONS).filter(n => n.startsWith('win-'))]);
+
+export async function playSound(name) {
   if (!soundOn() || !SOUNDS[name]) return;
+  if (BLOCKING_SFX.has(name)) {
+    await waitForSpeech();
+    if (!soundOn()) return;
+    markSfx(SOUND_DURATIONS[name] || 0);
+  }
   const ctx = ensureAudio();
   if (ctx) SOUNDS[name](ctx);
 }
