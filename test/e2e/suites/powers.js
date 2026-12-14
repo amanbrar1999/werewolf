@@ -178,14 +178,20 @@ test('powers', 'cupid: lovers learn each other at dawn, self allowed, first nigh
   g.assertNoViolations();
 });
 
-test('powers', 'vampire: learns power, drains active power, passives unaffected', async () => {
+test('powers', 'vampire: drains active power, learns nothing about it', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'vishvampire'),
     seat('villager', 'seer'), seat('villager', 'hunter'), ...villagers(3)]);
   await g.runNight({ wolfTarget: 'P6', targets: { vishvampire: 'P3', seer: 'P1' } });
-  assert.match(g.player('P2').seen, /Their power is Seer/);
+  // Identical generic feedback whatever was drained (Aman, Dec 13): the
+  // Vampire does not learn the power's name, or that there was one.
+  assert.equal(g.player('P2').seen,
+    'You drained P3. Their power will not work tonight.');
+  assert.doesNotMatch(g.player('P2').seen, /Seer/);
   assert.equal(g.player('P3').seen, null, 'drained seer got reading');
   await g.runNight({ wolfTarget: 'P7', targets: { vishvampire: 'P5' } });
-  assert.match(g.player('P2').seen, /no power card/);
+  // No power card at all: same line, so power/no-power leaks nothing.
+  assert.equal(g.player('P2').seen,
+    'You drained P5. Their power will not work tonight.');
   g.assertNoViolations();
 });
 

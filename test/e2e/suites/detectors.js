@@ -2,7 +2,9 @@
 // Binary detector matrix: Seer / Fox / Bear / Soothsayer / Mentalist
 // x every allegiance and detector-relevant power. Rule (Aman, #31/#58):
 // everything reads werewolf-or-Lycan vs not-werewolf, except Vytlingwolf
-// reads not-werewolf. Tanner/Minion/Piper/Mason read not-werewolf.
+// reads not-werewolf — unless a Vampire drained them that night, when the
+// camouflage is off and they read as a werewolf (Aman, Dec 13).
+// Tanner/Minion/Piper/Mason read not-werewolf.
 const assert = require('node:assert/strict');
 const { test } = require('../runner');
 const { Game, seat, villagers, POWERS } = require('../harness');
@@ -150,6 +152,75 @@ test('detectors', 'silenced bear does not growl; drained bear does not growl', a
   await g2.runNight({ wolfTarget: 'P5', targets: { vishvampire: 'P2' } });
   assert.match(g2.saysOf('P1').join('\n'), /No Bear growl/);
   g1.assertNoViolations(); g2.assertNoViolations();
+});
+
+test('detectors', 'drained vytlingwolf reads as werewolf to the seer; undrained does not', async () => {
+  const g = Game.create([seat('werewolf', 'vytlingwolf'),
+    seat('villager', 'vishvampire'), seat('villager', 'seer'), ...villagers(5)]);
+  await g.runNight({ wolfTarget: 'P8',
+    targets: { vishvampire: 'P1', seer: 'P1' } });
+  assert.match(g.player('P3').seen, /P1 is a werewolf\./,
+    'drained vytlingwolf still camouflaged');
+  assert.doesNotMatch(g.player('P2').seen, /Vytlingwolf/,
+    'vampire learned what they drained');
+  // Next night the drain lands elsewhere: camouflage is back.
+  await g.runNight({ wolfTarget: 'P7',
+    targets: { vishvampire: 'P5', seer: 'P1' } });
+  assert.match(g.player('P3').seen, /P1 is not a werewolf\./,
+    'undrained vytlingwolf read as werewolf');
+  g.assertNoViolations();
+});
+
+test('detectors', 'drained vytlingwolf: fox smells wolf, bear growls', async () => {
+  const gFox = Game.create([seat('werewolf', 'vytlingwolf'),
+    seat('villager', 'vishvampire'), seat('villager', 'fox'), ...villagers(4)]);
+  // Fox sniffs P2; the trio P1/P2/P3 holds the drained Vytlingwolf.
+  await gFox.runNight({ wolfTarget: 'P7',
+    targets: { vishvampire: 'P1', fox: 'P2' } });
+  assert.match(gFox.player('P3').seen, /A werewolf is/);
+  assert.equal(gFox.player('P3').foxLost, false, 'fox spent on a drained vytlingwolf');
+  gFox.assertNoViolations();
+
+  const gBear = Game.create([seat('werewolf', 'vytlingwolf'),
+    seat('villager', 'bear'), seat('villager', 'vishvampire'), ...villagers(4)]);
+  await gBear.runNight({ wolfTarget: 'P7', targets: { vishvampire: 'P1' } });
+  assert.match(gBear.saysOf('P1').join('\n'), /The Bear growls/,
+    'bear quiet beside a drained vytlingwolf');
+  gBear.assertNoViolations();
+});
+
+test('detectors', 'drained vytlingwolf groups with werewolves (soothsayer + mentalist)', async () => {
+  const g = Game.create([seat('werewolf', 'vytlingwolf'),
+    seat('villager', 'vishvampire'), seat('villager', 'soothsayer'),
+    seat('villager'), ...villagers(3)]);
+  await g.runNight({ wolfTarget: 'P7',
+    targets: { vishvampire: 'P1', soothsayer: ['P1', 'P4'] } });
+  assert.match(g.player('P3').seen, /do not share/,
+    'soothsayer grouped drained vytlingwolf with villagers');
+  g.assertNoViolations();
+
+  const g2 = Game.create([seat('werewolf', 'vytlingwolf'),
+    seat('villager', 'vishvampire'), seat('villager', 'nightsoothsayer'),
+    seat('villager'), ...villagers(3)]);
+  await g2.runNight({ wolfTarget: 'P7',
+    targets: { vishvampire: 'P1', nightsoothsayer: ['P1', 'P4'] } });
+  assert.match(g2.player('P3').seen, /do not share/,
+    'mentalist grouped drained vytlingwolf with villagers');
+  g2.assertNoViolations();
+});
+
+test('detectors', 'seedhir: drained vytlingwolf truth is werewolf (one reading inverted)', async () => {
+  for (let trial = 0; trial < 100; trial++) {
+    const actor = { name: 'S', power: 'seedhir', readings: [] };
+    const a = { id: 'a', name: 'A', allegiance: 'werewolf', power: 'vytlingwolf' };
+    const b = { id: 'b', name: 'B', allegiance: 'villager' };
+    const room = { nightNumber: 1, drainedIds: ['a'] };
+    assert.equal(POWERS.seedhir.act(room, actor, a, b), true);
+    const shown = parseSeedhirSeen(actor.seen, 'A', 'B');
+    // Drained truth: A reads werewolf, B does not; exactly one shown wrong.
+    assert.equal([shown[0] !== true, shown[1] !== false].filter(Boolean).length, 1,
+      `trial ${trial}: shown=${shown}`);
+  }
 });
 
 // Soothsayer / Mentalist pair matrix vs a werewolf and vs a villager.
