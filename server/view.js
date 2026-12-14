@@ -1,6 +1,7 @@
 const { POWERS } = require('./powers');
 const { living, isSilenced } = require('./util');
 const { compactEvents } = require('./log');
+const { deckBalance } = require('./balance');
 
 module.exports = function createView(io) {
   // Each player only ever receives what they are allowed to know.
@@ -17,6 +18,9 @@ module.exports = function createView(io) {
       .filter(n => n < (room.nightNumber || 0) || room.phase !== 'night');
   return {
     code: room.code, phase: room.phase, settings: room.settings, log: room.log,
+    // Deck balance is setup info, already public to seated players
+    // (settings above); it never goes to the TV spectator payload.
+    balance: deckBalance(room.settings, room.players.length),
     winner: room.winner, nomination: room.nomination,
     nominations: room.nominations || [], lastVote: room.lastVote || null,
     ...(over ? { gameSummary: room.gameSummary } : {}),

@@ -2,6 +2,7 @@ const { randomUUID, randomInt } = require('crypto');
 const { POWERS, MEDIUM_GESTURES, assignGuardianWards } = require('./powers');
 const { recordSecret, recordPublicEvent } = require('./log');
 const { shuffle, living, wolves, isSilenced, areAdjacent, isDrained, pushLog } = require('./util');
+const { balancedDeck } = require('./balance');
 
 // Socket handlers: joining/reconnecting and every player action.
 module.exports = function registerHandlers({ io, rooms, update, engine }) {
@@ -433,7 +434,13 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         return;
       }
 
-      if (type === 'settings' && host && room.phase === 'lobby') {
+      if (type === 'autoDeck' && host && room.phase === 'lobby') {
+        // Automatic mode (Sanchit + Aman, Dec 13/14): build a deck
+        // whose balance weights sum near zero for the current table
+        // size. The leader can reroll, tweak it manually, or deal.
+        const deck = balancedDeck(room.players.length);
+        if (deck) room.settings = { ...room.settings, ...deck };
+      } else if (type === 'settings' && host && room.phase === 'lobby') {
         const num = x => Math.max(0, Math.min(20, parseInt(x, 10) || 0));
         room.settings = { werewolves: num(value.werewolves), tanners: num(value.tanners), firstNightKill: value.firstNightKill === true, vanillaNames: value.vanillaNames === true,
           minions: num(value.minions), piedpiper: Math.min(1, num(value.piedpiper)), masons: num(value.masons) >= 2 ? 2 : 0,
