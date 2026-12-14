@@ -259,6 +259,13 @@ test('client', 'narrator voices: pack key parity, Southern default, per-device p
     const ui = fs.readFileSync(path.join(__dirname, '../../..', file), 'utf8');
     assert.match(ui, /<NarratorVoicePicker g=\{g\} \/>/, `${file} lacks the voice picker`);
   }
+  // The picker is segmented toggle buttons, not a dropdown whose
+  // affordance was invisible on mobile (Aman, 2026-12-13).
+  const picker = fs.readFileSync(path.join(
+    __dirname, '../../../client/src/components/NarratorVoicePicker.jsx'), 'utf8');
+  assert.match(picker, /segmented-option/);
+  assert.match(picker, /aria-pressed/);
+  assert.doesNotMatch(picker, /<select/);
   const app = fs.readFileSync(
     path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
   assert.match(app, /loadNarratorVoice\(\)/);
@@ -423,6 +430,13 @@ test('client', 'night theme applies in night phase only, reverts otherwise', asy
   assert.ok(lum(nightBg) < lum(dayBg), `night bg ${nightBg} not darker than day ${dayBg}`);
   // App wires the theme from the live phase (covers player + spectator,
   // and any future TV view under the same root).
+  // The picker is segmented toggle buttons, not a dropdown whose
+  // affordance was invisible on mobile (Aman, 2026-12-13).
+  const picker = fs.readFileSync(path.join(
+    __dirname, '../../../client/src/components/NarratorVoicePicker.jsx'), 'utf8');
+  assert.match(picker, /segmented-option/);
+  assert.match(picker, /aria-pressed/);
+  assert.doesNotMatch(picker, /<select/);
   const app = fs.readFileSync(
     path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
   assert.match(app, /applyPhaseTheme\(S\?\.phase, document\.documentElement\)/);
