@@ -183,3 +183,26 @@ test('wins', 'parity: unspent silver bullet is a village path, spent is not', as
   wolfHolder.engine.checkWin(wolfHolder.room);
   assert.equal(wolfHolder.room.winner, 'Werewolves win');
 });
+
+test('wins', 'game over at dawn: only win theme, no dawn transition', async () => {
+  // Wolf kills down to parity at night; dawn resolution ends the game.
+  const g = Game.create([seat('werewolf'), seat('villager'), seat('villager')],
+    { phase: 'day', nightNumber: 2 });
+  await g.runNight({ wolfTarget: 'P3' });
+  assert.equal(g.room.winner, 'Werewolves win');
+  const sounds = g.soundsOf('P1');
+  assert.ok(sounds.includes('win-werewolves'), `sounds: ${sounds}`);
+  assert.ok(!sounds.includes('dawn'), `dawn layered over win theme: ${sounds}`);
+  g.assertNoViolations();
+});
+
+test('wins', 'game-ending vote: only win theme, no vote-out sound', async () => {
+  const g = Game.create([seat('werewolf'), ...villagers(3)],
+    { phase: 'day', nightNumber: 2 });
+  await g.voteOut('P1');
+  assert.equal(g.room.winner, 'Villagers win');
+  const sounds = g.soundsOf('P2');
+  assert.ok(sounds.includes('win-villagers'), `sounds: ${sounds}`);
+  assert.ok(!sounds.includes('vote-out'), `vote-out layered over win theme: ${sounds}`);
+  g.assertNoViolations();
+});
