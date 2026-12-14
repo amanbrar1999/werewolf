@@ -302,8 +302,9 @@ test('interactions', 'distractor: vampire drains distractor, fox sniffs around d
   await g.runNight({ wolfTarget: 'P9',
     targets: { distractor: 'P3', vishvampire: 'P6', fox: 'P1', seer: 'P1' } });
   assert.deepEqual(g.room.drainedIds, [g.player('P2').id]);
+  // Generic feedback: the redirect (and the Distractor power) stay secret.
   assert.equal(g.player('P3').seen,
-    'You drained P6. Their power is Distractor — it will not work tonight.');
+    'You drained P6. Their power will not work tonight.');
   assert.equal(g.player('P6').seen, 'P1 is a werewolf.', 'seer was drained');
   // N2: fox chooses P8 (no wolf near), trio is judged around P2 (wolf P1
   // beside them), so the fox smells wolf and keeps the power.

@@ -119,7 +119,7 @@ export function NightActions({ g, alive, others, findName }) {
         return <SeenPanel g={g} eyebrow="Vampire" title="Drained." seen={me.seen} />;
       return (
         <Panel eyebrow="Vampire awake" title="Choose someone to drain."
-          lede="Their power will not work tonight, and you'll learn what it is.">
+          lede="Their power will not work tonight. You won't learn what it was.">
           <div className="choice-grid">
             {others.map(p => <ActionChoice key={p.id} player={p} onPick={powerPick} />)}
           </div>

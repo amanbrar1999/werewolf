@@ -45,9 +45,19 @@ const shuffle = a => {
 };
 const living = room => room.players.filter(p => p.alive);
 const wolves = room => living(room).filter(p => p.allegiance === 'werewolf');
+// Guard the ids: drainedId/player.id both undefined must not read as a
+// drain (unit-test fixtures without ids hit exactly that).
+const isDrained = (room, player) => !!room && player.id != null &&
+  (room.drainedIds?.includes(player.id) ||
+    (room.drainedId != null && room.drainedId === player.id));
+
 // Binary detection: werewolf or Lycan reads as werewolf — except the
-// Vytlingwolf, a werewolf every detector reads as not a werewolf.
-const readsWerewolf = p => p.power !== 'vytlingwolf' &&
+// Vytlingwolf, a werewolf every detector reads as not a werewolf. The
+// Vytlingwolf's camouflage is a power like any other, so a Vampire drain
+// switches it off for the night: drained, they read as the werewolf they
+// are (Aman, Dec 13). Callers must pass the room so the drain is visible.
+const readsWerewolf = (p, room) =>
+  (p.power !== 'vytlingwolf' || isDrained(room, p)) &&
   (p.allegiance === 'werewolf' || p.power === 'lycan');
 
 // Adjacency is over the living circle: dead seats are skipped, so when a
@@ -70,9 +80,6 @@ function isSilenced(room, player) {
 // render labeled, color-coded Yes/No voter lists.
 const pushLog = (room, text, vote) =>
   room.log.unshift(vote ? { text, vote } : { text });
-
-const isDrained = (room, player) =>
-  (room.drainedIds?.includes(player.id) || room.drainedId === player.id);
 
 module.exports = { readsWerewolf, isDrained, pushLog,
   sleep, promptPause, closePromptPause, sampleRoleStepPause, sampleMediumStepPause, jitteredPause,

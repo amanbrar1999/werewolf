@@ -395,7 +395,7 @@ module.exports = function createEngine({ io, update }) {
       if (player.power !== 'bear' || (room.silences?.some(s => s.id === player.id) || room.silencedId === player.id) || isDrained(room, player)) return false;
       const left = seats[(index - 1 + seats.length) % seats.length];
       const right = seats[(index + 1) % seats.length];
-      return [left, right].some(readsWerewolf);
+      return [left, right].some(player => readsWerewolf(player, room));
     });
   }
 

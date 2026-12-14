@@ -44,7 +44,7 @@ const POWERS = {
     reminder: 'Seer, make your choice.',
     act(room, actor, target, second, ctx) {
       if (target === actor) return false;
-      actor.seen = `${shown(ctx, target)} is ${readsWerewolf(target) ? '' : 'not '}a werewolf.`;
+      actor.seen = `${shown(ctx, target)} is ${readsWerewolf(target, room) ? '' : 'not '}a werewolf.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Seer ${actor.name} checked ${target.name}: ${actor.seen}`);
       if (target.allegiance === 'werewolf' && target.power === 'kamikazewolf') {
@@ -67,7 +67,8 @@ const POWERS = {
     // otherwise: any allegiance may hold it, targets are two distinct
     // living players other than the Seedhir, repeats across nights are
     // allowed, and readings are binary via readsWerewolf (Lycan reads
-    // werewolf, Vytlingwolf/Minion/Tanner/Piper/Mason read not).
+    // werewolf, Vytlingwolf/Minion/Tanner/Piper/Mason read not — unless
+    // the Vytlingwolf was drained that night, when they read werewolf).
     // Checking a Kamikaze Wolf does NOT trigger it — that card names
     // the Seer only.
     name: 'Seedhir', nightOrder: 21,
@@ -83,7 +84,7 @@ const POWERS = {
       const targets = [first, second];
       const inverted = randomInt(2);
       const shown = targets.map((target, i) =>
-        readsWerewolf(target) !== (i === inverted));
+        readsWerewolf(target, room) !== (i === inverted));
       actor.seen = targets.map((target, i) =>
         `${ctx?.display?.[i]?.name || target.name} is ${shown[i] ? '' : 'not '}a werewolf.`).join(' ') +
         ' Exactly one of these readings is incorrect.';
@@ -152,10 +153,12 @@ const POWERS = {
       if (!target || target === actor) return false;
       room.drainedIds = [...new Set([...(room.drainedIds || []), target.id])];
       room.drainedId = room.drainedIds[0];
+      // The Vampire learns nothing about what they drained — not the
+      // power's name, not even whether there was one (Aman, Dec 13).
+      // Identical feedback for every target; the secret play-by-play
+      // still records the truth for the end-game reveal.
       const powerName = target.power ? POWERS[target.power]?.name || target.power : null;
-      actor.seen = powerName
-        ? `You drained ${shown(ctx, target)}. Their power is ${powerName} — it will not work tonight.`
-        : `You drained ${shown(ctx, target)}. They have no power card.`;
+      actor.seen = `You drained ${shown(ctx, target)}. Their power will not work tonight.`;
       actor.readings.push({ power: 'vishvampire', night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Vampire ${actor.name} drained ${target.name}${powerName ? ` (${powerName}, blocked tonight)` : ' (no power)'}.`);
       return true;
@@ -220,7 +223,7 @@ const POWERS = {
       if (!first || !second || first === actor || second === actor ||
           (first === second && !ctx?.redirected)) return false;
       // Binary, like every other detector: werewolf (or Lycan) vs not.
-      const group = player => readsWerewolf(player) ? 'werewolf' : 'villager';
+      const group = player => readsWerewolf(player, room) ? 'werewolf' : 'villager';
       actor.seen = `${shown(ctx, first)} and ${shown(ctx, second, 1)} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Soothsayer ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
@@ -238,7 +241,7 @@ const POWERS = {
       if (!first || !second || first === actor || second === actor ||
           (first === second && !ctx?.redirected)) return false;
       actor.shyamsterUsed = true;
-      const group = player => readsWerewolf(player) ? 'werewolf' : 'villager';
+      const group = player => readsWerewolf(player, room) ? 'werewolf' : 'villager';
       actor.seen = `${shown(ctx, first)} and ${shown(ctx, second, 1)} ${group(first) === group(second) ? 'share' : 'do not share'} an allegiance.`;
       actor.readings.push({ power: actor.power, night: room.nightNumber, text: actor.seen });
       recordSecret(room, `Night ${room.nightNumber}: Mentalist ${actor.name} checked ${first.name} and ${second.name}: ${actor.seen}`);
@@ -256,7 +259,7 @@ const POWERS = {
       const index = circle.indexOf(target);
       const trio = [circle[(index - 1 + circle.length) % circle.length], target,
         circle[(index + 1) % circle.length]];
-      const found = trio.some(readsWerewolf);
+      const found = trio.some(player => readsWerewolf(player, room));
       actor.seen = found
         ? `A werewolf is ${shown(ctx, target)} or sitting beside them.`
         : `No werewolf is ${shown(ctx, target)} or sitting beside them. Your nose goes quiet — the power is spent.`;
