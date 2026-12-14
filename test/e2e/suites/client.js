@@ -204,9 +204,9 @@ test('client', 'narrator clips cover every wake/sleep line in both name modes', 
       `no narrator clip for "${line}"`);
   }
   assert.ok(narratorSegments('Night falls. Everyone, close your eyes.')[0].clip);
-  // Vote-stall reminder: fixed prefix is a clip, count sentence is TTS.
+  // Vote-stall reminder: prefix and count sentence are both clips.
   const voteReminder = narratorSegments('Awaiting votes. 3 ballots still to cast.');
-  assert.deepEqual(voteReminder.map(s => !!s.clip), [true, false]);
+  assert.deepEqual(voteReminder.map(s => !!s.clip), [true, true]);
   assert.ok(Buffer.from(pack[NARRATOR_CLIPS['Awaiting votes.']] || '', 'base64').length > 1000);
   // Death stories: every spoken pronoun form is a full clip (never
   // device TTS), so the story matches the chosen narrator voice.
@@ -650,4 +650,46 @@ test('client', 'every SFX sequences against narrator speech (audit)', async () =
     assert.equal(speechStarted, true);
     q.noteSpeechDone(speechSeq2);
   }
+});
+
+test('client', 'kokoro name narrator: splice templates, fragments, voices, fallback', async () => {
+  const { parseNameSentence, NARRATOR_FRAGMENTS } = await lib('kokoroTemplates.js');
+  const { NARRATOR_CLIPS } = await lib('narratorClips.js');
+  const kokoro = await lib('kokoroNarrator.js');
+  // Every fragment has a narrator clip (both packs asserted elsewhere).
+  for (const fragment of NARRATOR_FRAGMENTS)
+    assert.ok(NARRATOR_CLIPS[fragment], `no fragment clip for "${fragment}"`);
+  // Ballot counts are narrator clips now, not dictation/Kokoro.
+  const { narratorSegments } = await lib('narrator.js');
+  assert.ok(narratorSegments('Awaiting votes. 3 ballots still to cast.')[1].clip);
+  // Splice parsing: only the name comes from Kokoro.
+  assert.deepEqual(parseNameSentence('Binil was voted out.'),
+    [{ name: 'Binil' }, { fragment: 'was voted out.' }]);
+  assert.deepEqual(parseNameSentence('A guardian angel saved Vishvam.'),
+    [{ fragment: 'A guardian angel saved' }, { name: 'Vishvam' }]);
+  assert.deepEqual(parseNameSentence('Binil and Vishvam were killed in the night.'),
+    [{ name: 'Binil' }, { fragment: 'and' }, { name: 'Vishvam' },
+     { fragment: 'were killed in the night.' }]);
+  assert.deepEqual(parseNameSentence("Binil was caught in Vishvam's explosion."),
+    [{ name: 'Binil' }, { fragment: 'was caught in' }, { name: 'Vishvam' },
+     { fragment: "'s explosion." }]);
+  assert.equal(parseNameSentence('Something else entirely.'), null);
+  // Voice mapping: Southern = Fenrir pitched down; Indian = closest
+  // available (British male, no Indian-English Kokoro voice).
+  assert.equal(kokoro.KOKORO_VOICES.southern.voice, 'am_fenrir');
+  assert.ok(kokoro.KOKORO_VOICES.southern.playbackRate < 1);
+  assert.equal(kokoro.KOKORO_VOICES.indian.voice, 'bm_george');
+  // Not ready (no worker in Node): clip resolves null -> dictation.
+  assert.equal(await kokoro.kokoroClip('Binil', 'southern', 10), null);
+  // Wiring: dynamic segments splice before dictation; pregen is
+  // narrator-device only.
+  const fs = require('node:fs');
+  const narrator = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/lib/narrator.js'), 'utf8');
+  assert.match(narrator, /playNameSplice\(segment, gen\)/);
+  assert.match(narrator, /kokoroClip\(part\.name, segment\.voice\)/);
+  const app = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
+  assert.match(app, /pregenKokoro\(/);
+  assert.match(app, /if \(!narratorOn \|\| !rosterKey\) return;/);
 });

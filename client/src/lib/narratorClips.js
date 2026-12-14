@@ -1,8 +1,9 @@
 // Pre-generated narrator voice clips (older Black Southern designed voice,
 // generated with tts --voice default; see docs/narrator-clips.md).
 // Keys are exact narrator lines; clips are packed base64 in client/public/narrator-clips.json.
-// Lines not listed here (dynamic announcements with player names) fall
-// back to device text-to-speech, sentence by sentence.
+// Dynamic announcements with player names splice a Kokoro-generated
+// name between the fragment clips below (kokoroTemplates.js);
+// device text-to-speech is only the fallback.
 export const NARRATOR_CLIPS = {
   "Awaiting votes.": "awaiting-votes.mp3",
   "Distractor, open your eyes and choose someone to distract.": "distractor-open-your-eyes-and-choose-someone-to-distract.mp3",
@@ -154,4 +155,49 @@ export const NARRATOR_CLIPS = {
   "They are gone, and the empty chair at the table says the rest.": "death-story-34.mp3",
   "A cold wind moved through the village the moment they fell.": "death-story-35.mp3",
   "They died as they lived: right in the middle of the story.": "death-story-36.mp3",
+  // Name-splice fragments + ballot counts (Kokoro name narrator).
+  "and": "fragment-and.mp3",
+  "were killed in the night.": "fragment-were-killed-in-the-night.mp3",
+  "was caught in": "fragment-was-caught-in.mp3",
+  "'s explosion.": "fragment-s-explosion.mp3",
+  "was voted out.": "fragment-was-voted-out.mp3",
+  "was killed in the night.": "fragment-was-killed-in-the-night.mp3",
+  "survived the vote.": "fragment-survived-the-vote.mp3",
+  "is silenced and cannot speak or vote today.": "fragment-is-silenced-and-cannot-speak-or-vote-today.mp3",
+  "The Raven marked": "fragment-the-raven-marked.mp3",
+  "A guardian angel saved": "fragment-a-guardian-angel-saved.mp3",
+  "is the Prince that was Promised and survives the vote!": "fragment-is-the-prince-that-was-promised-and-survives-the-vote.mp3",
+  "is Prince Naman and survives the vote!": "fragment-is-prince-naman-and-survives-the-vote.mp3",
+  "is Prince and survives the vote!": "fragment-is-prince-and-survives-the-vote.mp3",
+  "was killed by the Cutthroat.": "fragment-was-killed-by-the-cutthroat.mp3",
+  "was taken by the Hunter.": "fragment-was-taken-by-the-hunter.mp3",
+  "died of a broken heart.": "fragment-died-of-a-broken-heart.mp3",
+  "the Tanner wins.": "fragment-the-tanner-wins.mp3",
+  "the Angel wins.": "fragment-the-angel-wins.mp3",
+  "was taken by the Vishvegas's wheel.": "fragment-was-taken-by-the-vishvegas-s-wheel.mp3",
+  "was taken by the Roulette's wheel.": "fragment-was-taken-by-the-roulette-s-wheel.mp3",
+  "died for saying \"Mason\".": "fragment-died-for-saying-mason.mp3",
+  "was the Village Drunk and died for talking.": "fragment-was-the-village-drunk-and-died-for-talking.mp3",
+  "died from the Shovdog Millionaire's rusty sword.": "fragment-died-from-the-shovdog-millionaire-s-rusty-sword.mp3",
+  "died from the Knight with the Rusty Sword's rusty sword.": "fragment-died-from-the-knight-with-the-rusty-sword-s-rusty-sword.mp3",
+  "1 ballot still to cast.": "count-1-ballot-still-to-cast.mp3",
+  "2 ballots still to cast.": "count-2-ballots-still-to-cast.mp3",
+  "3 ballots still to cast.": "count-3-ballots-still-to-cast.mp3",
+  "4 ballots still to cast.": "count-4-ballots-still-to-cast.mp3",
+  "5 ballots still to cast.": "count-5-ballots-still-to-cast.mp3",
+  "6 ballots still to cast.": "count-6-ballots-still-to-cast.mp3",
+  "7 ballots still to cast.": "count-7-ballots-still-to-cast.mp3",
+  "8 ballots still to cast.": "count-8-ballots-still-to-cast.mp3",
+  "9 ballots still to cast.": "count-9-ballots-still-to-cast.mp3",
+  "10 ballots still to cast.": "count-10-ballots-still-to-cast.mp3",
+  "11 ballots still to cast.": "count-11-ballots-still-to-cast.mp3",
+  "12 ballots still to cast.": "count-12-ballots-still-to-cast.mp3",
+  "13 ballots still to cast.": "count-13-ballots-still-to-cast.mp3",
+  "14 ballots still to cast.": "count-14-ballots-still-to-cast.mp3",
+  "15 ballots still to cast.": "count-15-ballots-still-to-cast.mp3",
+  "16 ballots still to cast.": "count-16-ballots-still-to-cast.mp3",
+  "17 ballots still to cast.": "count-17-ballots-still-to-cast.mp3",
+  "18 ballots still to cast.": "count-18-ballots-still-to-cast.mp3",
+  "19 ballots still to cast.": "count-19-ballots-still-to-cast.mp3",
+  "20 ballots still to cast.": "count-20-ballots-still-to-cast.mp3",
 };

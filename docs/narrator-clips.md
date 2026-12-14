@@ -8,9 +8,13 @@ Indian-accent option (a deep, resonant Indian English male voice,
 tts voice `avocado_v2:vd2_r8_rep1k_0681_v068_28k_g5k`, "Cautious
 Harbor"). The choice is per-device (`localStorage` key
 `ww_narrator_voice`) and only the selected voice's pack is fetched.
-Dynamic sentences with player names fall back to device
-text-to-speech, sentence by sentence, steered to an en-IN device voice
-when the Indian narrator is selected (`client/src/lib/narrator.js`).
+Dynamic sentences with player names splice a Kokoro-generated name
+(on-device TTS, `client/src/lib/kokoroNarrator.js`) between narrator
+fragment clips (`client/src/lib/kokoroTemplates.js`) — only the name
+is Kokoro (Southern: am_fenrir pitched down; Indian: bm_george, the
+closest available), the rest is the narrator voice. Device dictation
+is fallback only when the model is not ready or a sentence matches no
+template.
 Death stories are the exception: they are spoken in pronoun form
 ("They were walking to Nepal...") as full clips in both voices, so a
 story never reverts to device dictation; the announcement before it
