@@ -7,7 +7,14 @@
 // because the server rightly rejects the copy holder at that step).
 // The Medium copy is the exception: dead players signal during the
 // Medium step and the copy legitimately receives them then.
+// The Vyshnanator step itself is never a waiting step for the copy
+// holder — they are the actor there. This matters most on the copy
+// night: the stolen power is dormant, so me.power is still
+// 'vyshnanator' and step === me.power, which used to match here and
+// replace the "Copy complete / Close your eyes" panel with the
+// button-less sleeping panel, hanging the night forever (Aman
+// playtest, Dec 13: copied Cutthroat night one, game hung).
 export function isCopyHolderWaiting(me, step) {
   return Boolean(me?.vyshnanated && me.vyshnanated !== 'none' &&
-    step === me.power && step !== 'medium');
+    step === me.power && step !== 'medium' && step !== 'vyshnanator');
 }

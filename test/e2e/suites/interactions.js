@@ -186,6 +186,65 @@ test('interactions', 'copy holder is not the actor at the original holder step (
   g.assertNoViolations();
 });
 
+test('interactions', 'copy night: copy holder gets a closing panel, night never hangs (all powers)', async () => {
+  // Regression (Aman playtest 2026-12-13): Vyshnanator copied Cutthroat
+  // night one and the game hung. Root cause: the copy is dormant night
+  // one, so me.power stays 'vyshnanator' at the Vyshnanator step, and
+  // isCopyHolderWaiting matched step === me.power — swapping the
+  // "Copy complete / Close your eyes" panel for the button-less
+  // sleeping panel while the server waited for that player's done.
+  // It hung for EVERY copied power, not just Cutthroat. The harness
+  // driver sends done directly, so assert the client panel decision
+  // (isCopyHolderWaiting) for every power in every copy state instead.
+  const { isCopyHolderWaiting } = await import(
+    require('node:url').pathToFileURL(
+      require('node:path').join(__dirname, '../../../client/src/lib/nightStep.js')).href);
+  for (const power of Object.keys(POWERS).filter(id => id !== 'vyshnanator')) {
+    // Night one, just copied (dormant): actor at the Vyshnanator step.
+    assert.equal(isCopyHolderWaiting(
+      { power: 'vyshnanator', vyshnanated: power }, 'vyshnanator'), false,
+      `copying ${power}: sleeping panel on copy night (hang)`);
+    // Night two+, woken: still the actor at the Vyshnanator step.
+    assert.equal(isCopyHolderWaiting(
+      { power, vyshnanated: power }, 'vyshnanator'), false,
+      `copied ${power}: sleeping panel at Vyshnanator step night two`);
+    // At the original holder's step the copy holder waits (Medium
+    // copy excepted — it receives signals then).
+    assert.equal(isCopyHolderWaiting(
+      { power, vyshnanated: power }, power), power !== 'medium',
+      `copied ${power}: wrong waiting state at original step`);
+  }
+  // Integration: the reported case end to end — copy Cutthroat night
+  // one, inspect the copy holder's actual client view mid-step, close
+  // the step the way the panel button does, night reaches day; then
+  // the copied Cutthroat is usable on day two.
+  const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
+    seat('villager', 'cutthroat'), ...villagers(5)]);
+  let midStep = null;
+  await g.runNight({ wolfTarget: 'P7', copyTarget: 'P3',
+    onStep: async step => {
+      if (step !== 'vyshnanator') return false;
+      g.act('P2', 'power', { targetName: 'P3' }); // the copy pick
+      await tick(3);
+      const view = g.stateOf('P2');
+      midStep = { step: view.step, power: view.me.power,
+        vyshnanated: view.me.vyshnanated,
+        waiting: isCopyHolderWaiting(view.me, view.step) };
+      g.act('P2', 'done'); // the panel's Close-your-eyes button
+      return true;
+    } });
+  assert.deepEqual(midStep, { step: 'vyshnanator', power: 'vyshnanator',
+    vyshnanated: 'cutthroat', waiting: false });
+  assert.equal(g.room.phase, 'day', 'night hung after copying cutthroat');
+  await g.runNight({ wolfTarget: 'P8' }); // copy wakes night two
+  assert.equal(g.player('P2').power, 'cutthroat');
+  assert.equal(g.room.phase, 'day', 'night two hung with copied cutthroat');
+  g.act('P2', 'cutthroat', { targetName: 'P1' }); // adjacent neighbour
+  await tick(3);
+  assert.equal(g.player('P1').alive, false, 'copied cutthroat could not strike day two');
+  g.assertNoViolations();
+});
+
 test('interactions', 'two bodyguards/silencers/ravens via copy do not overwrite', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
     seat('villager', 'bodyguard'), ...villagers(6)]);
