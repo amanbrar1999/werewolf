@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { act } from '../lib/socket.js';
 
 // Round-table seating (Naman + Aman, Dec 13): players around a circle
-// in seat order, narrator marker fixed at 12 o'clock. The leader drags
+// in seat order. No narrator marker — the narrator can be anyone,
+// including an optional TV spectator (Aman, Dec 14). The leader drags
 // a player around the circle (touch or mouse) or taps a player then a
 // destination seat; both resolve to the existing moveSeat swaps, sent
 // one seat at a time toward the target slot. Non-leaders see the same
@@ -18,8 +19,8 @@ export function RoundTable({ g }) {
   const [selected, setSelected] = useState(null);
 
   const slotPos = i => {
-    // Half-step offset: no seat sits at 12 o'clock — the narrator does.
-    const angle = ((i + 0.5) / Math.max(n, 1)) * Math.PI * 2 - Math.PI / 2;
+    // Seats evenly around the circle, seat 1 at 12 o'clock.
+    const angle = (i / Math.max(n, 1)) * Math.PI * 2 - Math.PI / 2;
     return { left: `${50 + 42 * Math.cos(angle)}%`, top: `${50 + 42 * Math.sin(angle)}%` };
   };
   const slotAt = (clientX, clientY) => {
@@ -28,7 +29,7 @@ export function RoundTable({ g }) {
     const dy = clientY - (rect.top + rect.height / 2);
     let angle = Math.atan2(dy, dx) + Math.PI / 2;
     if (angle < 0) angle += Math.PI * 2;
-    return Math.floor(angle / (Math.PI * 2) * n) % n;
+    return Math.round(angle / (Math.PI * 2) * n) % n;
   };
   const moveTo = (player, slot) => {
     const from = seats.findIndex(p => p.id === player.id);
@@ -70,10 +71,6 @@ export function RoundTable({ g }) {
         aria-label={readOnly ? 'Seat order around the table'
           : 'Drag players around the table to set the seat order'}>
         <div className="round-table-top" aria-hidden="true" />
-        <div className="narrator-marker" title="Narrator">
-          <span aria-hidden="true">🎙</span> Narrator
-          {leader ? <small>{leader.name}</small> : null}
-        </div>
         {seats.map((player, i) => {
           const isDrag = drag?.id === player.id;
           const rect = tableRef.current?.getBoundingClientRect();
@@ -104,7 +101,7 @@ export function RoundTable({ g }) {
       </div>
       <p className="footnote">
         {readOnly
-          ? 'Seats follow the circle around the table, narrator at the top.'
+          ? 'Seats follow the circle around the table.'
           : selected
             ? 'Tap a destination seat to move them there, or tap them again to cancel.'
             : 'Drag a player around the table to match your circle — or tap a player, then tap where they sit. Arrows in the list below work too.'}
