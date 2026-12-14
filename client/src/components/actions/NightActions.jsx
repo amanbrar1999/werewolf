@@ -207,7 +207,11 @@ export function NightActions({ g, alive, others, findName }) {
         pool={others} glyph="👁" secondTitle="Choose the second person."
         firstLabel="First choice:" changeLabel="Change first choice" />;
     }
-    if (step === 'whitewolf' && me.power === 'whitewolf') {
+    // Odd nights the White Wolf is not called at all (guaranteed
+    // no-act; silent sampled pause server-side) — no panel. A copy
+    // holder at the Vyshnanator step still gets the panel + ack.
+    if (step === 'whitewolf' && me.power === 'whitewolf' &&
+        !(S.step === 'whitewolf' && S.nightNumber % 2 === 1)) {
       if (S.nightNumber % 2 === 1 || me.powerActed) {
         return (
           <Panel eyebrow="White Wolf"

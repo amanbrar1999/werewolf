@@ -145,10 +145,14 @@ test('powers', 'white wolf: odd night cannot kill, even night kill/spare', async
   const g = Game.create([seat('werewolf'), seat('werewolf', 'whitewolf'), ...villagers(6)]);
   await g.runNight({ wolfTarget: 'P6', whiteWolf: 'P1' });
   assert.ok(g.player('P1').alive, 'white wolf killed on night 1');
+  assert.ok(!g.saysOf('P3').some(x => /White Wolf, open/.test(x)),
+    'white wolf called on odd night 1 (guaranteed no-act)');
   await g.runNight({ wolfTarget: 'P7', whiteWolf: 'spare' });
   assert.ok(g.player('P1').alive);
   await g.runNight({ wolfTarget: 'P8', whiteWolf: 'P1' }); // night 3: odd, no
   assert.ok(g.player('P1').alive, 'white wolf killed on night 3');
+  assert.equal(g.saysOf('P3').filter(x => /White Wolf, open/.test(x)).length, 1,
+    'white wolf called on odd night 3');
   await g.runNight({ wolfTarget: 'P5', whiteWolf: 'P1' }); // night 4: yes
   assert.equal(g.player('P1').alive, false);
   g.assertNoViolations();
@@ -560,7 +564,8 @@ test('powers', 'silversmith: grant hidden + unusable night 1, revealed at dawn, 
       sawBulletStep = true;
       // Aman, Dec 13: the holder does not learn of the bullet the
       // night they receive it, and cannot shoot that night. The step
-      // is still called (timing/no-leak) but nobody can act.
+      // still runs its sampled pause silently (timing/no-leak) but
+      // the narrator does not call the holder.
       assert.equal(g.stateOf('P3').me.silverBulletCount, undefined,
         'bullet grant leaked to holder during night 1');
       g.act('P3', 'silverbullet', { targetName: 'P1' });
@@ -570,7 +575,9 @@ test('powers', 'silversmith: grant hidden + unusable night 1, revealed at dawn, 
         'same-night shot queued a death');
       return false; // nobody eligible: step auto-advances after its pause
     } });
-  assert.ok(sawBulletStep, 'bullet step not called on night 1');
+  assert.ok(sawBulletStep, 'bullet step pause missing on night 1');
+  assert.ok(!g.saysOf('P4').some(x => /Silver bullet holder/.test(x)),
+    'holder called on night 1 despite guaranteed no-act');
   assert.equal(g.player('P7').alive, false);
   assert.equal(g.player('P1').alive, true, 'same-night shot killed');
   assert.equal(g.stateOf('P3').me.silverBulletCount, 1, 'holder not notified at dawn');

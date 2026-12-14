@@ -394,8 +394,9 @@ const POWERS = {
     // player a silver bullet. The holder is NOT told that night and
     // cannot shoot until the next night (Aman, Dec 13): the grant is
     // revealed at dawn (view.js gates on givenNight). The bullet step
-    // itself is called last every night by the engine (after the Pied
-    // Piper), whether or not a bullet is live or usable yet.
+    // runs last every night (after the Pied Piper): night one silently
+    // (guaranteed no-act — no narrator call, sampled pause only), from
+    // night two called whether or not a bullet is live or usable.
     name: 'Silversmith', nightOrder: 12, firstNightOnly: true, allegiance: 'villager',
     wake: 'Silversmith, open your eyes and choose someone to receive the silver bullet.',
     sleep: 'Silversmith, close your eyes.',
