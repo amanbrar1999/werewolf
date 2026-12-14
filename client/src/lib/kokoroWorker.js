@@ -34,23 +34,15 @@ async function load() {
         if (p?.status === 'progress' && p.total)
           postMessage({ type: 'progress', loaded: p.loaded || 0, total: p.total });
       };
-      // WebGPU is ~2x faster where available (TV Chrome); WASM q8 is
-      // the universal fallback. fp32/WebGPU would be a 326MB download,
-      // so q8 either way.
-      const device = typeof navigator !== 'undefined' && navigator.gpu
-        ? 'webgpu' : 'wasm';
-      try {
-        const tts = await KokoroTTS.from_pretrained(model,
-          { dtype: 'q8', device, progress_callback });
-        postMessage({ type: 'ready', device });
-        return tts;
-      } catch (err) {
-        if (device === 'wasm') throw err;
-        const tts = await KokoroTTS.from_pretrained(model,
-          { dtype: 'q8', device: 'wasm', progress_callback });
-        postMessage({ type: 'ready', device: 'wasm' });
-        return tts;
-      }
+      // WASM q8 always, never WebGPU: name pronunciations are
+      // verified offline on CPU/WASM kernels, and WebGPU q8
+      // numerics differ enough that Vraj sounded very different
+      // live on the TV from the approved samples (Aman, Dec 13).
+      // Lobby pre-generation hides WASM's slower inference.
+      const tts = await KokoroTTS.from_pretrained(model,
+        { dtype: 'q8', device: 'wasm', progress_callback });
+      postMessage({ type: 'ready', device: 'wasm' });
+      return tts;
     })();
     // A failed load must not poison retries (e.g. transient network).
     ttsPromise.catch(() => { ttsPromise = null; });

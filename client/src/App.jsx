@@ -91,6 +91,34 @@ export default function App() {
     pregenKokoro(rosterKey.split('\n'), narratorVoice);
   }, [narratorOn, rosterKey, narratorVoice]);
 
+  // Stale-tab guard: a TV tab left open across deploys keeps running
+  // the old bundle and its in-memory Kokoro name cache (Vraj sounded
+  // like the pre-fix pipeline live, Aman Dec 13). Poll the served
+  // index for a newer bundle; reload only in lobby/game-over (or on
+  // the home screen), never mid-game, at most once per bundle.
+  const phaseRef = useRef(null);
+  phaseRef.current = S?.phase || null;
+  useEffect(() => {
+    const current = document.querySelector(
+      'script[src*="assets/index-"]')?.getAttribute('src');
+    if (!current) return;
+    let stopped = false;
+    const check = async () => {
+      try {
+        const html = await (await fetch('/', { cache: 'no-store' })).text();
+        const next = html.match(/assets\/index-[^"]+\.js/)?.[0];
+        if (stopped || !next || current.includes(next)) return;
+        if (![null, 'lobby', 'over'].includes(phaseRef.current)) return;
+        if (sessionStorage.getItem('ww_reloaded_for') === next) return;
+        sessionStorage.setItem('ww_reloaded_for', next);
+        window.location.reload();
+      } catch { /* offline/transient: next poll retries */ }
+    };
+    const timer = setInterval(check, 60000);
+    check();
+    return () => { stopped = true; clearInterval(timer); };
+  }, []);
+
   const vanilla = !!S?.settings?.vanillaNames;
   const roleName = id => roleNameFor(vanilla, id);
   const vanillaText = text => vanillaTextFor(vanilla, text);
