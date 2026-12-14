@@ -337,16 +337,16 @@ test('deaths', 'narrator announces daytime kills with victim and public cause', 
   assert.match(said(g), /P3 was killed by the Cutthroat\./);
   assert.ok(!g.saysOf('P1').some(s => /P2/.test(s) && /Cutthroat/.test(s)),
     'announcement named the striker, who is not public');
-  // Every player hears it exactly once, then the death story follows.
+  // Every player hears it exactly once; no death story follows
+  // (stories are werewolf kills only).
   assert.match(g.saysOf('P4').join('\n'), /P3 was killed by the Cutthroat\./);
   const lines = g.saysOf('P1');
   const at = lines.findIndex(x => /P3 was killed by the Cutthroat\./.test(x));
   assert.equal(lines.filter(x => /P3 was killed by the Cutthroat\./.test(x)).length, 1,
     'day kill announced more than once');
-  // The story follows in spoken pronoun form (voice clip, no name).
   const { DEATH_STORIES, spokenDeathStory } = require('../../../server/deathStories');
-  assert.ok(DEATH_STORIES.map(spokenDeathStory).includes(lines[at + 1]),
-    `death story did not follow the announcement: ${lines[at + 1]}`);
+  assert.ok(!lines.some(x => DEATH_STORIES.map(spokenDeathStory).includes(x)),
+    'Cutthroat death got a death story (werewolf kills only)');
   g.assertNoViolations();
 
   // Vishvegas spin death.
