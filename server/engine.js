@@ -642,8 +642,12 @@ module.exports = function createEngine({ io, update }) {
       // Last step of the night, after the Pied Piper. Called every night
       // the Silversmith is in the deck — bullet live, spent, lost with a
       // dead holder, or never given — so the call leaks nothing.
+      // A bullet received tonight cannot be fired tonight (earliest
+      // the next night), so on the grant night nobody is awake for
+      // this step — it still gets its full sampled pause.
       const awake = living(room).some(p => !isDrained(room, p) &&
-        room.silverBullets?.some(b => !b.spent && b.holderId === p.id));
+        room.silverBullets?.some(b => !b.spent && b.holderId === p.id &&
+          (b.givenNight ?? 0) < room.nightNumber));
       recordSecret(room, `Night ${room.nightNumber}: Silver bullet holder was called; the role step was given its full pause${awake ? ' and an eligible living holder could act' : ''}.`);
       await runStep(room, 'silverbullet',
         'Silver bullet holder, open your eyes.',

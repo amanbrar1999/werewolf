@@ -77,7 +77,7 @@ export function OwnHand({ g }) {
       {S.me.silverBulletCount > 0 ? (
         <Notice icon="✦" style={{ marginTop: 12 }}>
           You hold {S.me.silverBulletCount === 1 ? 'a silver bullet' : `${S.me.silverBulletCount} silver bullets`}.
-          On any night, when the silver bullet holder is called last, you may shoot one player or hold.
+          From tonight on, when the silver bullet holder is called last, you may shoot one player or hold.
           If you die holding it, it is lost.</Notice>
       ) : null}
       {loverName ? (

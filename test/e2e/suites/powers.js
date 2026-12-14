@@ -512,12 +512,30 @@ test('powers', 'guardian angel: heal works while guardian dead; copy assigns own
   g2.assertNoViolations();
 });
 
-test('powers', 'silversmith: give night 1, hold, shoot anonymously night 2', async () => {
+test('powers', 'silversmith: grant hidden + unusable night 1, revealed at dawn, shoot night 2', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'silversmith'),
     ...villagers(5)]);
-  await g.runNight({ wolfTarget: 'P7', targets: { silversmith: 'P3' }, silverBullet: 'hold' });
+  let sawBulletStep = false;
+  await g.runNight({ wolfTarget: 'P7', targets: { silversmith: 'P3' },
+    onStep: async step => {
+      if (step !== 'silverbullet') return false;
+      sawBulletStep = true;
+      // Aman, Dec 13: the holder does not learn of the bullet the
+      // night they receive it, and cannot shoot that night. The step
+      // is still called (timing/no-leak) but nobody can act.
+      assert.equal(g.stateOf('P3').me.silverBulletCount, undefined,
+        'bullet grant leaked to holder during night 1');
+      g.act('P3', 'silverbullet', { targetName: 'P1' });
+      await new Promise(r => setTimeout(r, 10));
+      assert.equal(g.room.silverBullets[0].spent, false, 'same-night shot spent the bullet');
+      assert.ok(!g.room.nightDeaths.some(d => d.cause === 'Silver bullet'),
+        'same-night shot queued a death');
+      return false; // nobody eligible: step auto-advances after its pause
+    } });
+  assert.ok(sawBulletStep, 'bullet step not called on night 1');
   assert.equal(g.player('P7').alive, false);
-  assert.equal(g.stateOf('P3').me.silverBulletCount, 1, 'holder privately notified');
+  assert.equal(g.player('P1').alive, true, 'same-night shot killed');
+  assert.equal(g.stateOf('P3').me.silverBulletCount, 1, 'holder not notified at dawn');
   assert.equal(g.stateOf('P4').me.silverBulletCount, undefined, 'bullet leaked');
   assert.match(g.stateOf('P2').me.seen, /gave the silver bullet to P3/);
   await g.runNight({ wolfTarget: 'P6', silverBullet: 'P1' });
@@ -530,7 +548,7 @@ test('powers', 'silversmith: give night 1, hold, shoot anonymously night 2', asy
   g.assertNoViolations();
 });
 
-test('powers', 'silversmith: self-give rejected; holder death loses bullet, step still called', async () => {
+test('powers', 'silversmith: self-give rejected; holder death night 1 loses bullet, step still called', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'silversmith'),
     ...villagers(5)]);
   await g.runNight({ wolfTarget: 'P3', silverBullet: 'P4',
@@ -544,9 +562,9 @@ test('powers', 'silversmith: self-give rejected; holder death loses bullet, step
       return true;
     } });
   assert.equal(g.player('P3').alive, false, 'wolves killed the holder');
-  // Like every power, the holder acts on the night they are killed:
-  // the shot lands, then they die at dawn.
-  assert.equal(g.player('P4').alive, false, 'holder did not shoot on death night');
+  // No same-night shot (Aman, Dec 13): the bullet is lost with the
+  // holder before it ever becomes usable.
+  assert.equal(g.player('P4').alive, true, 'holder shot the night they received the bullet');
   const before = g.saysOf('P4').filter(s => /Silver bullet holder, open/.test(s)).length;
   await g.runNight({ wolfTarget: 'P7' });
   const after = g.saysOf('P4').filter(s => /Silver bullet holder, open/.test(s)).length;
@@ -560,10 +578,11 @@ test('powers', 'silversmith: self-give rejected; holder death loses bullet, step
 test('powers', 'silversmith: witch save stops the shot but spends the bullet', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'silversmith'),
     seat('villager', 'witch'), ...villagers(4)]);
-  await g.runNight({ wolfTarget: 'P7', targets: { silversmith: 'P4' },
-    witch: 'save', silverBullet: 'P1' });
+  await g.runNight({ wolfTarget: 'P7', targets: { silversmith: 'P4' }, witch: 'keep' });
+  assert.equal(g.stateOf('P4').me.silverBulletCount, 1, 'holder not notified at dawn');
+  await g.runNight({ wolfTarget: 'P6', witch: 'save', silverBullet: 'P1' });
   assert.equal(g.player('P1').alive, true, 'blanket save did not stop silver bullet');
-  assert.equal(g.player('P7').alive, true);
+  assert.equal(g.player('P6').alive, true);
   assert.equal(g.stateOf('P4').me.silverBulletCount, 0, 'bullet not spent');
   g.assertNoViolations();
 });
@@ -571,11 +590,13 @@ test('powers', 'silversmith: witch save stops the shot but spends the bullet', a
 test('powers', 'silversmith: drained holder cannot shoot, keeps bullet for later', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'silversmith'),
     seat('villager', 'vishvampire'), ...villagers(4)]);
-  await g.runNight({ wolfTarget: 'P7', targets: { silversmith: 'P4', vishvampire: 'P4' },
+  await g.runNight({ wolfTarget: 'P7', targets: { silversmith: 'P4', vishvampire: 'P5' } });
+  assert.equal(g.stateOf('P4').me.silverBulletCount, 1, 'holder not notified at dawn');
+  await g.runNight({ wolfTarget: 'P6', targets: { vishvampire: 'P4' },
     silverBullet: 'P1' });
   assert.equal(g.player('P1').alive, true, 'drained holder shot');
   assert.equal(g.stateOf('P4').me.silverBulletCount, 1, 'drained shot spent the bullet');
-  await g.runNight({ wolfTarget: 'P6', targets: { vishvampire: 'P5' }, silverBullet: 'P1' });
+  await g.runNight({ wolfTarget: 'P5', targets: { vishvampire: 'P5' }, silverBullet: 'P1' });
   assert.equal(g.player('P1').alive, false);
   g.assertNoViolations();
 });

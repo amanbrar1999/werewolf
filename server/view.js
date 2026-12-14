@@ -53,8 +53,15 @@ module.exports = function createView(io) {
       foxLost: me.power === 'fox' ? !!me.foxLost : undefined,
       shyamsterUsed: me.power === 'nightsoothsayer' ? !!me.shyamsterUsed : undefined,
       silversmithGiven: me.power === 'silversmith' ? !!me.silversmithGiven : undefined,
-      silverBulletCount: room.silverBullets?.some(b => b.holderId === me.id)
-        ? room.silverBullets.filter(b => b.holderId === me.id && !b.spent).length : undefined,
+      // A bullet granted tonight is secret until dawn (Aman, Dec 13):
+      // the holder's view carries no trace of it during that night, so
+      // no toast/panel can leak the Silversmith step's timing. From
+      // dawn on (phase leaves 'night', then later nights) it is known.
+      silverBulletCount: (() => {
+        const known = (room.silverBullets || []).filter(b => b.holderId === me.id &&
+          ((b.givenNight ?? 0) < (room.nightNumber || 0) || room.phase !== 'night'));
+        return known.length ? known.filter(b => !b.spent).length : undefined;
+      })(),
       vyshnanated: me.vyshnanated || undefined,
       charmed: room.charmed?.includes(me.id) || undefined,
       charmCount: room.charmCounts?.[me.id] || undefined,
