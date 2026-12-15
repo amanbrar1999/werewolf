@@ -3,7 +3,7 @@ const { pickDeathStory } = require('./deathStories');
 const { recordSecret, recordPublicEvent, compactEvents } = require('./log');
 const {
   sleep, promptPause, closePromptPause, sampleRoleStepPause, sampleMediumStepPause, jitteredPause,
-  living, wolves, readsWerewolf, areAdjacent, isSilenced, isDrained,
+  living, wolves, awakeWolves, isAsleep, readsWerewolf, areAdjacent, isSilenced, isDrained,
   pushLog,
 } = require('./util');
 
@@ -201,7 +201,9 @@ module.exports = function createEngine({ io, update }) {
     ]);
     if (alive.some(p => p.allegiance === 'werewolf' && markedIds.has(p.id)))
       return true;
-    return alive.some(p => !wolfSide(p) && (
+    // An asleep wolf holding a village kill/vote power is also a path:
+    // they believe they are village and may use it on a wolf.
+    return alive.some(p => (!wolfSide(p) || isAsleep(p)) && (
       ['hunter', 'silencer', 'raven', 'knight', 'terrorist'].includes(p.power) ||
       (p.power === 'cutthroat' && !p.cutthroatUsed) ||
       (p.power === 'witch' && !p.witchUsed) ||
@@ -336,6 +338,12 @@ module.exports = function createEngine({ io, update }) {
     } else if (winner) {
       lines.push(`${winner}.`);
     }
+    // Sleeping Wolf progression: who started asleep and when they woke
+    // (or died still asleep) — part of how the game was decided.
+    for (const p of room.players.filter(p => p.startedAsleep))
+      lines.push(p.wokeNight
+        ? `${p.name} started as a sleeping wolf and woke on Night ${p.wokeNight}.`
+        : `${p.name} was a sleeping wolf who never woke (${fate(p.name)}).`);
     return { headline: winner, lines };
   }
 
@@ -373,6 +381,8 @@ module.exports = function createEngine({ io, update }) {
         power: player.power,
         powerName: player.power ? (POWERS[player.power]?.name || player.power) + (player.isVyshnanator ? ' (Vyshnanator)' : '') : null,
         alive: player.alive,
+        startedAsleep: player.startedAsleep || undefined,
+        wokeNight: player.wokeNight || undefined,
       })),
       timeline: room.timeline || [],
       votes: room.voteHistory || [],
@@ -664,6 +674,23 @@ module.exports = function createEngine({ io, update }) {
         }
       }
     }
+    // Sleeping Wolf: one random living asleep wolf wakes at the start
+    // of each night, silently — no narrator line and no extra step, so
+    // timing/wording cannot leak who or how many remain asleep (a wake
+    // announcement would also leak that an asleep wolf is still alive).
+    // Their phone flips with the ordinary nightfall update; they join
+    // the pack step tonight. The pack kills only once someone is awake
+    // (Aman, Dec 15) — with a wake every night, that means the pack is
+    // live from the first night a wolf survives to, but only awake
+    // wolves pick, chat, and see each other; asleep wolves are not
+    // shown to the pack and may even be picked as the victim.
+    const asleepWolves = living(room).filter(isAsleep);
+    if (asleepWolves.length) {
+      const waking = asleepWolves[Math.floor(Math.random() * asleepWolves.length)];
+      waking.asleep = false;
+      waking.wokeNight = room.nightNumber;
+      recordSecret(room, `Night ${room.nightNumber}: Key moment: Sleeping wolf ${waking.name} woke up and learned they are a werewolf.`, { key: true });
+    }
     assignGuardianWards(room);
     recordPublicEvent(room, `Night ${room.nightNumber} begins.`);
     update(room);
@@ -685,16 +712,18 @@ module.exports = function createEngine({ io, update }) {
       room.wolfReady = {};
       await runStep(room, 'wolves',
         'Werewolves, open your eyes and recognize your pack. There is no kill on the first night. Tap ready when you know your pack.',
-        'Werewolves, close your eyes.', wolves(room).length > 0, STEP_REMINDERS.wolvesReady);
+        'Werewolves, close your eyes.', awakeWolves(room).length > 0, STEP_REMINDERS.wolvesReady);
     } else {
       await runStep(room, 'wolves', 'Werewolves, open your eyes and choose a victim.',
-        'Werewolves, close your eyes.', wolves(room).length > 0, STEP_REMINDERS.wolves);
+        'Werewolves, close your eyes.', awakeWolves(room).length > 0, STEP_REMINDERS.wolves);
     }
     if (stale()) return;
-    const victim = firstNightNoKill || !wolves(room).length ? null
-      : room.players.find(p => p.id === room.picks[wolves(room)[0].id]);
-    if (victim) recordSecret(room, `Night ${room.nightNumber}: Werewolves agreed to kill ${victim.name}.`);
-    else recordSecret(room, `Night ${room.nightNumber}: No werewolf kill on the first night.`);
+    const victim = firstNightNoKill || !awakeWolves(room).length ? null
+      : room.players.find(p => p.id === room.picks[awakeWolves(room)[0].id]);
+    if (victim) recordSecret(room, `Night ${room.nightNumber}: Werewolves agreed to kill ${victim.name}${isAsleep(victim) ? ' — a sleeping wolf the pack did not know about' : ''}.`);
+    else recordSecret(room, firstNightNoKill
+      ? `Night ${room.nightNumber}: No werewolf kill on the first night.`
+      : `Night ${room.nightNumber}: No awake werewolf, so no pack kill.`);
 
     // Only powers selected during setup are narrated. A selected power is
     // still called every night after its holder dies, so the prompt
@@ -808,6 +837,7 @@ module.exports = function createEngine({ io, update }) {
           victim.vyshnanated = null;
           victim.toughGirlWounded = false;
           victim.convertedNight = room.nightNumber;
+          victim.asleep = false; // conversion wakes a sleeping wolf too
           room.alphaResult = { byIds, targetName: victim.name, outcome: 'converted', night: room.nightNumber };
           recordSecret(room, `Night ${room.nightNumber}: Key moment: The Alpha Wolf turned ${victim.name} into a werewolf instead of killing them${oldPower ? `; their ${oldPower} power is gone` : ''}. They wake with the pack from the next night.`, { key: true });
         }
@@ -1014,7 +1044,13 @@ module.exports = function createEngine({ io, update }) {
       emitSound(room, 'prince');
       if (target.power === 'promisedprince') {
         // Survival publicly reveals power AND allegiance (unlike Prince Naman).
+        // A sleeping wolf learns what they are from the same reveal.
         target.promisedPrinceRevealed = true;
+        if (isAsleep(target)) {
+          target.asleep = false;
+          target.wokeNight = room.nightNumber;
+          recordSecret(room, `Day ${room.nightNumber}: Key moment: Sleeping wolf ${target.name} woke when their allegiance was publicly revealed.`, { key: true });
+        }
         pushLog(room, `${target.name} is the Prince that was Promised and survives the vote! Their allegiance is ${target.allegiance === 'piedpiper' ? 'Pied Piper' : target.allegiance[0].toUpperCase() + target.allegiance.slice(1)}.`);
         recordPublicEvent(room, `Day ${room.nightNumber}: ${target.name} revealed as the Prince that was Promised (${target.allegiance}) and survived the vote.`);
       } else {

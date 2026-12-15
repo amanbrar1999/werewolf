@@ -11,6 +11,7 @@ require('./suites/powers');
 require('./suites/deaths');
 require('./suites/death-stories');
 require('./suites/wins');
+require('./suites/sleeping');
 require('./suites/voting');
 require('./suites/interactions');
 require('./suites/session');

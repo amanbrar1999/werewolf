@@ -56,7 +56,9 @@ export function GameSummary({ g }) {
           {wolves.map(w => (
             <p key={w.player} className="wolf-row">
               <strong>{w.player}</strong>
-              {w.power ? ` (${g.roleName(w.power)})` : ''} — {fateOf(w.player)}
+              {w.power ? ` (${g.roleName(w.power)})` : ''}
+              {w.startedAsleep ? (w.wokeNight ? ` · sleeping wolf, woke Night ${w.wokeNight}` : ' · sleeping wolf, never woke') : ''}
+              {' '}— {fateOf(w.player)}
             </p>
           ))}
         </div>
