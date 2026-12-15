@@ -45,6 +45,17 @@ const shuffle = a => {
 };
 const living = room => room.players.filter(p => p.alive);
 const wolves = room => living(room).filter(p => p.allegiance === 'werewolf');
+// Sleeping Wolf (Aman + Naman, Dec 15): some werewolves start asleep,
+// believing they are villagers. True allegiance stays 'werewolf' (parity,
+// detectors, villager win all count them — Aman's rulings); `asleep`
+// only gates what they know and whether they join the pack step. One
+// living asleep wolf wakes at the start of each night (engine.js).
+const isAsleep = p => !!p && p.allegiance === 'werewolf' && !!p.asleep;
+const awakeWolves = room => wolves(room).filter(p => !p.asleep);
+// Power-deal/copy eligibility side: an asleep wolf is dealt powers as a
+// villager (wolf-only powers would out them on their own card), and
+// keeps the power after waking.
+const dealSide = p => isAsleep(p) ? 'villager' : p.allegiance;
 // Guard the ids: drainedId/player.id both undefined must not read as a
 // drain (unit-test fixtures without ids hit exactly that).
 const isDrained = (room, player) => !!room && player.id != null &&
@@ -81,7 +92,7 @@ function isSilenced(room, player) {
 const pushLog = (room, text, vote) =>
   room.log.unshift(vote ? { text, vote } : { text });
 
-module.exports = { readsWerewolf, isDrained, pushLog,
+module.exports = { readsWerewolf, isDrained, pushLog, isAsleep, awakeWolves, dealSide,
   sleep, promptPause, closePromptPause, sampleRoleStepPause, sampleMediumStepPause, jitteredPause,
   shuffle, living, wolves, areAdjacent, isSilenced,
 };

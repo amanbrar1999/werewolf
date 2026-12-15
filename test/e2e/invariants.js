@@ -83,7 +83,12 @@ function checkStateInvariants(room, state, violations) {
   for (const [field, allowed] of gated)
     if (m[field] !== undefined && !allowed) bad(`me.${field} leaked to ineligible player`);
   if (m.toughGirlWounded !== undefined) bad('own toughGirlWounded disclosed');
-  if (m.allegiance !== me.allegiance) bad('own allegiance wrong in view');
+  // Sleeping wolf sees a Villager card until they wake (or die / game over).
+  const expectedAllegiance = me.allegiance === 'werewolf' && me.asleep && me.alive && !over
+    ? 'villager' : me.allegiance;
+  if (m.allegiance !== expectedAllegiance) bad('own allegiance wrong in view');
+  if (m.wokeNight !== undefined && !me.wokeNight) bad('wokeNight leaked before waking');
+  if (m.asleep !== undefined) bad('own asleep flag disclosed');
   if ((m.power || null) !== (me.power || null)) bad('own power wrong in view');
   if (me.allegiance === 'piedpiper' && me.power) bad('pied piper holds an additional power');
 
@@ -103,9 +108,10 @@ function checkStateInvariants(room, state, violations) {
     if (p.power !== undefined && !over) bad(`power of ${p.name} leaked`);
     if (p.readings !== undefined || p.seen !== undefined) bad(`readings of ${p.name} leaked`);
     if (p.toughGirlWounded !== undefined) bad(`toughGirlWounded of ${p.name} leaked`);
-    if (p.wolf && me.allegiance !== 'werewolf') bad(`wolf flag for ${p.name} leaked to non-wolf`);
-    if (p.wolf && truth.allegiance !== 'werewolf') bad(`wolf flag wrongly set on ${p.name}`);
-    if (p.pick !== undefined && !(me.allegiance === 'werewolf' && state.step === 'wolves'))
+    if (p.wolf && !(me.allegiance === 'werewolf' && !me.asleep) && !spectating && !over) bad(`wolf flag for ${p.name} leaked to non-awake-wolf`);
+    if (p.wolf && !(truth.allegiance === 'werewolf' && !truth.asleep)) bad(`wolf flag wrongly set on ${p.name}`);
+    if (p.asleep !== undefined && !spectating && !over) bad(`asleep flag of ${p.name} leaked`);
+    if (p.pick !== undefined && !(me.allegiance === 'werewolf' && !me.asleep && state.step === 'wolves'))
       bad(`wolf pick of ${p.name} leaked outside wolves step`);
     if (p.alive !== truth.alive) bad(`alive flag wrong for ${p.name}`);
     // hasVoted: boolean ballot-cast status for eligible voters, only

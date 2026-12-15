@@ -98,7 +98,10 @@ export function OwnHand({ g }) {
       ) : null}
       {S.me.allegiance === 'werewolf' ? (
         <Notice icon="🐺" style={{ marginTop: 12 }}>
-          {packNames.length ? `Your pack: ${packNames.join(', ')}.` : 'You are the only werewolf.'}</Notice>
+          {packNames.length ? `Your pack: ${packNames.join(', ')}.` : 'You are the only awake werewolf.'}
+          {Number(S.settings.sleepingWolves || 0) > 0
+            ? ' Sleeping wolves wake one per night — you will not see them (and might even target one) until they wake.'
+            : ''}</Notice>
       ) : null}
       {S.me.power === 'medium' && (S.me.mediumMessages || []).length ? (
         <div className="reading-list" aria-label="Signals from the dead">

@@ -1,7 +1,7 @@
 const { randomUUID, randomInt } = require('crypto');
 const { POWERS, MEDIUM_GESTURES, assignGuardianWards } = require('./powers');
 const { recordSecret, recordPublicEvent } = require('./log');
-const { shuffle, living, wolves, isSilenced, areAdjacent, isDrained, pushLog } = require('./util');
+const { shuffle, living, wolves, awakeWolves, isAsleep, dealSide, isSilenced, areAdjacent, isDrained, pushLog } = require('./util');
 const { balancedDeck } = require('./balance');
 
 // Socket handlers: joining/reconnecting and every player action.
@@ -99,7 +99,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[randomInt(23)]).join('');
           while (rooms.has(code));
           room = { code, players: [], spectators: new Set(), narratorPrompt: null, announcement: null, phase: 'lobby', log: [], picks: {},
-            settings: { werewolves: 1, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, powers: {
+            settings: { werewolves: 1, sleepingWolves: 0, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, powers: {
               seer: 1, seedhir: 0, bear: 0, soothsayer: 0, nightsoothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, promisedprince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
               silencer: 0, hunter: 0, distractor: 0, silversmith: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, alphawolf: 0, villagedrunk: 0, guardianangel: 0, medium: 0,
             } } };
@@ -145,11 +145,10 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
 
       if (type === 'wolfReady' && room.phase === 'night' && room.step === 'wolves' &&
           room.nightNumber === 1 && room.settings.firstNightKill === false &&
-          me.allegiance === 'werewolf' && me.alive) {
+          me.allegiance === 'werewolf' && !me.asleep && me.alive) {
         room.wolfReady = room.wolfReady || {};
         room.wolfReady[me.id] = true;
-        if (room.players.filter(p => p.allegiance === 'werewolf' && p.alive)
-            .every(p => room.wolfReady[p.id])) room.done?.();
+        if (awakeWolves(room).every(p => room.wolfReady[p.id])) room.done?.();
         update(room);
         return;
       }
@@ -164,7 +163,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           /^[\p{Extended_Pictographic}\p{Regional_Indicator}\u200D\uFE0F\u20E3\p{Emoji_Modifier}\s]+$/u.test(text) &&
           /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(text);
         if (room.phase === 'night' && room.step === 'wolves' &&
-            me.allegiance === 'werewolf' && me.alive && emojiOnly &&
+            me.allegiance === 'werewolf' && !me.asleep && me.alive && emojiOnly &&
             (room.wolfChat || []).length < 60) {
           room.wolfChat = room.wolfChat || [];
           room.wolfChat.push({ night: room.nightNumber, fromId: me.id,
@@ -204,7 +203,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false,
             foxLost: false, princeRevealed: false, promisedPrinceRevealed: false, shyamsterUsed: false, silversmithGiven: false, isVyshnanator: false, vyshnanated: null,
             seen: null, readings: [], lastPowerActionNight: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
-            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0, alphaUsed: false, convertedNight: null }));
+            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0, alphaUsed: false, convertedNight: null, asleep: false, wokeNight: null, startedAsleep: false }));
         }
         update(room);
         return;
@@ -439,10 +438,15 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         // whose balance weights sum near zero for the current table
         // size. The leader can reroll, tweak it manually, or deal.
         const deck = balancedDeck(room.players.length);
-        if (deck) room.settings = { ...room.settings, ...deck };
+        // Automatic mode rebuilds counts/powers but keeps the leader's
+        // Sleeping Wolf choice (clamped to the new werewolf count).
+        if (deck) room.settings = { ...room.settings, ...deck,
+          sleepingWolves: Math.min(room.settings.sleepingWolves || 0, deck.werewolves) };
       } else if (type === 'settings' && host && room.phase === 'lobby') {
         const num = x => Math.max(0, Math.min(20, parseInt(x, 10) || 0));
-        room.settings = { werewolves: num(value.werewolves), tanners: num(value.tanners), firstNightKill: value.firstNightKill === true, vanillaNames: value.vanillaNames === true,
+        room.settings = { werewolves: num(value.werewolves),
+          sleepingWolves: Math.min(num(value.werewolves), num(value.sleepingWolves)),
+          tanners: num(value.tanners), firstNightKill: value.firstNightKill === true, vanillaNames: value.vanillaNames === true,
           minions: num(value.minions), piedpiper: Math.min(1, num(value.piedpiper)), masons: num(value.masons) >= 2 ? 2 : 0,
           powers: Object.fromEntries(Object.keys(POWERS).map(id => [id, value.powers?.[id] ? 1 : 0])) };
       } else if (type === 'moveSeat' && host && room.phase === 'lobby') {
@@ -455,7 +459,8 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           [player.seat, neighbor.seat] = [neighbor.seat, player.seat];
         }
       } else if (type === 'start' && host && room.phase === 'lobby') {
-        const { werewolves: w, tanners, minions = 0, piedpiper = 0, masons = 0, powers } = room.settings;
+        const { werewolves: w, sleepingWolves = 0, tanners, minions = 0, piedpiper = 0, masons = 0, powers } = room.settings;
+        const sleeping = Math.min(sleepingWolves, w);
         const count = room.players.length;
         if (count < 4) return reply('You need at least 4 players.');
         if (w < 1 || w + tanners + minions + piedpiper + masons > count || w >= count - w)
@@ -463,8 +468,12 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
 
         const wolfPowerCount = Object.entries(powers).reduce((total, [id, enabled]) =>
           total + (enabled && POWERS[id].allegiance === 'werewolf' ? 1 : 0), 0);
-        if (wolfPowerCount > w)
-          return reply('There must be at least one Werewolf for every wolf-only power.');
+        // Wolf-only powers go to AWAKE werewolves only — a wolf-only
+        // card would tell a sleeping wolf what they are.
+        if (wolfPowerCount > w - sleeping)
+          return reply(sleeping
+            ? 'Wolf-only powers need awake werewolves — add a werewolf or reduce sleeping wolves.'
+            : 'There must be at least one Werewolf for every wolf-only power.');
         // A Guardian Angel needs another villager-side player to guard:
         // at least two Villager/Mason allegiance cards in the deck.
         if (powers.guardianangel && count - w - tanners - minions - piedpiper < 2)
@@ -481,7 +490,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         // failed start never partially deals cards into the lobby (KI-5).
         {
           const simSides = room.players.map((_, i) =>
-            i < w ? 'werewolf' : i < w + tanners ? 'tanner' :
+            i < sleeping ? 'villager' : i < w ? 'werewolf' : i < w + tanners ? 'tanner' :
             i < w + tanners + minions ? 'minion' :
             i < w + tanners + minions + piedpiper ? 'piedpiper' :
             i < w + tanners + minions + piedpiper + masons ? 'mason' : 'villager');
@@ -507,16 +516,21 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             readings: [], lastPowerActionNight: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, promisedPrinceRevealed: false, shyamsterUsed: false, silversmithGiven: false,
             isVyshnanator: false, vyshnanated: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
-            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0, alphaUsed: false, convertedNight: null }));
+            guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0, alphaUsed: false, convertedNight: null, asleep: false, wokeNight: null, startedAsleep: false }));
+        // Sleeping wolves: a random subset of the werewolves starts
+        // asleep, believing they are villagers (Aman + Naman, Dec 15).
+        for (const p of shuffle(room.players.filter(p => p.allegiance === 'werewolf')).slice(0, sleeping)) {
+          p.asleep = true; p.startedAsleep = true;
+        }
         const powerRecipients = shuffle(room.players.filter(p => p.allegiance !== 'piedpiper'));
         const selectedPowerIds = Object.keys(powers).filter(id => powers[id])
           .sort((a, b) => Number(!!(POWERS[b].allegiance || POWERS[b].notWerewolf)) - Number(!!(POWERS[a].allegiance || POWERS[a].notWerewolf)));
         for (const id of selectedPowerIds) {
           const eligible = POWERS[id].allegiance
-            ? powerRecipients.filter(p => p.allegiance === POWERS[id].allegiance ||
-                (POWERS[id].allegiance === 'villager' && p.allegiance === 'mason'))
+            ? powerRecipients.filter(p => dealSide(p) === POWERS[id].allegiance ||
+                (POWERS[id].allegiance === 'villager' && dealSide(p) === 'mason'))
             : POWERS[id].notWerewolf
-              ? powerRecipients.filter(p => p.allegiance !== 'werewolf')
+              ? powerRecipients.filter(p => dealSide(p) !== 'werewolf')
               : [...powerRecipients];
           const recipient = eligible.pop();
           if (!recipient) return reply(`${POWERS[id].name} needs an eligible allegiance card.`);
@@ -535,7 +549,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       } else if (room.phase === 'night' && me.alive) {
         if (type === 'alphaConvert' && room.step === 'wolves' &&
             !(room.nightNumber === 1 && room.settings.firstNightKill === false) &&
-            me.allegiance === 'werewolf' && me.power === 'alphawolf' && !me.alphaUsed) {
+            me.allegiance === 'werewolf' && !me.asleep && me.power === 'alphawolf' && !me.alphaUsed) {
           // Private toggle: only the Alpha's own view carries it, so the
           // rest of the pack cannot tell who the Alpha is from the UI.
           room.alphaConverts = (room.alphaConverts || []).filter(id => id !== me.id);
@@ -543,10 +557,10 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             room.alphaConverts.push(me.id);
             recordSecret(room, `Night ${room.nightNumber}: Alpha Wolf ${me.name} armed the conversion — tonight's victim will be turned instead of killed, unless protected.`);
           }
-        } else if (type === 'pick' && room.step === 'wolves' && !(room.nightNumber === 1 && room.settings.firstNightKill === false) && me.allegiance === 'werewolf' && t && t !== me) {
+        } else if (type === 'pick' && room.step === 'wolves' && !(room.nightNumber === 1 && room.settings.firstNightKill === false) && me.allegiance === 'werewolf' && !me.asleep && t && t !== me) {
           room.picks[me.id] = t.id;
           recordSecret(room, `Night ${room.nightNumber}: Werewolf ${me.name} chose ${t.name}.`);
-          if (wolves(room).every(p => room.picks[p.id] === t.id)) room.done?.();
+          if (awakeWolves(room).every(p => room.picks[p.id] === t.id)) room.done?.();
         } else if (type === 'power' && typeof POWERS[me.power]?.act === 'function' && t && me.lastPowerActionNight !== room.nightNumber && !isDrained(room, me) &&
             // The Vyshnanator acts at the Vyshnanator step with the stolen
             // power; the original holder acts at their own step. Both act.

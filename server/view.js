@@ -1,5 +1,5 @@
 const { POWERS } = require('./powers');
-const { living, isSilenced } = require('./util');
+const { living, isSilenced, isAsleep } = require('./util');
 const { compactEvents } = require('./log');
 const { deckBalance } = require('./balance');
 
@@ -9,7 +9,11 @@ module.exports = function createView(io) {
     const over = room.phase === 'over';
     // Dead players spectate with full information.
     const spectating = !me.alive && !['lobby', 'reveal'].includes(room.phase);
-    const isWolf = me.allegiance === 'werewolf';
+    // Sleeping wolf: sees a Villager card and no pack until they wake.
+    // Dead players spectate with full information, so the mask lifts
+    // on death (and at game over).
+    const asleepMask = isAsleep(me) && me.alive && !over;
+    const isWolf = me.allegiance === 'werewolf' && !asleepMask;
     // Charms land secretly and are revealed at dawn (Aman, Dec 13):
     // a charm from tonight is absent from the target's view until the
     // phase leaves 'night'; earlier charms stay known through later
@@ -26,7 +30,8 @@ module.exports = function createView(io) {
     ...(over ? { gameSummary: room.gameSummary } : {}),
     spectate: spectating ? {
       cards: room.players.map(p => ({ id: p.id, name: p.name, alive: p.alive,
-        allegiance: p.allegiance, power: p.power ? (POWERS[p.power]?.name || p.power) + (p.isVyshnanator ? ' (Vyshnanator)' : '') : null })),
+        allegiance: p.allegiance, asleep: isAsleep(p) || undefined,
+        power: p.power ? (POWERS[p.power]?.name || p.power) + (p.isVyshnanator ? ' (Vyshnanator)' : '') : null })),
       events: compactEvents(room.playByPlay),
       wolfChat: room.wolfChat || [],
     } : undefined,
@@ -38,7 +43,9 @@ module.exports = function createView(io) {
     dayEliminations: room.dayEliminations || 0,
     nightNumber: room.nightNumber || 0,
     me: { id: me.id, host: me.id === room.players[0].id, alive: me.alive,
-      allegiance: me.allegiance, power: me.power, ready: me.ready, seen: me.seen,
+      allegiance: asleepMask ? 'villager' : me.allegiance,
+      wokeNight: me.wokeNight || undefined,
+      power: me.power, ready: me.ready, seen: me.seen,
       readings: me.readings || [], powerActed: me.lastPowerActionNight === room.nightNumber,
       silenced: (room.silences?.some(s => s.id === me.id) || room.silencedId === me.id) && ['day', 'vote'].includes(room.phase),
       hunterPending: room.pendingHunter === me.id,
@@ -87,6 +94,8 @@ module.exports = function createView(io) {
           room.phase !== 'night' ? room.lovers : room.prevLovers;
         return known?.includes(me.id) ? known.find(id => id !== me.id) : undefined;
       })(),
+      // Minion knows the whole pack from the deal, sleeping wolves
+      // included (they are werewolves; only the pack itself is blind).
       wolves: me.allegiance === 'minion'
         ? room.players.filter(p => p.allegiance === 'werewolf').map(p => p.id) : undefined,
       wolfReady: room.wolfReady?.[me.id] || undefined,
@@ -108,7 +117,9 @@ module.exports = function createView(io) {
       vote: room.nomination?.votes?.[me.id] },
     players: room.players.map(p => ({
       id: p.id, name: p.name, seat: p.seat, alive: p.alive, ready: p.ready,
-      wolf: isWolf && p.allegiance === 'werewolf',
+      // Pack visibility is awake-only: asleep wolves are not shown to
+      // the pack (and see no pack themselves) until they wake.
+      wolf: isWolf && p.allegiance === 'werewolf' && !p.asleep,
       pick: isWolf && room.step === 'wolves' ? room.picks[p.id] : undefined,
       silenced: (room.silences?.some(s => s.id === p.id) || room.silencedId === p.id) && ['day', 'vote'].includes(room.phase),
       // While ballots are open, WHO has voted is public (so the table can

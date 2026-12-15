@@ -44,6 +44,7 @@ export function Lobby({ g }) {
   const wolves = Number(settings.werewolves), tanners = Number(settings.tanners);
   const minions = Number(settings.minions || 0), piedpiper = Number(settings.piedpiper || 0);
   const masons = Number(settings.masons || 0);
+  const sleeping = Math.min(wolves, Number(settings.sleepingWolves || 0));
   const villagers = Math.max(0, count - wolves - tanners - minions - piedpiper - masons);
   const selectedPowers = S.powers.filter(power => settings.powers[power.id]);
   const powerGroups = [
@@ -56,7 +57,7 @@ export function Lobby({ g }) {
   ];
   const powerCardCount = selectedPowers.length;
   const wolfOnlyPowerCount = selectedPowers.filter(power => roleInfo[power.id]?.wolfOnly).length;
-  const wolfOnlyNeedsWerewolves = wolfOnlyPowerCount > wolves;
+  const wolfOnlyNeedsWerewolves = wolfOnlyPowerCount > wolves - sleeping;
   const villagerSide = count - wolves - tanners - minions - piedpiper;
   const guardianNeedsWard = Boolean(settings.powers.guardianangel) && villagerSide < 2;
   const canDeal = count >= 4 && wolves >= 1 &&
@@ -176,7 +177,9 @@ export function Lobby({ g }) {
           {count < 4 ? 'Invite at least four players to begin.'
             : wolves < 1 ? 'Choose at least one werewolf.'
             : wolves + tanners + minions + piedpiper + masons > count ? 'There are more allegiance cards than players.'
-            : wolfOnlyNeedsWerewolves ? 'Add one Werewolf for each wolf-only power.'
+            : wolfOnlyNeedsWerewolves ? (sleeping
+              ? 'Wolf-only powers need awake werewolves — add a werewolf or reduce sleeping wolves.'
+              : 'Add one Werewolf for each wolf-only power.')
             : guardianNeedsWard ? 'The Guardian Angel needs another Villager or Mason to guard — add a villager-side card.'
             : powerCardCount > count - piedpiper ? (piedpiper
               ? 'The Pied Piper gets no additional power — remove a power card or add a player.'
@@ -216,6 +219,24 @@ export function Lobby({ g }) {
           <button className="button small" onClick={() =>
             act('settings', { value: { ...settings, firstNightKill: !settings.firstNightKill } })}>
             {settings.firstNightKill ? 'Turn kill off' : 'Allow first-night kill'}</button>
+        )}
+      </div>
+      <div className="notice" style={{ marginTop: 14 }}>
+        <span className="notice-icon">🐺💤</span>
+        <span>Sleeping wolves: <strong>{sleeping} of {wolves}</strong> werewolves start
+          asleep, believing they are villagers. One wakes at random each night and
+          joins the pack; until then the pack does not see them, detectors still
+          read them as werewolves, and they count toward parity.</span>
+        {readOnly ? null : (
+          <span className="quantity">
+            <button className="button icon-button" aria-label="One fewer sleeping wolf"
+              disabled={sleeping <= 0}
+              onClick={() => act('settings', { value: { ...settings, sleepingWolves: sleeping - 1 } })}>−</button>
+            <strong>{sleeping}</strong>
+            <button className="button icon-button" aria-label="One more sleeping wolf"
+              disabled={sleeping >= wolves}
+              onClick={() => act('settings', { value: { ...settings, sleepingWolves: sleeping + 1 } })}>+</button>
+          </span>
         )}
       </div>
       <p className="footnote">Everyone else receives a Villager card. Masons are villagers who recognize each other and can hold powers — but nobody may claim to be a Mason or say the word during the day. Wolf-only powers go to Werewolves; other powers may land on any allegiance except the Pied Piper, who gets no additional power.</p>

@@ -1,6 +1,6 @@
 const { randomInt } = require('crypto');
 const { recordSecret } = require('./log');
-const { living, readsWerewolf } = require('./util');
+const { living, readsWerewolf, dealSide } = require('./util');
 
 // Add new powers here. nightOrder decides when they wake.
 //
@@ -117,10 +117,13 @@ const POWERS = {
       // not take hold on the wrong allegiance (copier gets nothing).
       if (copied) {
         const def = POWERS[copied];
+        // An asleep wolf copies as a villager: gaining a wolf-only
+        // power would tell them what they are before they wake.
+        const side = dealSide(actor);
         const eligible = def.allegiance
-          ? actor.allegiance === def.allegiance ||
-            (def.allegiance === 'villager' && actor.allegiance === 'mason')
-          : def.notWerewolf ? actor.allegiance !== 'werewolf' : true;
+          ? side === def.allegiance ||
+            (def.allegiance === 'villager' && side === 'mason')
+          : def.notWerewolf ? side !== 'werewolf' : true;
         if (!eligible) copied = null;
       }
       actor.vyshnanated = copied || 'none';

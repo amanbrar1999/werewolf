@@ -13,6 +13,10 @@ export function StatusBanners({ g }) {
   if (!me.alive || S.phase === 'reveal' || S.phase === 'lobby') return null;
   const nameOf = id => S.players.find(p => p.id === id)?.name;
   const banners = [];
+  if (me.wokeNight)
+    banners.push({ key: 'woke', icon: '🐺', tone: 'drained',
+      title: `You woke up on Night ${me.wokeNight} — you are a werewolf`,
+      detail: 'You started the game asleep, believing you were a villager. You wake with the pack each night now and win with the werewolves.' });
   if (me.convertedNight)
     banners.push({ key: 'converted', icon: '🐺', tone: 'drained',
       title: 'You were turned by the Alpha Wolf',

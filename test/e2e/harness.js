@@ -142,7 +142,9 @@ class Game {
     for (const id of opts.extraPowers || []) powers[id] = 1;
     game.act(names[0], 'settings', {
       value: {
-        werewolves: count('werewolf'), tanners: count('tanner'),
+        werewolves: count('werewolf'),
+        sleepingWolves: seats.filter(s => s.asleep).length,
+        tanners: count('tanner'),
         minions: count('minion'), piedpiper: count('piedpiper'),
         masons: count('mason'), firstNightKill: opts.firstNightKill !== false,
         vanillaNames: !!opts.vanillaNames, powers,
@@ -159,6 +161,8 @@ class Game {
       isVyshnanator: false, vyshnanated: null, silversmithGiven: false, lastProtectedId: null,
       lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
       guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0,
+      alphaUsed: false, convertedNight: null,
+      asleep: !!seats[i].asleep, startedAsleep: !!seats[i].asleep, wokeNight: null,
       ...(opts.playerFields?.[p.name] || {}),
     }));
     room.masons = room.players.filter(p => p.allegiance === 'mason').map(p => p.id);
@@ -269,7 +273,7 @@ class Game {
       return (plan.random ? pool[Math.floor(plan.random() * pool.length)] : pool[0]).name;
     };
     if (step === 'wolves') {
-      const wolvesAlive = living.filter(p => p.allegiance === 'werewolf');
+      const wolvesAlive = living.filter(p => p.allegiance === 'werewolf' && !p.asleep);
       if (room.nightNumber === 1 && room.settings.firstNightKill === false) {
         for (const w of wolvesAlive) this.act(w.name, 'wolfReady');
       } else {
@@ -279,7 +283,7 @@ class Game {
           if (plan.alphaConvert || (plan.random && plan.random() < 0.3))
             this.act(w.name, 'alphaConvert', { value: true });
         const common = plan.wolfTarget ||
-          choose(wolvesAlive[0], p => p.allegiance !== 'werewolf') ||
+          choose(wolvesAlive[0], p => p.allegiance !== 'werewolf' || p.asleep) ||
           living.find(p => p.allegiance !== 'werewolf')?.name;
         for (const w of wolvesAlive) {
           const target = plan.wolfTargets?.[w.name] || common;

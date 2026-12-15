@@ -43,7 +43,7 @@ export function NightActions({ g, alive, others, findName }) {
       const pack = S.players.filter(p => p.wolf && p.id !== me.id).map(p => p.name).join(', ') || 'just you';
       return (
         <Panel eyebrow="Werewolves awake · first night" title="Recognize your pack."
-          lede={`There is no kill on the first night. Your pack: ${pack}. Tap ready when you know them — the night continues once every werewolf is ready.`}>
+          lede={`There is no kill on the first night. Your pack: ${pack}. Tap ready when you know them — the night continues once every awake werewolf is ready.`}>
           <div className="actions">
             {me.wolfReady
               ? <Notice icon="✓">Ready. Waiting for the rest of the pack.</Notice>
@@ -60,7 +60,7 @@ export function NightActions({ g, alive, others, findName }) {
       const selected = pickers.length ? S.players.find(p => p.id === pickers[0].pick)?.id : null;
       return (
         <Panel eyebrow="Werewolves awake" title="Agree on a target."
-          lede="Every living werewolf must choose the same victim. Your picks are visible to the pack only.">
+          lede={`Every awake werewolf must choose the same victim. Your picks are visible to the pack only.${Number(S.settings.sleepingWolves || 0) > 0 ? ' Sleeping wolves are not shown and do not pick until they wake.' : ''}`}>
           {pickers.length ? (
             <Notice icon="✦" style={{ marginBottom: 15 }}>
               {pickers.map(p => `${p.name} chose ${findName(p.pick)}`).join(' · ')}</Notice>

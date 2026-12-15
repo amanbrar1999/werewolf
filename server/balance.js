@@ -72,11 +72,21 @@ const POWER_WEIGHTS = {
   alphawolf: [0, -5],
 };
 
+// Sleeping Wolf weight guess: +2 per sleeping wolf (effective -4 vs a
+// plain werewolf's -6). They still count for parity and detectors read
+// them as wolves, but they may vote/power against the pack, can be
+// hanged or even pack-killed before waking, and the pack starts
+// incomplete. Less of a handicap than a Minion (-4, no kill ever)
+// because they do wake and join the kill; more than nothing because
+// the village gets free information-free days against them.
+const SLEEPING_WOLF_WEIGHT = 2;
+
 function allegianceCounts(settings, count) {
   const w = settings.werewolves || 0, t = settings.tanners || 0;
   const m = settings.minions || 0, piper = settings.piedpiper || 0;
   const masons = settings.masons || 0;
-  return { werewolf: w, tanner: t, minion: m, piedpiper: piper,
+  const sleeping = Math.min(w, settings.sleepingWolves || 0);
+  return { werewolf: w, sleeping, tanner: t, minion: m, piedpiper: piper,
     mason: masons, villager: Math.max(0, count - w - t - m - piper - masons) };
 }
 
@@ -85,9 +95,12 @@ function allegianceCounts(settings, count) {
 function expectedPowerWeight(id, counts) {
   const [v, w] = POWER_WEIGHTS[id] || [0, 0];
   const def = POWERS[id];
+  // Sleeping wolves are dealt powers as villagers and use them as
+  // villagers until they wake, so they take the villager-side weight;
+  // wolf-only powers can only land on awake werewolves.
   const seats = [
-    ['villager', counts.villager + counts.mason, v],
-    ['werewolf', counts.werewolf, w],
+    ['villager', counts.villager + counts.mason + counts.sleeping, v],
+    ['werewolf', counts.werewolf - counts.sleeping, w],
     ['minion', counts.minion, w * 0.7],
     ['tanner', counts.tanner, 0],
   ].filter(([side]) => def.allegiance
@@ -101,7 +114,8 @@ function expectedPowerWeight(id, counts) {
 function deckBalance(settings, count) {
   const counts = allegianceCounts(settings, count);
   const allegiance = Object.entries(counts)
-    .reduce((sum, [side, n]) => sum + n * ALLEGIANCE_WEIGHTS[side], 0);
+    .reduce((sum, [side, n]) => sum + n * (ALLEGIANCE_WEIGHTS[side] || 0), 0) +
+    counts.sleeping * SLEEPING_WOLF_WEIGHT;
   const powers = {};
   let powerTotal = 0;
   for (const id of Object.keys(POWERS)) {
@@ -162,4 +176,4 @@ function balancedDeck(count, rng = Math.random) {
   return best?.settings;
 }
 
-module.exports = { ALLEGIANCE_WEIGHTS, POWER_WEIGHTS, deckBalance, balancedDeck };
+module.exports = { ALLEGIANCE_WEIGHTS, POWER_WEIGHTS, SLEEPING_WOLF_WEIGHT, deckBalance, balancedDeck };
