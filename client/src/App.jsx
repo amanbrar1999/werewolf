@@ -145,7 +145,7 @@ export default function App() {
       // New deal or back to the lobby: reset tabs so the leader lands on
       // Game (hand + ready button) and dead players on Your hand.
       if (prev && prev.phase !== state.phase &&
-          ['lobby', 'reveal'].includes(state.phase)) {
+          ['lobby', 'draft', 'reveal'].includes(state.phase)) {
         setLeaderTab('game');
         setDeadTab('hand');
       }

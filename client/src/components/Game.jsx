@@ -7,8 +7,10 @@ import { SpectatePanel } from './SpectatePanel.jsx';
 import { LeaderActions } from './LeaderActions.jsx';
 import { CutthroatPanel, BinibroPanel } from './PowerPanels.jsx';
 import { GameActions } from './actions/GameActions.jsx';
+import { DraftPanel } from './DraftPanel.jsx';
 
 const phaseCopy = {
+  draft: ['The draft', 'One player at a time, in a secret order, chooses from three cards. Nobody sees anyone else’s offers or picks.'],
   reveal: ['Cards are dealt', 'Your hand starts hidden — tap “Show my card” to look it over. When everyone is ready, the first night begins.'],
   night: ['Night has fallen', 'Listen to the leader’s prompts and keep the village quiet.'],
   day: ['The village wakes', 'Talk it over, then nominate someone. At most two deaths today — chains can exceed that, then night falls.'],
@@ -54,7 +56,9 @@ export function Game({ g }) {
             ? <LeaderActions g={g} />
             : !S.me.alive && g.deadTab === 'all' && S.spectate
               ? <SpectatePanel g={g} />
-              : <><StatusBanners g={g} /><OwnHand g={g} /><CutthroatPanel g={g} /><BinibroPanel g={g} /><GameActions g={g} /></>}
+              : S.phase === 'draft'
+                ? <DraftPanel g={g} />
+                : <><StatusBanners g={g} /><OwnHand g={g} /><CutthroatPanel g={g} /><BinibroPanel g={g} /><GameActions g={g} /></>}
           <EventLog g={g} />
         </div>
         <aside className="stack">

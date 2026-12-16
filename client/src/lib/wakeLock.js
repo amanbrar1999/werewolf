@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 // Phases where the game is live. Lobby / over / no state: let it sleep.
-export const WAKE_LOCK_PHASES = ['reveal', 'night', 'day', 'vote'];
+export const WAKE_LOCK_PHASES = ['draft', 'reveal', 'night', 'day', 'vote'];
 export function wakeLockWantedForPhase(phase) {
   return WAKE_LOCK_PHASES.includes(phase);
 }

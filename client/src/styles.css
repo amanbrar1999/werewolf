@@ -751,3 +751,11 @@ html.win-tanner .button, html.win-angel .button, html.win-whitewolf .button {
 .status-banner.tone-copied { border-color: #93c5fd; background: linear-gradient(90deg, rgba(147,197,253,.25), rgba(147,197,253,.07)); }
 .status-banner.tone-mason { border-color: #86efac; background: linear-gradient(90deg, rgba(134,239,172,.22), rgba(134,239,172,.06)); }
 .status-banner.tone-drained { border-color: #c084fc; background: linear-gradient(90deg, rgba(192,132,252,.25), rgba(192,132,252,.07)); }
+
+/* Draft mode: choice-of-3 offers, tappable cards; identical waiting screen. */
+.draft-offers { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.draft-offer { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.draft-offer .playing-card { height: 100%; }
+.draft-offer:hover .playing-card, .draft-offer:focus-visible .playing-card { outline: 3px solid rgba(230,199,131,.8); outline-offset: 2px; }
+.draft-waiting { font-size: 20px; text-align: center; padding: 18px 0 8px; }
+.draft-mode-picker { display: inline-flex; gap: 6px; flex-wrap: wrap; }

@@ -8,12 +8,18 @@ module.exports = function createView(io) {
   function view(room, me) {
     const over = room.phase === 'over';
     // Dead players spectate with full information.
-    const spectating = !me.alive && !['lobby', 'reveal'].includes(room.phase);
+    const spectating = !me.alive && !['lobby', 'reveal', 'draft'].includes(room.phase);
     // Sleeping wolf: sees a Villager card and no pack until they wake.
     // Dead players spectate with full information, so the mask lifts
     // on death (and at game over).
     const asleepMask = isAsleep(me) && me.alive && !over;
-    const isWolf = me.allegiance === 'werewolf' && !asleepMask;
+    // Draft phase: nobody's cards are known yet — the non-drafted
+    // dimension is pre-dealt server-side, so mask own allegiance/power
+    // and every derived identity (pack, Minion's wolves, Tanner) until
+    // the reveal. Only the current picker sees their own offers; order,
+    // progress, and other offers never leave the server.
+    const drafting = room.phase === 'draft';
+    const isWolf = !drafting && me.allegiance === 'werewolf' && !asleepMask;
     // Charms land secretly and are revealed at dawn (Aman, Dec 13):
     // a charm from tonight is absent from the target's view until the
     // phase leaves 'night'; earlier charms stay known through later
@@ -36,6 +42,13 @@ module.exports = function createView(io) {
       wolfChat: room.wolfChat || [],
     } : undefined,
     powers: Object.entries(POWERS).map(([id, p]) => ({ id, name: p.name })),
+    draft: drafting && room.draft ? (() => {
+      const pickerId = room.draft.order[room.draft.turn];
+      const yourTurn = pickerId === me.id;
+      return { pass: room.draft.passes[room.draft.passIndex], yourTurn,
+        ...(yourTurn ? { offers: room.draft.offers,
+          deadline: room.draft.deadline } : {}) };
+    })() : undefined,
     step: room.step,
     // Raven mark is public at dawn, hidden during the night.
     ravenMark: room.phase === 'night' ? undefined : room.ravenMark || undefined,
@@ -43,9 +56,9 @@ module.exports = function createView(io) {
     dayEliminations: room.dayEliminations || 0,
     nightNumber: room.nightNumber || 0,
     me: { id: me.id, host: me.id === room.players[0].id, alive: me.alive,
-      allegiance: asleepMask ? 'villager' : me.allegiance,
+      allegiance: drafting ? null : asleepMask ? 'villager' : me.allegiance,
       wokeNight: me.wokeNight || undefined,
-      power: me.power, ready: me.ready, seen: me.seen,
+      power: drafting ? null : me.power, ready: me.ready, seen: me.seen,
       readings: me.readings || [], powerActed: me.lastPowerActionNight === room.nightNumber,
       silenced: (room.silences?.some(s => s.id === me.id) || room.silencedId === me.id) && ['day', 'vote'].includes(room.phase),
       hunterPending: room.pendingHunter === me.id,
@@ -57,15 +70,15 @@ module.exports = function createView(io) {
       binibroUsed: me.power === 'binibro' ? !!me.binibroUsed : undefined,
       binillionaireUsed: me.power === 'binillionaire' ? !!me.binillionaireUsed : undefined,
       bribed: room.nomination?.bribedBy === me.id || undefined,
-      masons: me.allegiance === 'mason' && room.masonsRevealed ? room.masons.filter(id => id !== me.id) : undefined,
-      tannerId: me.power === 'shyamster' ? room.players.find(p => p.allegiance === 'tanner')?.id : undefined,
+      masons: !drafting && me.allegiance === 'mason' && room.masonsRevealed ? room.masons.filter(id => id !== me.id) : undefined,
+      tannerId: !drafting && me.power === 'shyamster' ? room.players.find(p => p.allegiance === 'tanner')?.id : undefined,
       mediumMessages: me.power === 'medium' ? me.mediumMessages || [] : undefined,
       mediumSignalSeq: me.power === 'medium' ? me.mediumSignalSeq || 0 : undefined,
       mediumSubmission: !me.alive && room.phase === 'night' && room.step === 'medium'
         ? (room.mediumSubmissions || []).find(
             x => x.night === room.nightNumber && x.fromId === me.id) || undefined
         : undefined,
-      guardianWardId: me.power === 'guardianangel' ? me.guardianWardId || undefined : undefined,
+      guardianWardId: !drafting && me.power === 'guardianangel' ? me.guardianWardId || undefined : undefined,
       guardianHealUsed: me.power === 'guardianangel' ? !!me.guardianHealUsed : undefined,
       guardianSavedCount: me.guardianSavedCount || undefined,
       foxLost: me.power === 'fox' ? !!me.foxLost : undefined,
@@ -96,7 +109,7 @@ module.exports = function createView(io) {
       })(),
       // Minion knows the whole pack from the deal, sleeping wolves
       // included (they are werewolves; only the pack itself is blind).
-      wolves: me.allegiance === 'minion'
+      wolves: !drafting && me.allegiance === 'minion'
         ? room.players.filter(p => p.allegiance === 'werewolf').map(p => p.id) : undefined,
       wolfReady: room.wolfReady?.[me.id] || undefined,
       alphaUsed: me.power === 'alphawolf' ? !!me.alphaUsed : undefined,

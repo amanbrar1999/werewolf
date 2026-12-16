@@ -197,7 +197,9 @@ export function Lobby({ g }) {
       ) : (
         <div className="actions">
           <button className="button primary full" onClick={() => act('start')} disabled={!canDeal}>
-            Shuffle &amp; deal the cards <span aria-hidden="true">↗</span></button>
+            {settings.draftMode && settings.draftMode !== 'off'
+              ? <>Start the draft <span aria-hidden="true">↗</span></>
+              : <>Shuffle &amp; deal the cards <span aria-hidden="true">↗</span></>}</button>
         </div>
       )}
       <div className="notice" style={{ marginTop: 14 }}>
@@ -236,6 +238,27 @@ export function Lobby({ g }) {
             <button className="button icon-button" aria-label="One more sleeping wolf"
               disabled={sleeping >= wolves}
               onClick={() => act('settings', { value: { ...settings, sleepingWolves: sleeping + 1 } })}>+</button>
+          </span>
+        )}
+      </div>
+      <div className="notice" style={{ marginTop: 14 }}>
+        <span className="notice-icon">🃏</span>
+        <span>Draft mode: {settings.draftMode === 'allegiance'
+          ? 'players draft their allegiance card (choice of 3, secret order, 10s per pick); powers are dealt at random.'
+          : settings.draftMode === 'power'
+            ? 'players draft their power card (choice of 3, secret order, 10s per pick); allegiances are dealt at random.'
+            : settings.draftMode === 'both'
+              ? 'players draft allegiance, then power, in two passes (choice of 3, secret order, 10s per pick).'
+              : 'off — cards are shuffled and dealt at random.'}</span>
+        {readOnly ? null : (
+          <span className="draft-mode-picker" role="group" aria-label="Draft mode">
+            {[['off', 'Off'], ['allegiance', 'Allegiance'], ['power', 'Power'], ['both', 'Both']].map(([mode, label]) => (
+              <button key={mode} type="button"
+                className={`button small${(settings.draftMode || 'off') === mode ? ' primary' : ''}`}
+                aria-pressed={(settings.draftMode || 'off') === mode}
+                onClick={() => act('settings', { value: { ...settings, draftMode: mode } })}>
+                {label}</button>
+            ))}
           </span>
         )}
       </div>
