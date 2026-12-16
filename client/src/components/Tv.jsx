@@ -18,6 +18,7 @@ export function Tv({ g }) {
 
   const phaseTitle = {
     lobby: 'Gathering the village',
+    draft: 'The draft',
     reveal: 'Cards are dealt',
     night: `Night ${S.nightNumber}`,
     day: `Day ${S.nightNumber}`,
@@ -26,6 +27,7 @@ export function Tv({ g }) {
   }[S.phase] || 'The village waits';
   const phaseDetail = {
     lobby: `Join on your phones with lobby code ${S.code}.`,
+    draft: 'Cards are being drafted one player at a time, in a secret order.',
     reveal: 'Look at your cards. The first night begins when everyone is ready.',
     night: 'Everyone, close your eyes. Listen for the narrator.',
     day: 'The village discusses. Nominate, second, then vote.',

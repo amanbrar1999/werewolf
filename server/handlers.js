@@ -3,10 +3,41 @@ const { POWERS, MEDIUM_GESTURES, assignGuardianWards } = require('./powers');
 const { recordSecret, recordPublicEvent } = require('./log');
 const { shuffle, living, wolves, awakeWolves, isAsleep, dealSide, isSilenced, areAdjacent, isDrained, pushLog } = require('./util');
 const { balancedDeck } = require('./balance');
+const { createDraft, DRAFT_MODES } = require('./draft');
 
 // Socket handlers: joining/reconnecting and every player action.
 module.exports = function registerHandlers({ io, rooms, update, engine }) {
   const { night, resolveVote, resolveDeaths, announceDeathStories, checkWin, revealGameSummary, emitSound, startVoteReminder } = engine;
+
+  // Shared end of the deal (shuffled or drafted): random power deal if
+  // powers weren't drafted, Guardian wards, Mason roster, reveal phase.
+  function finishDeal(room, dealPowers) {
+    if (dealPowers) {
+      const recipients = shuffle(room.players.filter(p => p.allegiance !== 'piedpiper'));
+      const ids = Object.keys(room.settings.powers).filter(id => room.settings.powers[id])
+        .sort((a, b) => Number(!!(POWERS[b].allegiance || POWERS[b].notWerewolf)) - Number(!!(POWERS[a].allegiance || POWERS[a].notWerewolf)));
+      for (const id of ids) {
+        const eligible = POWERS[id].allegiance
+          ? recipients.filter(p => dealSide(p) === POWERS[id].allegiance ||
+              (POWERS[id].allegiance === 'villager' && dealSide(p) === 'mason'))
+          : POWERS[id].notWerewolf
+            ? recipients.filter(p => dealSide(p) !== 'werewolf')
+            : [...recipients];
+        const recipient = eligible.pop();
+        recipient.power = id;
+        recipients.splice(recipients.indexOf(recipient), 1);
+      }
+    }
+    assignGuardianWards(room);
+    room.masons = room.players.filter(p => p.allegiance === 'mason').map(p => p.id);
+    emitSound(room, 'deal');
+    Object.assign(room, { phase: 'reveal', winner: null, narratorPrompt: null, announcement: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
+      dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null, silverBullets: [],
+      protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, prevLovers: null, loversSetNight: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, charmHistory: [], charmNights: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], mediumSubmissions: [], wolfChat: [], alphaConverts: [], alphaResult: null, lastDeathStoryIndex: null });
+    update(room);
+  }
+  const draft = createDraft({ update,
+    finish: room => finishDeal(room, room.settings.draftMode === 'allegiance') });
 
   // Distractor redirect, resolved generically at action-target
   // resolution: a distracted actor's chosen target(s) land on the
@@ -99,7 +130,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[randomInt(23)]).join('');
           while (rooms.has(code));
           room = { code, players: [], spectators: new Set(), narratorPrompt: null, announcement: null, phase: 'lobby', log: [], picks: {},
-            settings: { werewolves: 1, sleepingWolves: 0, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, powers: {
+            settings: { werewolves: 1, sleepingWolves: 0, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, draftMode: 'off', powers: {
               seer: 1, seedhir: 0, bear: 0, soothsayer: 0, nightsoothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, promisedprince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
               silencer: 0, hunter: 0, distractor: 0, silversmith: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, alphawolf: 0, villagedrunk: 0, guardianangel: 0, medium: 0,
             } } };
@@ -182,6 +213,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           type === 'shyamsterReveal' && !['lobby', 'over'].includes(room.phase) &&
             room.settings.powers.shyamster && room.settings.tanners > 0)) {
         room.gen = (room.gen || 0) + 1;
+        draft.cancel(room);
         room.done?.();
         if (type === 'shyamsterReveal') {
           const tanner = room.players.find(p => p.allegiance === 'tanner');
@@ -447,6 +479,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         room.settings = { werewolves: num(value.werewolves),
           sleepingWolves: Math.min(num(value.werewolves), num(value.sleepingWolves)),
           tanners: num(value.tanners), firstNightKill: value.firstNightKill === true, vanillaNames: value.vanillaNames === true,
+          draftMode: DRAFT_MODES.includes(value.draftMode) ? value.draftMode : 'off',
           minions: num(value.minions), piedpiper: Math.min(1, num(value.piedpiper)), masons: num(value.masons) >= 2 ? 2 : 0,
           powers: Object.fromEntries(Object.keys(POWERS).map(id => [id, value.powers?.[id] ? 1 : 0])) };
       } else if (type === 'moveSeat' && host && room.phase === 'lobby') {
@@ -506,43 +539,51 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             simPool.splice(idx, 1);
           }
         }
-        const sides = shuffle(room.players.map((_, i) =>
+        const sideDeck = room.players.map((_, i) =>
           i < w ? 'werewolf' : i < w + tanners ? 'tanner' :
           i < w + tanners + minions ? 'minion' :
           i < w + tanners + minions + piedpiper ? 'piedpiper' :
-          i < w + tanners + minions + piedpiper + masons ? 'mason' : 'villager'));
+          i < w + tanners + minions + piedpiper + masons ? 'mason' : 'villager');
+        const draftMode = room.settings.draftMode || 'off';
+        const draftAllegiance = draftMode === 'allegiance' || draftMode === 'both';
+        const draftPower = draftMode === 'power' || draftMode === 'both';
+        const sides = draftAllegiance ? sideDeck.map(() => null) : shuffle([...sideDeck]);
         room.players.forEach((p, i) => Object.assign(p,
           { allegiance: sides[i], power: null, alive: true, ready: false, seen: null,
             readings: [], lastPowerActionNight: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, promisedPrinceRevealed: false, shyamsterUsed: false, silversmithGiven: false,
             isVyshnanator: false, vyshnanated: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
             guardianWardId: null, guardianHealUsed: false, guardianSavedCount: 0, mediumMessages: [], mediumSignalSeq: 0, alphaUsed: false, convertedNight: null, asleep: false, wokeNight: null, startedAsleep: false }));
-        // Sleeping wolves: a random subset of the werewolves starts
-        // asleep, believing they are villagers (Aman + Naman, Dec 15).
-        for (const p of shuffle(room.players.filter(p => p.allegiance === 'werewolf')).slice(0, sleeping)) {
-          p.asleep = true; p.startedAsleep = true;
+        Object.assign(room, { log: [], playByPlay: [], gameSummary: null, step: null });
+        if (draftMode === 'off') {
+          // Sleeping wolves: a random subset of the werewolves starts
+          // asleep, believing they are villagers (Aman + Naman, Dec 15).
+          for (const p of shuffle(room.players.filter(p => p.allegiance === 'werewolf')).slice(0, sleeping)) {
+            p.asleep = true; p.startedAsleep = true;
+          }
+          finishDeal(room, true);
+          return;
         }
-        const powerRecipients = shuffle(room.players.filter(p => p.allegiance !== 'piedpiper'));
-        const selectedPowerIds = Object.keys(powers).filter(id => powers[id])
-          .sort((a, b) => Number(!!(POWERS[b].allegiance || POWERS[b].notWerewolf)) - Number(!!(POWERS[a].allegiance || POWERS[a].notWerewolf)));
-        for (const id of selectedPowerIds) {
-          const eligible = POWERS[id].allegiance
-            ? powerRecipients.filter(p => dealSide(p) === POWERS[id].allegiance ||
-                (POWERS[id].allegiance === 'villager' && dealSide(p) === 'mason'))
-            : POWERS[id].notWerewolf
-              ? powerRecipients.filter(p => dealSide(p) !== 'werewolf')
-              : [...powerRecipients];
-          const recipient = eligible.pop();
-          if (!recipient) return reply(`${POWERS[id].name} needs an eligible allegiance card.`);
-          recipient.power = id;
-          powerRecipients.splice(powerRecipients.indexOf(recipient), 1);
+        // Draft mode: the non-drafted dimension is dealt now but masked
+        // in every view until the reveal (server/view.js).
+        if (!draftAllegiance) {
+          for (const p of shuffle(room.players.filter(p => p.allegiance === 'werewolf')).slice(0, sleeping)) {
+            p.asleep = true; p.startedAsleep = true;
+          }
         }
-        assignGuardianWards(room);
-        room.masons = room.players.filter(p => p.allegiance === 'mason').map(p => p.id);
-        emitSound(room, 'deal');
-        Object.assign(room, { phase: 'reveal', log: [], winner: null, narratorPrompt: null, announcement: null, nightNumber: 0, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [],
-          dayEliminations: 0, masonsRevealed: false, pendingHunter: null, silencedId: null, silverBullets: [],
-          protectedId: null, protectedIds: [], silences: [], distractions: [], lastProtectedId: null, lovers: null, prevLovers: null, loversSetNight: null, knightRevenge: null, charmed: [], charmCounts: {}, lastCharmNight: {}, charmHistory: [], charmNights: {}, ravenMark: null, ravenMarks: [], wolvesSickDue: null, drunkDeathsDue: [], knightRevenge: null, mediumSubmissions: [], wolfChat: [], alphaConverts: [], alphaResult: null, lastDeathStoryIndex: null });
+        room.phase = 'draft';
+        const powerIds = Object.keys(powers).filter(id => powers[id]);
+        draft.begin(room,
+          [...(draftAllegiance ? ['allegiance'] : []), ...(draftPower ? ['power'] : [])],
+          { allegiance: [...sideDeck],
+            // Power pool: selected powers plus a blank for every other
+            // power-eligible seat (the Piper never receives one).
+            power: [...powerIds,
+              ...Array(Math.max(0, count - piedpiper - powerIds.length)).fill(null)] });
+        return;
+      } else if (type === 'draftPick' && room.phase === 'draft') {
+        draft.pick(room, me, value);
+        return;
       } else if (type === 'ready' && room.phase === 'reveal') {
         me.ready = true;
         if (room.players.every(p => p.ready)) return night(room);

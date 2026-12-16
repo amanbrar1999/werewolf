@@ -22,7 +22,8 @@ function checkStateInvariants(room, state, violations) {
   const me = room.players.find(p => p.id === state.me?.id);
   if (!me) { violations.push('state emitted for unknown player'); return; }
   const over = state.phase === 'over';
-  const spectating = !me.alive && !['lobby', 'reveal'].includes(state.phase);
+  const spectating = !me.alive && !['lobby', 'reveal', 'draft'].includes(state.phase);
+  const drafting = state.phase === 'draft';
   const bad = msg => violations.push(`${me.name} (${me.allegiance}/${me.power || '-'}): ${msg}`);
 
   if (!over && me.alive && state.gameSummary) bad('gameSummary leaked before game over');
@@ -53,18 +54,18 @@ function checkStateInvariants(room, state, violations) {
     ['binillionaireUsed', me.power === 'binillionaire'],
     ['foxLost', me.power === 'fox'],
     ['shyamsterUsed', me.power === 'nightsoothsayer'],
-    ['tannerId', me.power === 'shyamster'],
+    ['tannerId', !drafting && me.power === 'shyamster'],
     ['mediumMessages', me.power === 'medium'],
     ['mediumSignalSeq', me.power === 'medium'],
     ['mediumSubmission', !me.alive && room.phase === 'night' && room.step === 'medium'],
-    ['guardianWardId', me.power === 'guardianangel'],
+    ['guardianWardId', !drafting && me.power === 'guardianangel'],
     ['guardianHealUsed', me.power === 'guardianangel'],
     ['silversmithGiven', me.power === 'silversmith'],
     // Dawn-deferred grant: no trace of a bullet received tonight.
     ['silverBulletCount', !!room.silverBullets?.some(b => b.holderId === me.id &&
       ((b.givenNight ?? 0) < (room.nightNumber || 0) || room.phase !== 'night'))],
-    ['wolves', me.allegiance === 'minion'],
-    ['masons', me.allegiance === 'mason' && room.masonsRevealed],
+    ['wolves', !drafting && me.allegiance === 'minion'],
+    ['masons', !drafting && me.allegiance === 'mason' && room.masonsRevealed],
     // Dawn-deferred lovers: a pair set tonight must not appear in
     // either lover's view until dawn (old pair still shows).
     ['lover', !!(((room.loversSetNight ?? 0) < (room.nightNumber || 0) ||
@@ -84,12 +85,24 @@ function checkStateInvariants(room, state, violations) {
     if (m[field] !== undefined && !allowed) bad(`me.${field} leaked to ineligible player`);
   if (m.toughGirlWounded !== undefined) bad('own toughGirlWounded disclosed');
   // Sleeping wolf sees a Villager card until they wake (or die / game over).
-  const expectedAllegiance = me.allegiance === 'werewolf' && me.asleep && me.alive && !over
-    ? 'villager' : me.allegiance;
+  // During the draft nobody's cards are known, own included.
+  const expectedAllegiance = drafting ? null
+    : me.allegiance === 'werewolf' && me.asleep && me.alive && !over
+      ? 'villager' : me.allegiance;
   if (m.allegiance !== expectedAllegiance) bad('own allegiance wrong in view');
   if (m.wokeNight !== undefined && !me.wokeNight) bad('wokeNight leaked before waking');
   if (m.asleep !== undefined) bad('own asleep flag disclosed');
-  if ((m.power || null) !== (me.power || null)) bad('own power wrong in view');
+  if ((m.power || null) !== (drafting ? null : me.power || null)) bad('own power wrong in view');
+  // Draft offers go only to the current picker; order/progress never sent.
+  if (state.draft !== undefined) {
+    if (!drafting) bad('draft payload outside draft phase');
+    const pickerId = room.draft?.order[room.draft.turn];
+    if (state.draft.yourTurn !== (pickerId === me.id)) bad('draft yourTurn wrong');
+    if (pickerId !== me.id && state.draft.offers !== undefined)
+      bad('draft offers leaked to non-picker');
+    if (state.draft.order !== undefined || state.draft.turn !== undefined)
+      bad('draft order/progress leaked');
+  } else if (drafting) bad('draft payload missing during draft');
   if (me.allegiance === 'piedpiper' && me.power) bad('pied piper holds an additional power');
 
   for (const p of state.players) {
