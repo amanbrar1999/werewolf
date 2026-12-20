@@ -316,7 +316,7 @@ export function Lobby({ g }) {
               <span className="count-pill">{count} at the table</span>
             </div>
             <RoundTable g={g} />
-            <PlayerList g={g} showCards={false} seatControls={me.host} />
+            <PlayerList g={g} showCards={false} seatControls={me.host} removeControls={me.host} />
           </section>
         </aside>
       </div>

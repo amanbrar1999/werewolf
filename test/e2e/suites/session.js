@@ -189,3 +189,90 @@ test('session', 'leave lobby: seat removed, leadership passes, last out closes, 
   assert.equal(g2.room.players.length, 5);
   g2.assertNoViolations();
 });
+
+test('session', 'open lobbies: listed in setup, gone after start/stale, join via listing, code join unchanged', async () => {
+  const g = new Game();
+  const host = g.connect('Ana');
+  g.connect('Ben', host.reply.code);
+  const watcher = g.spectate(host.reply.code);
+  const list = () => {
+    let out;
+    watcher.socket.emitFromClient('listLobbies', r => { out = r; });
+    return out;
+  };
+  let listed = list();
+  assert.equal(listed.length, 1);
+  const ana = listed[0];
+  assert.deepEqual(Object.keys(ana).sort(), ['code', 'host', 'players'],
+    'listing exposes more than host/count/code');
+  assert.equal(ana.host, 'Ana');
+  assert.equal(ana.players, 2);
+  assert.equal(ana.code, host.reply.code);
+  // Join via the listing handle.
+  const dee = g.connect('Dee', ana.code);
+  assert.equal(dee.reply.error, undefined);
+  assert.equal(list()[0].players, 3);
+  // Code join still works exactly as before.
+  const eli = g.connect('Eli', host.reply.code);
+  assert.equal(eli.reply.error, undefined);
+  // Started game disappears from the list.
+  g.room.phase = 'reveal';
+  assert.equal(list().length, 0, 'started lobby still listed');
+  g.room.phase = 'lobby';
+  // Abandoned lobby (idle > 2h) is hidden, but code join still works.
+  g.room.lastActivity = Date.now() - 3 * 60 * 60 * 1000;
+  assert.equal(list().length, 0, 'stale lobby still listed');
+  const fay = g.connect('Fay', host.reply.code);
+  assert.equal(fay.reply.error, undefined, 'code join broke for stale lobby');
+  // Empty/closed lobby is not listed.
+  for (const name of ['Ana', 'Ben', 'Dee', 'Eli', 'Fay']) g.act(name, 'leave');
+  assert.equal(g.rooms.size, 0);
+  assert.equal(list().length, 0);
+  g.assertNoViolations();
+});
+
+test('session', 'leader remove-player: setup only, leader only, kicked client cleared, may rejoin', async () => {
+  const g = new Game();
+  const host = g.connect('Ana');
+  g.connect('Ben', host.reply.code);
+  const cid = g.connect('Cid', host.reply.code);
+  g.connect('Dee', host.reply.code);
+  const actReply = (client, fields) => {
+    let reply;
+    client.socket.emitFromClient('act', fields, r => { reply = r; });
+    return reply;
+  };
+  // Non-leader cannot remove.
+  let reply = actReply(g.client('Ben'),
+    { type: 'removePlayer', target: g.player('Cid').id });
+  assert.match(reply.error, /Only the party leader/);
+  assert.equal(g.room.players.length, 4);
+  // Leader cannot remove themself (leave covers that).
+  reply = actReply(host, { type: 'removePlayer', target: g.player('Ana').id });
+  assert.match(reply.error, /not in this lobby/);
+  assert.equal(g.room.players.length, 4);
+  // Leader removes Cid: seat closes up, Cid's client is told.
+  reply = actReply(host, { type: 'removePlayer', target: g.player('Cid').id });
+  assert.equal(reply, undefined);
+  assert.deepEqual(g.room.players.map(p => p.name), ['Ana', 'Ben', 'Dee']);
+  assert.deepEqual(g.room.players.map(p => p.seat), [0, 1, 2]);
+  assert.ok(cid.socket.events.some(e => e.event === 'removed'),
+    'kicked client not notified');
+  // Kicked socket can no longer act.
+  reply = actReply(cid, { type: 'ready' });
+  assert.match(reply.error, /removed/);
+  // No ban: Cid may rejoin with the same name while setup lasts.
+  const back = g.connect('Cid', host.reply.code);
+  assert.equal(back.reply.error, undefined);
+  assert.deepEqual(g.room.players.map(p => p.name), ['Ana', 'Ben', 'Dee', 'Cid']);
+  g.assertNoViolations();
+
+  // Cannot remove after the game starts.
+  const g2 = Game.create([seat('werewolf'), ...villagers(4)]);
+  let reply2;
+  g2.client('P1').socket.emitFromClient('act',
+    { type: 'removePlayer', target: g2.player('P2').id }, r => { reply2 = r; });
+  assert.match(reply2.error, /only remove players during setup/);
+  assert.equal(g2.room.players.length, 5);
+  g2.assertNoViolations();
+});

@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { cardIllustration } from '../lib/cards.js';
 import { act } from '../lib/socket.js';
 
-export function PlayerList({ g, showCards, seatControls = false }) {
+export function PlayerList({ g, showCards, seatControls = false, removeControls = false }) {
   const { S } = g;
+  const [armedRemove, setArmedRemove] = useState(null);
   const aroundTable = [...S.players].sort((a, b) => a.seat - b.seat);
   return (
     <div className="player-list">
@@ -39,6 +41,16 @@ export function PlayerList({ g, showCards, seatControls = false }) {
                     title={g.roleName(card)} dangerouslySetInnerHTML={{ __html: cardIllustration(card) }} />
                 ))}
               </span>
+            ) : null}
+            {removeControls && !isMe && player.id !== S.players[0].id ? (
+              <button className={`button small remove-button${armedRemove === player.id ? ' danger' : ''}`}
+                aria-label={`Remove ${player.name} from the lobby`}
+                onClick={() => {
+                  if (armedRemove === player.id) {
+                    setArmedRemove(null);
+                    act('removePlayer', { target: player.id });
+                  } else setArmedRemove(player.id);
+                }}>{armedRemove === player.id ? 'Tap again' : 'Remove'}</button>
             ) : null}
             {seatControls ? (
               <span className="seat-controls">

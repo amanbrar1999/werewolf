@@ -539,6 +539,12 @@ html.is-night .deck-back, html.is-night .card-back-small {
 /* Public spectator / TV view: large type, readable across the room.
    Still wraps without horizontal overflow on a phone. */
 .watch-card { margin-top: 18px; }
+.open-lobbies, .removed-notice { margin-top: 26px; }
+.open-lobby-list { display: grid; gap: 10px; margin-top: 14px; }
+.open-lobby-row { display: flex; align-items: center; gap: 11px; min-width: 0; border: 1px solid rgba(239,230,206,.09); border-radius: 14px; padding: 10px 12px; background: rgba(255,255,255,.025); }
+.open-lobby-row .player-name { font-size: 15px; }
+.open-lobby-row .player-meta { font-size: 12px; }
+.remove-button { flex: 0 0 auto; }
 .watch-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .watch-row .field { flex: 1 1 200px; margin-bottom: 0; }
 .watch-row .button { flex: 1 1 200px; min-height: 50px; }
