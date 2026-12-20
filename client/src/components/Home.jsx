@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Shell } from './Shell.jsx';
 import { socket } from '../lib/socket.js';
 import { ensureAudio } from '../lib/audio.js';
@@ -8,6 +8,7 @@ export function Home({ g }) {
   const [joinName, setJoinName] = useState(() => sessionStorage.getItem('ww_name') || '');
   const [code, setCode] = useState('');
   const [watchCode, setWatchCode] = useState(() => g.spectateCode || '');
+  const [openLobbies, setOpenLobbies] = useState([]);
   const createRef = useRef(null);
   const joinRef = useRef(null);
   const codeRef = useRef(null);
@@ -28,6 +29,32 @@ export function Home({ g }) {
   }
   const enter = create => e => { if (e.key === 'Enter') join(create); };
 
+  // Open lobbies (friends-group convenience): setup-phase tables anyone
+  // with the site link can join without the code. Polled while the home
+  // screen is up; entries vanish when the game starts or the lobby
+  // closes. Code create/join below work exactly as before.
+  useEffect(() => {
+    let stopped = false;
+    const poll = () => socket.emit('listLobbies', list => {
+      if (!stopped && Array.isArray(list)) setOpenLobbies(list);
+    });
+    poll();
+    const timer = setInterval(poll, 4000);
+    return () => { stopped = true; clearInterval(timer); };
+  }, []);
+
+  function joinListed(lobby) {
+    const name = (joinName || createName).trim();
+    if (!name) { setCode(lobby.code); joinRef.current?.focus(); return; }
+    sessionStorage.setItem('ww_name', name);
+    ensureAudio();
+    if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+    socket.emit('join', { name, code: lobby.code }, response => {
+      if (response.error) { alert(response.error); return; }
+      sessionStorage.setItem('ww', JSON.stringify(response));
+    });
+  }
+
   // Public TV view: no name, no seat, no cards — just the lobby code.
   function watch() {
     const lobbyCode = watchCode.trim().toUpperCase();
@@ -45,6 +72,30 @@ export function Home({ g }) {
         <h1>The village is listening.</h1>
         <p className="lede">Gather around the table. The cards are dealt on your phones, the leader’s device guides the night, and every choice belongs to the village.</p>
       </div></section>
+      {g.removedNotice ? (
+        <section className="panel removed-notice" role="status">
+          <p className="lede">You were removed from that lobby by the party leader.
+            You can rejoin below if it was a mistake.</p>
+        </section>
+      ) : null}
+      {openLobbies.length ? (
+        <section className="panel open-lobbies">
+          <p className="eyebrow">Open lobbies</p><h2>Tables gathering now</h2>
+          <p className="lede">Join a table that's still setting up — no code needed.</p>
+          <div className="open-lobby-list">
+            {openLobbies.map(lobby => (
+              <div className="open-lobby-row" key={lobby.code}>
+                <span className="player-copy">
+                  <span className="player-name">{lobby.host}’s table</span>
+                  <span className="player-meta">{lobby.players} {lobby.players === 1 ? 'player' : 'players'} joined</span>
+                </span>
+                <button className="button primary small" onClick={() => joinListed(lobby)}>
+                  Join <span aria-hidden="true">→</span></button>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
       <div className="join-grid">
         <section className="panel lobby-card">
           <p className="eyebrow">Start a table</p><h2>Gather the village</h2>

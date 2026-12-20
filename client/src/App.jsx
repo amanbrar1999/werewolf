@@ -41,6 +41,7 @@ export default function App() {
   // localStorage, shared by the player and TV screens on this device.
   const [narratorVoice, setNarratorVoiceState] = useState(() => loadNarratorVoice());
   const [watchError, setWatchError] = useState(null);
+  const [removedNotice, setRemovedNotice] = useState(false);
   // ?spectate=CODE opens the public TV view directly (bookmark it on the
   // TV / AirPlay tab). It wins over any saved player session in this tab.
   const [spectateCode] = useState(() =>
@@ -188,12 +189,23 @@ export default function App() {
       });
       else setS(null);
     };
+    // Removed by the leader during setup: back to the home screen with
+    // a notice; the saved session is cleared but the name is retained
+    // (ww_name) so rejoining is one tap.
+    const onRemoved = () => {
+      sessionStorage.removeItem('ww');
+      prevRef.current = null; stateRef.current = null;
+      setRemovedNotice(true);
+      setS(null);
+    };
+    socket.on('removed', onRemoved);
     socket.on('state', onState);
     socket.on('sound', onSound);
     socket.on('say', onSay);
     socket.on('connect', onConnect);
     if (socket.connected) onConnect();
     return () => {
+      socket.off('removed', onRemoved);
       socket.off('state', onState);
       socket.off('sound', onSound);
       socket.off('say', onSay);
@@ -202,7 +214,7 @@ export default function App() {
   }, [spectateCode]);
 
   const g = {
-    S, roleName, vanillaText, watchError, spectateCode,
+    S, roleName, vanillaText, watchError, spectateCode, removedNotice,
     narratorOn, narratorVoice, soundOn: sound, wakeLockActive,
     firstPick, setFirstPick,
     armedNomination, armedCutthroat, armedVishvegas, armedMasonReport, armedDrunkReport, armedLeaderAction,

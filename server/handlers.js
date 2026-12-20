@@ -90,6 +90,25 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
     };
     socket.on('disconnect', leaveSpectator);
 
+    // Open lobbies for the home screen (Aman, Dec 20): a friends-group
+    // convenience so joining doesn't require sharing the code. Only
+    // setup-phase lobbies, only host name + player count (+ the code as
+    // the join handle) — no deck, roles, or game state. Rooms are never
+    // expired by the server (code join/reconnect keep working), so a
+    // lobby idle for over two hours is treated as abandoned and hidden
+    // from the list; any join/action refreshes its activity.
+    socket.on('listLobbies', (...args) => {
+      const reply = args.find(a => typeof a === 'function') || (() => {});
+      const maxIdle = Number(process.env.LOBBY_LIST_IDLE_MS) || 2 * 60 * 60 * 1000;
+      const now = Date.now();
+      reply([...rooms.values()]
+        .filter(r => r.phase === 'lobby' && r.players.length &&
+          now - (r.lastActivity || 0) <= maxIdle)
+        .sort((a, b) => (b.lastActivity || 0) - (a.lastActivity || 0))
+        .map(r => ({ code: r.code, host: r.players[0].name,
+          players: r.players.length })));
+    });
+
     // Public spectator / TV display: watch a lobby by code with no seat
     // and no cards, in any phase. Spectators receive only the public
     // view (server/view.js spectatorView) and can never act.
@@ -129,7 +148,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         if (!room) {
           do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[randomInt(23)]).join('');
           while (rooms.has(code));
-          room = { code, players: [], spectators: new Set(), narratorPrompt: null, announcement: null, phase: 'lobby', log: [], picks: {},
+          room = { code, players: [], spectators: new Set(), narratorPrompt: null, announcement: null, phase: 'lobby', log: [], picks: {}, lastActivity: Date.now(),
             settings: { werewolves: 1, sleepingWolves: 0, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, draftMode: 'off', powers: {
               seer: 1, seedhir: 0, bear: 0, soothsayer: 0, nightsoothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, promisedprince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
               silencer: 0, hunter: 0, distractor: 0, silversmith: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, alphawolf: 0, villagedrunk: 0, guardianangel: 0, medium: 0,
@@ -141,6 +160,7 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       }
       leaveSpectator();
       me.socket = socket.id;
+      room.lastActivity = Date.now();
       reply({ code: room.code, token: me.token });
       update(room);
     });
@@ -150,7 +170,28 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
       if (!me) return reply({ error: 'Spectators cannot act.' });
       // A token can reconnect on a new socket. The old connection must lose control.
       if (me.socket !== socket.id) return;
+      // Removed by the leader during setup: this socket's seat is gone.
+      if (!room.players.includes(me))
+        return reply({ error: 'You were removed from that lobby.' });
+      room.lastActivity = Date.now();
       const host = me === room.players[0];
+      // Leader remove-player (setup only, Aman Dec 20): the safeguard
+      // for random/duplicate joiners now that open lobbies are listed
+      // on the home screen. No ban — a removed player may rejoin.
+      if (type === 'removePlayer') {
+        if (room.phase !== 'lobby')
+          return reply({ error: 'You can only remove players during setup.' });
+        if (!host)
+          return reply({ error: 'Only the party leader can remove players.' });
+        const victim = room.players.find(p => p.id === target);
+        if (!victim || victim === me)
+          return reply({ error: 'That player is not in this lobby.' });
+        room.players = room.players.filter(p => p !== victim);
+        room.players.forEach((p, i) => { p.seat = i; });
+        if (victim.socket) io.to(victim.socket).emit('removed', { code: room.code });
+        update(room);
+        return;
+      }
       // Leave lobby (setup phase only, Aman Dec 13): seat is removed,
       // seats close up, leadership passes to the next player (leader is
       // players[0]); last player out closes the lobby. Mid-game leave
