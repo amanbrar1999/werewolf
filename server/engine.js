@@ -1013,8 +1013,13 @@ module.exports = function createEngine({ io, update }) {
     // A passed vote's sound is deferred until deaths resolve: if the
     // elimination ends the game, only the end theme plays.
     if (!passed) emitSound(room, 'vote-survived');
+    // Tanner exception (Aman, Dec 20): a Tanner holding Prince Naman
+    // does NOT survive the first vote — being voted out is their win,
+    // so the elimination lands and the Tanner win fires immediately.
+    // Prince that was Promised is unchanged pending a ruling.
     const princeSurvived = passed &&
-      ((target.power === 'prince' && !target.princeRevealed) ||
+      ((target.power === 'prince' && !target.princeRevealed &&
+        target.allegiance !== 'tanner') ||
        (target.power === 'promisedprince' && !target.promisedPrinceRevealed));
     const voteRecord = { day: room.nightNumber, target: target.name,
       targetAllegiance: target.allegiance, targetPower: target.power,

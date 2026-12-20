@@ -81,6 +81,18 @@ test('deaths', 'prince: first vote survived+revealed+slot spent, second kills', 
   g.assertNoViolations();
 });
 
+test('deaths', 'tanner prince: first vote-out wins immediately, no survival', async () => {
+  const g = Game.create([seat('werewolf'), seat('tanner', 'prince'), ...villagers(6)],
+    { phase: 'day', nightNumber: 1 });
+  await g.voteOut('P2');
+  assert.equal(g.player('P2').alive, false, 'Tanner Prince survived first vote');
+  assert.equal(g.room.phase, 'over');
+  assert.match(g.room.winner, /P2 the Tanner wins/);
+  assert.ok(!g.stateOf('P3').log.some(l => /is Prince Naman and survives/.test(l.text)),
+    'Prince survival logged for Tanner');
+  g.assertNoViolations();
+});
+
 test('deaths', 'promised prince: nothing public until survival, then power+allegiance, second kills', async () => {
   const g = Game.create([seat('werewolf'), seat('villager', 'promisedprince'),
     seat('villager', 'prince'), ...villagers(5)],
