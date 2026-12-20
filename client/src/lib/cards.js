@@ -24,7 +24,7 @@ export const roleInfo = {
   raven: { name: 'Raven', kind: 'raven', caption: 'Each night, mark a player. Votes against them count double the next day, and the mark is public.', type: 'POWER' },
   cursed: { name: 'Cursed', kind: 'cursed', caption: 'Villager only. If the werewolves attack you, you turn into a werewolf instead of dying.', type: 'POWER', villagerOnly: true },
   piedpiper: { name: 'Pied Piper', kind: 'piedpiper', caption: 'Each night, charm two players; they learn of it at dawn. If every living player besides you is charmed, you win alone. You get no additional power card.', type: 'ALLEGIANCE' },
-  prince: { name: 'Prince Naman', kind: 'prince', caption: 'The first time the village votes you out, you survive and are publicly revealed as Prince Naman.', type: 'POWER' },
+  prince: { name: 'Prince Naman', kind: 'prince', caption: 'The first time the village votes you out, you survive and are publicly revealed as Prince Naman. A Tanner Prince instead wins on that first vote.', type: 'POWER' },
   promisedprince: { name: 'Prince that was Promised', kind: 'promisedprince', caption: 'The first time the village votes you out, you survive — and both this card and your allegiance are publicly revealed. The second time, you die.', type: 'POWER' },
   lycan: { name: 'Lycan', kind: 'lycan', caption: 'Villager only. You are a villager, but the Seer reads you as a werewolf, the Bear growls at you, and the Fox smells wolf on you.', type: 'POWER', villagerOnly: true },
   pacifist: { name: 'Pacifist', kind: 'pacifist', caption: 'You always vote no to eliminate the nominated player. No exceptions.', type: 'POWER' },
