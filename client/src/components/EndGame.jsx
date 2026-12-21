@@ -119,9 +119,9 @@ export function EndGame({ g }) {
       <WinAmbient faction={winnerFaction(S.winner)} tv={false}
         startedAt={seq ? seq.ambientStartedAt : mountedAt.current}
         reducedMotion={g.reducedMotion} />
-      {seq && ['waiting','playing','revealing'].includes(seq.stage) ? (
+      {seq && ['playing','revealing'].includes(seq.stage) ? (
         <GameOverOverlay tv={false} stage={seq.stage}
-          startedAt={seq.startedAt} waitingSince={seq.waitingSince}
+          startedAt={seq.startedAt}
           onSkip={g.skipWinSequence} />
       ) : null}
       <section className="hero">

@@ -35,7 +35,7 @@ export function Tv({ g }) {
     draft: 'Cards are being drafted one player at a time, in a secret order.',
     reveal: 'Look at your cards. The first night begins when everyone is ready.',
     night: 'Everyone, close your eyes. Listen for the narrator.',
-    day: 'The village discusses. Nominate, second, then vote.',
+    day: g.endHold ? '' : 'The village discusses. Nominate, second, then vote.',
     vote: n && !n.started
       ? 'Hear the defense. Ballots open when the party leader starts the vote.'
       : 'Ballots are secret until everyone has voted.',
@@ -53,9 +53,9 @@ export function Tv({ g }) {
           startedAt={seq ? seq.ambientStartedAt : mountedAt.current}
           reducedMotion={g.reducedMotion} />
       ) : null}
-      {S.phase === 'over' && seq && ['waiting','playing','revealing'].includes(seq.stage) ? (
+      {seq && ['playing','revealing'].includes(seq.stage) ? (
         <GameOverOverlay tv stage={seq.stage}
-          startedAt={seq.startedAt} waitingSince={seq.waitingSince}
+          startedAt={seq.startedAt}
           onSkip={g.skipWinSequence} />
       ) : null}
       <header className="tv-topbar">

@@ -522,7 +522,7 @@ test('client', 'night theme applies in night phase only, reverts otherwise', asy
   assert.doesNotMatch(picker, /<select/);
   const app = fs.readFileSync(
     path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
-  assert.match(app, /applyPhaseTheme\(S\?\.phase, document\.documentElement\)/);
+  assert.match(app, /applyPhaseTheme\(displayS\?\.phase, document\.documentElement\)/);
 });
 
 test('client', 'win screen faction colors map every winner, over phase only', async () => {
@@ -556,7 +556,7 @@ test('client', 'win screen faction colors map every winner, over phase only', as
     assert.match(css, new RegExp(`html\\.win-${f} \\{`), `no CSS for win-${f}`);
   const app = fs.readFileSync(
     path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
-  assert.match(app, /applyWinTheme\(S\?\.phase, S\?\.winner, document\.documentElement\)/);
+  assert.match(app, /applyWinTheme\(endHold \? displayS\?\.phase : S\?\.phase/);
 });
 
 test('client', 'game-over interstitial: tanner/reduced-motion skip, timing, narrator line clip', async () => {
@@ -636,6 +636,53 @@ test('client', 'end screen: last-action narration gate + scene scaling', async (
   await gate;
   assert.equal(settled, true);
   q.resetAudioQueue();
+  // Pre-spiel hold (Aman, Dec 20): screen only goes black once the
+  // narrator starts the ending spiel. While the last action is
+  // narrated the normal day/vote-result screen holds — no dark
+  // overlay, no win theme, no winner spoiler.
+  const seqLib = await lib('winSequence.js');
+  assert.ok(seqLib.isPreSpielStage('waiting'));
+  assert.ok(seqLib.isPreSpielStage('pre-reveal'));
+  assert.ok(!seqLib.isPreSpielStage('playing'));
+  assert.ok(!seqLib.overlayVisible('waiting'),
+    'dark overlay must not render during last-action narration');
+  assert.ok(!seqLib.overlayVisible('pre-reveal'));
+  assert.ok(seqLib.overlayVisible('playing'));
+  assert.ok(seqLib.overlayVisible('revealing'));
+  const over = { phase: 'over', winner: 'Werewolves win',
+    gameSummary: { cards: [] }, spectate: { secret: true },
+    announcement: 'Marcus was voted out. Werewolves win',
+    narratorPrompt: 'Werewolves win', nomination: { target: 'x' },
+    nominations: [{ target: 'x' }], lastVote: { target: 'Marcus' },
+    players: [{ name: 'Marcus', alive: false }] };
+  for (const prev of ['vote', 'day', 'night']) {
+    const held = seqLib.heldEndState(over, prev);
+    assert.equal(held.phase, 'day', `${prev} ending holds on day view`);
+    assert.equal(held.winner, null, 'winner spoiled during hold');
+    assert.equal(held.gameSummary, null, 'summary spoiled during hold');
+    assert.equal(held.spectate, null, 'full info spoiled during hold');
+    assert.equal(held.announcement, 'Marcus was voted out.');
+    assert.equal(held.narratorPrompt, null,
+      'standalone winner line spoiled on TV during hold');
+    assert.equal(held.lastVote.target, 'Marcus',
+      'vote result must stay visible during hold');
+    assert.equal(held.players[0].alive, false);
+  }
+  assert.equal(seqLib.heldEndState(over, 'lobby').phase, 'lobby');
+  assert.equal(seqLib.heldEndState({ phase: 'day' }, 'vote').phase, 'day');
+  // Wiring: App renders the held state; overlay components never
+  // mount for the waiting stage.
+  const fs2 = require('node:fs');
+  const appSrc = fs2.readFileSync(
+    path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
+  assert.match(appSrc, /heldEndState\(S, winSeq\.prevPhase\)/);
+  for (const comp of ['EndGame.jsx', 'Tv.jsx']) {
+    const src = fs2.readFileSync(path.join(__dirname,
+      `../../../client/src/components/${comp}`), 'utf8');
+    assert.ok(!src.includes("'waiting','playing'"),
+      `${comp} mounts dark overlay during waiting`);
+    assert.match(src, /\['playing','revealing'\]\.includes\(seq\.stage\)/);
+  }
   // Scene scaling: compressed widths must not balloon the moon.
   const { sceneTransform, designSpace } = await lib('winScenes.js');
   for (const [w, h] of [[360, 740], [390, 844], [430, 932],

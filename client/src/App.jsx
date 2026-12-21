@@ -9,7 +9,8 @@ import { diffToasts } from './lib/toasts.js';
 import { applyPhaseTheme, applyWinTheme, winnerFaction } from './lib/theme.js';
 import { GAME_OVER_LINE, REVEAL_MS, SHATTER_MS,
   shouldRunInterstitial, prefersReducedMotion,
-  stripWinnerSuffix, isStandaloneWinnerLine } from './lib/winSequence.js';
+  stripWinnerSuffix, isStandaloneWinnerLine,
+  isPreSpielStage, heldEndState } from './lib/winSequence.js';
 import { speakNarrator, cancelNarrator, preloadNarratorClips,
   loadNarratorVoice, storeNarratorVoice,
   setNarratorVoice as setNarratorVoiceLib } from './lib/narrator.js';
@@ -62,19 +63,29 @@ export default function App() {
     (new URLSearchParams(window.location.search).get('spectate') || '')
       .trim().toUpperCase().slice(0, 4));
 
+  // Pre-spiel hold (Aman, Dec 20): while the last action is still
+  // being narrated, render the normal pre-interstitial screen (day /
+  // vote-result view, no spoiler) — the screen only goes black when
+  // the narrator starts the ending spiel (stage 'playing').
+  const endHold = S?.phase === 'over' && isPreSpielStage(winSeq?.stage);
+  const displayS = endHold ? heldEndState(S, winSeq.prevPhase) : S;
+
   // Night darkening: root-level theme follows the phase (night only);
   // every screen — player, spectator, future TV view — inherits it via
   // the CSS variables in styles.css.
   useEffect(() => {
-    applyPhaseTheme(S?.phase, document.documentElement);
+    applyPhaseTheme(displayS?.phase, document.documentElement);
     // TV/spectator view keeps the normal green theme in every phase
     // except night (dark) and game over (win colors) — the bright
     // cream day theme was too bright (Aman, 2026-12-13).
     document.documentElement.classList.toggle('is-tv', !!S?.spectator);
     // Win screen takes the winning faction's card color on every
     // screen (phones + TV); over phase only, cleared on restart.
-    applyWinTheme(S?.phase, S?.winner, document.documentElement);
-  }, [S?.phase, S?.spectator, S?.winner]);
+    // Win colors wait for the spiel too: no faction tint while the
+    // last action is being narrated.
+    applyWinTheme(endHold ? displayS?.phase : S?.phase, S?.winner,
+      document.documentElement);
+  }, [S?.phase, S?.spectator, S?.winner, endHold, displayS?.phase]);
 
   const stateRef = useRef(null);
   const prevRef = useRef(null);
@@ -138,11 +149,11 @@ export default function App() {
     discardWinTheme();
     setWinSeqBoth(null);
   }
-  async function startWinSequence(faction) {
+  async function startWinSequence(faction, prevPhase) {
     const gen = ++winSeqGen.current;
     clearWinSeqTimers();
     setWinSeqBoth({
-      faction, stage: 'waiting',
+      faction, prevPhase, stage: 'waiting',
       waitingSince: performance.now(), startedAt: null,
       ambientStartedAt: null,
     });
@@ -170,11 +181,12 @@ export default function App() {
   // the last action's narration still finishes before the winner
   // scene entrance + theme (Aman, Dec 20). Ambient entrance is held
   // at frame 0 (stage 'pre-reveal', no overlay) until speech settles.
-  async function startDirectReveal(faction) {
+  async function startDirectReveal(faction, prevPhase) {
     const gen = ++winSeqGen.current;
     clearWinSeqTimers();
     setWinSeqBoth({
-      faction, stage: 'pre-reveal', waitingSince: performance.now(),
+      faction, prevPhase, stage: 'pre-reveal',
+      waitingSince: performance.now(),
       startedAt: null, ambientStartedAt: null,
     });
     if (narratorRef.current)
@@ -279,8 +291,8 @@ export default function App() {
           window.scrollTo(0, 0);
           const faction = winnerFaction(state.winner);
           if (shouldRunInterstitial(faction, reducedRef.current))
-            startWinSequence(faction);
-          else startDirectReveal(faction);
+            startWinSequence(faction, prev.phase);
+          else startDirectReveal(faction, prev.phase);
         } else if (prev.phase === 'over') {
           cancelWinSequence();
           holdWinTheme();
@@ -358,7 +370,8 @@ export default function App() {
   }, [spectateCode]);
 
   const g = {
-    S, roleName, vanillaText, watchError, spectateCode, removedNotice,
+    S: displayS, endHold, roleName, vanillaText, watchError,
+    spectateCode, removedNotice,
     narratorOn, narratorVoice, soundOn: sound, wakeLockActive,
     winSeq, skipWinSequence, reducedMotion,
     firstPick, setFirstPick,
@@ -435,11 +448,15 @@ export default function App() {
 
   return (
     <>
-      {!S ? <Home g={g} />
-        : S.spectator ? <Tv g={g} />
-        : S.phase === 'lobby' ? <Lobby g={g} />
-        : S.phase === 'over' ? <EndGame g={g} />
+      {!displayS ? <Home g={g} />
+        : displayS.spectator ? <Tv g={g} />
+        : displayS.phase === 'lobby' ? <Lobby g={g} />
+        : displayS.phase === 'over' ? <EndGame g={g} />
         : <Game g={g} />}
+      {winSeq?.stage === 'waiting' ? (
+        <button className="end-hold-skip" onClick={skipWinSequence}>
+          Tap to skip</button>
+      ) : null}
       <div id="toasts">
         {toasts.map(t => (
           <div key={t.id} className={`toast${t.show ? ' show' : ''}`}

@@ -52,3 +52,45 @@ export function isStandaloneWinnerLine(text) {
   return WINNER_SUFFIX.test(trimmed)
     && !trimmed.replace(WINNER_SUFFIX, '').trim();
 }
+
+// Pre-spiel hold (Aman, Dec 20): the screen only goes black once
+// the narrator starts the ending spiel. While the last action is
+// still being narrated (stage 'waiting' for the interstitial,
+// 'pre-reveal' for Tanner/reduced-motion), the screen stays in its
+// normal pre-interstitial state — no dark overlay, no vignette, no
+// "winner is" text, no winner spoiler. The dark overlay exists
+// only from 'playing' (spiel + heartbeat start) through the shatter.
+export function isPreSpielStage(stage) {
+  return stage === 'waiting' || stage === 'pre-reveal';
+}
+export function overlayVisible(stage) {
+  return stage === 'playing' || stage === 'revealing';
+}
+
+// Display state for the pre-spiel hold: the over-state's public
+// facts (who just died, vote result, log, announcement) under a
+// normal day phase, with everything that would spoil the reveal
+// stripped (winner, summary/cards, dead-spectator full info).
+// Night endings hold on the dawn/day view the announcement
+// describes; vote endings hold on the day vote-result view.
+function heldLine(text) {
+  if (!text || isStandaloneWinnerLine(text)) return null;
+  return stripWinnerSuffix(text);
+}
+export function heldEndState(state, prevPhase) {
+  if (!state || state.phase !== 'over') return state;
+  const phase = ['lobby', 'draft', 'reveal'].includes(prevPhase)
+    ? prevPhase : 'day';
+  return {
+    ...state,
+    phase,
+    winner: null,
+    gameSummary: null,
+    spectate: null,
+    hunterPending: false,
+    nomination: null,
+    nominations: [],
+    announcement: heldLine(state.announcement),
+    narratorPrompt: heldLine(state.narratorPrompt),
+  };
+}
