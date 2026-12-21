@@ -77,6 +77,14 @@ const SOUND_FILES = {
   'vote-survived': '/sfx/vote-survived',
   'guardian-save': '/sfx/guardian-save',
   prince: '/sfx/prince',
+  // Game-over interstitial bed (Aman, Dec 20): B thunder + B1
+  // continuous heartbeat (steady lub-dub from narrator start
+  // through the whole pause, no gaps; last beat just before the
+  // reveal, its tail decaying across the transition — no beats
+  // under the win theme), synthesized to the approved audition.
+  // Narrator line is a separate clip so the narrator/sound toggles
+  // work independently.
+  gameover: '/sfx/gameover',
   'win-werewolves': '/sfx/win-werewolves',
   'win-whitewolf': '/sfx/win-whitewolf',
   'win-villagers': '/sfx/win-villagers',
@@ -126,9 +134,9 @@ function preloadSounds() {
   // the game; loadBuffer still fetches on demand if a game somehow
   // ends before the idle preload reaches that stinger.
   const names = Object.keys(SOUND_FILES);
-  for (const name of names.filter(n => !n.startsWith('win-')))
+  for (const name of names.filter(n => !n.startsWith('win-') && n !== 'gameover'))
     loadBuffer(name);
-  const wins = names.filter(n => n.startsWith('win-'));
+  const wins = names.filter(n => n.startsWith('win-') || n === 'gameover');
   const idle = window.requestIdleCallback
     ? cb => window.requestIdleCallback(cb, { timeout: 10000 })
     : cb => setTimeout(cb, 3000);
@@ -144,7 +152,7 @@ document.addEventListener('pointerdown', () => { if (soundOn()) ensureAudio(); }
 export const SOUND_DURATIONS = {
   deal: 1.0, nominate: 0.9, shot: 1.1, night: 5.0, dawn: 4.8,
   bear: 1.2, 'vote-start': 1.0, 'vote-out': 1.2, 'vote-survived': 1.1,
-  'guardian-save': 1.2, prince: 1.2,
+  'guardian-save': 1.2, prince: 1.2, gameover: 6.05,
   'win-werewolves': 5.6, 'win-whitewolf': 5.0, 'win-villagers': 5.8,
   'win-tanner': 4.2, 'win-lovers': 5.1, 'win-piper': 4.6,
   'win-draw': 5.4, 'win-angel': 5.0,
@@ -159,8 +167,102 @@ export const SOUND_DURATIONS = {
 // prince over vote-out); only speech is sequenced.
 const BLOCKING_SFX = new Set(Object.keys(SOUND_DURATIONS));
 
+// Win-theme hold (Aman, Dec 20): the server emits the win theme at
+// game over, but the interstitial reveal is ~5s later (Tanner and
+// reduced-motion reveal immediately). The theme event also arrives
+// before the state that says who won, so win themes are held by
+// default and App releases them at the reveal/skip — or immediately
+// for Tanner/reduced-motion/leader-ended. holdWinTheme() re-arms
+// for the next game; discardWinTheme() drops a held theme on
+// restart so it never plays into the lobby.
+let winThemeHeld = true;
+let heldWinTheme = null;
+
+export function holdWinTheme() {
+  winThemeHeld = true;
+  heldWinTheme = null;
+}
+
+export function releaseWinTheme() {
+  winThemeHeld = false;
+  const name = heldWinTheme;
+  heldWinTheme = null;
+  if (name) playSound(name);
+}
+
+export function discardWinTheme() {
+  heldWinTheme = null;
+}
+
+// Game-over bed: played directly (no audioQueue gate — it layers
+// under the narrator line, ducked, exactly as auditioned) and
+// stoppable on skip/restart. prepareGameOverBed() lets App wait for
+// the decode before starting the interstitial timeline so bed,
+// voice, and slam stay in sync.
+let bedSource = null;
+let bedGain = null;
+
+export function prepareGameOverBed() {
+  if (!soundOn()) return Promise.resolve(null);
+  return Promise.race([
+    loadBuffer('gameover'),
+    new Promise(resolve => setTimeout(() => resolve(null), 2000)),
+  ]);
+}
+
+export async function playGameOverBed({ duck = false } = {}) {
+  if (!soundOn()) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const buffer = await prepareGameOverBed();
+  if (!buffer || !soundOn()) return;
+  stopGameOverBed(0);
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  const gain = ctx.createGain();
+  const now = ctx.currentTime;
+  if (duck) {
+    // Sidechain-style duck under the narrator line (voice ends
+    // ~3.38s), releasing into the suspense pause.
+    gain.gain.setValueAtTime(0.42, now);
+    gain.gain.setValueAtTime(0.42, now + 3.3);
+    gain.gain.linearRampToValueAtTime(1, now + 4.0);
+  } else {
+    gain.gain.value = 1;
+  }
+  source.connect(gain).connect(master(ctx));
+  source.start();
+  bedSource = source;
+  bedGain = gain;
+  source.onended = () => {
+    if (bedSource === source) { bedSource = null; bedGain = null; }
+  };
+}
+
+export function stopGameOverBed(fadeMs = 250) {
+  if (!bedSource) return;
+  const ctx = audioContext;
+  const source = bedSource, gain = bedGain;
+  bedSource = null; bedGain = null;
+  try {
+    if (ctx && fadeMs > 0) {
+      gain.gain.cancelScheduledValues(ctx.currentTime);
+      gain.gain.setValueAtTime(gain.gain.value, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0, ctx.currentTime + fadeMs / 1000);
+      source.stop(ctx.currentTime + fadeMs / 1000 + 0.05);
+    } else {
+      source.stop();
+    }
+  } catch { /* already stopped */ }
+}
+
 export async function playSound(name) {
-  if (!soundOn() || !SOUND_FILES[name]) return;
+  if (!SOUND_FILES[name]) return;
+  if (name.startsWith('win-') && winThemeHeld) {
+    heldWinTheme = name;
+    return;
+  }
+  if (!soundOn()) return;
   const blocking = BLOCKING_SFX.has(name);
   // Dedupe synchronously on arrival: a transition/victory effect
   // never replays within its own duration, however many times the

@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { socket, act } from './lib/socket.js';
 import { roleNameFor, vanillaTextFor, applyVanillaText } from './lib/names.js';
-import { soundOn, setSound, playSound } from './lib/audio.js';
+import { soundOn, setSound, playSound, holdWinTheme, releaseWinTheme,
+  discardWinTheme, prepareGameOverBed, playGameOverBed,
+  stopGameOverBed } from './lib/audio.js';
+import { waitForSpeechIdle } from './lib/audioQueue.js';
 import { diffToasts } from './lib/toasts.js';
-import { applyPhaseTheme, applyWinTheme } from './lib/theme.js';
+import { applyPhaseTheme, applyWinTheme, winnerFaction } from './lib/theme.js';
+import { GAME_OVER_LINE, REVEAL_MS, SHATTER_MS,
+  shouldRunInterstitial, prefersReducedMotion } from './lib/winSequence.js';
 import { speakNarrator, cancelNarrator, preloadNarratorClips,
   loadNarratorVoice, storeNarratorVoice,
   setNarratorVoice as setNarratorVoiceLib } from './lib/narrator.js';
@@ -42,6 +47,14 @@ export default function App() {
   const [narratorVoice, setNarratorVoiceState] = useState(() => loadNarratorVoice());
   const [watchError, setWatchError] = useState(null);
   const [removedNotice, setRemovedNotice] = useState(false);
+  // Game-over reveal sequence (Aman, Dec 20): neutral interstitial
+  // overlay, then winner scene + theme. null when not running;
+  // ambientStartedAt marks the reveal for the scene entrance.
+  const [winSeq, setWinSeq] = useState(null);
+  const winSeqRef = useRef(null);
+  const winSeqGen = useRef(0);
+  const winSeqTimers = useRef([]);
+  const reducedMotion = prefersReducedMotion();
   // ?spectate=CODE opens the public TV view directly (bookmark it on the
   // TV / AirPlay tab). It wins over any saved player session in this tab.
   const [spectateCode] = useState(() =>
@@ -75,6 +88,81 @@ export default function App() {
     : narratorPref !== null ? narratorPref === '1' : !!S?.me?.host;
   const narratorRef = useRef(narratorOn);
   narratorRef.current = narratorOn;
+  const reducedRef = useRef(reducedMotion);
+  reducedRef.current = reducedMotion;
+
+  // --- Game-over reveal sequence -----------------------------------
+  // Live transition into 'over' only (reconnecting to a finished
+  // game goes straight to the summary). The overlay is
+  // faction-neutral until the reveal; the win theme is held in
+  // audio.js until then. Prior narrator dictation (final kill
+  // announcement, death story) finishes first so the line, slam,
+  // and heartbeat start in sync; tap-to-skip jumps to the reveal.
+  function setWinSeqBoth(next) {
+    winSeqRef.current = next;
+    setWinSeq(next);
+  }
+  function clearWinSeqTimers() {
+    winSeqTimers.current.forEach(clearTimeout);
+    winSeqTimers.current = [];
+  }
+  function revealWinSequence(gen) {
+    if (gen !== winSeqGen.current || !winSeqRef.current) return;
+    clearWinSeqTimers();
+    window.scrollTo(0, 0);
+    const now = performance.now();
+    setWinSeqBoth({
+      ...winSeqRef.current, stage: 'revealing',
+      startedAt: now - REVEAL_MS, ambientStartedAt: now,
+    });
+    releaseWinTheme();
+    winSeqTimers.current.push(setTimeout(() => {
+      if (gen === winSeqGen.current)
+        setWinSeqBoth({ ...winSeqRef.current, stage: 'revealed' });
+    }, SHATTER_MS + 50));
+  }
+  function skipWinSequence() {
+    const seq = winSeqRef.current;
+    if (!seq || seq.stage === 'revealing' || seq.stage === 'revealed')
+      return;
+    stopGameOverBed();
+    cancelNarrator();
+    revealWinSequence(winSeqGen.current);
+  }
+  function cancelWinSequence() {
+    winSeqGen.current++;
+    clearWinSeqTimers();
+    stopGameOverBed();
+    discardWinTheme();
+    setWinSeqBoth(null);
+  }
+  async function startWinSequence(faction) {
+    const gen = ++winSeqGen.current;
+    clearWinSeqTimers();
+    setWinSeqBoth({
+      faction, stage: 'waiting',
+      waitingSince: performance.now(), startedAt: null,
+      ambientStartedAt: null,
+    });
+    // Final announcement/story finishes, bed decodes, then the
+    // timeline starts: narrator + heartbeat together, slam on
+    // "the game is over", pause, reveal at REVEAL_MS.
+    await Promise.all([
+      narratorRef.current
+        ? Promise.race([waitForSpeechIdle(),
+          new Promise(r => setTimeout(r, 15000))])
+        : Promise.resolve(),
+      prepareGameOverBed(),
+    ]);
+    if (gen !== winSeqGen.current
+        || winSeqRef.current?.stage !== 'waiting') return;
+    const startedAt = performance.now();
+    setWinSeqBoth({ ...winSeqRef.current, stage: 'playing', startedAt });
+    if (narratorRef.current) speakNarrator(GAME_OVER_LINE);
+    playGameOverBed({ duck: narratorRef.current });
+    winSeqTimers.current.push(setTimeout(
+      () => revealWinSequence(gen), REVEAL_MS));
+  }
 
   // Keep every player's screen awake while the game is live (especially
   // the narrator's — a sleeping leader phone blocks narration); released
@@ -158,6 +246,25 @@ export default function App() {
         // final kill / vote announcement queued just before it is cut off.
         if (state.phase === 'lobby') cancelNarrator();
         if (state.phase === 'reveal' && narratorRef.current) preloadNarratorClips();
+        // Game-over reveal: interstitial for faction wins except
+        // Tanner (straight to the celebration) and reduced motion
+        // (static scene, theme now). Leaving 'over' cancels any
+        // running sequence and re-arms the win-theme hold.
+        if (state.phase === 'over') {
+          window.scrollTo(0, 0);
+          const faction = winnerFaction(state.winner);
+          if (shouldRunInterstitial(faction, reducedRef.current))
+            startWinSequence(faction);
+          else { setWinSeqBoth(null); releaseWinTheme(); }
+        } else if (prev.phase === 'over') {
+          cancelWinSequence();
+          holdWinTheme();
+        }
+      } else if (!prev && state.phase === 'over') {
+        // Reconnecting to a finished game: no interstitial, and a
+        // stale held theme must not fire into the summary.
+        discardWinTheme();
+        releaseWinTheme();
       }
       // Toasts are private-information pop-ups for seated players; the
       // public TV view never gets them (its state has no `me`).
@@ -171,6 +278,12 @@ export default function App() {
     const onSay = rawText => {
       const text = vanillaRef.current ? applyVanillaText(rawText) : rawText;
       if (!narratorRef.current) return;
+      // The server's winner announcement must not spoil the
+      // interstitial reveal (Aman, Dec 20): the game-over line +
+      // theme + headline announce it instead. Tanner (no
+      // interstitial) and reduced motion keep the spoken winner.
+      const faction = winnerFaction(text);
+      if (faction && faction !== 'tanner' && !reducedRef.current) return;
       // Fixed lines play pre-generated voice clips; dynamic sentences
       // (player names) fall back to device text-to-speech.
       speakNarrator(text);
@@ -216,6 +329,7 @@ export default function App() {
   const g = {
     S, roleName, vanillaText, watchError, spectateCode, removedNotice,
     narratorOn, narratorVoice, soundOn: sound, wakeLockActive,
+    winSeq, skipWinSequence, reducedMotion,
     firstPick, setFirstPick,
     armedNomination, armedCutthroat, armedVishvegas, armedMasonReport, armedDrunkReport, armedLeaderAction,
     leaderTab, setLeaderTab, deadTab, setDeadTab,

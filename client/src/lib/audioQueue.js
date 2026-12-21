@@ -25,12 +25,29 @@ export function noteSpeechQueued(seq) {
   pendingSpeech.add(seq);
 }
 
+let idleWaiters = [];
+
 export function noteSpeechDone(seq) {
   if (!pendingSpeech.delete(seq)) return;
   const ready = speechWaiters.filter(w =>
     ![...pendingSpeech].some(s => s < w.beforeSeq));
   speechWaiters = speechWaiters.filter(w => !ready.includes(w));
   ready.forEach(w => w.resolve());
+  if (!pendingSpeech.size) {
+    const idle = idleWaiters;
+    idleWaiters = [];
+    idle.forEach(resolve => resolve());
+  }
+}
+
+// Resolves when no narrator speech is queued or playing. The
+// game-over interstitial waits for this so its narrator line, slam,
+// and heartbeat start in sync after the final announcement/story
+// instead of talking over them.
+export function waitForSpeechIdle() {
+  return pendingSpeech.size
+    ? new Promise(resolve => idleWaiters.push(resolve))
+    : Promise.resolve();
 }
 
 // Resolves when every speech segment queued before `seq` has finished.
@@ -87,5 +104,8 @@ export function resetAudioQueue() {
   const waiters = speechWaiters;
   speechWaiters = [];
   waiters.forEach(w => w.resolve());
+  const idle = idleWaiters;
+  idleWaiters = [];
+  idle.forEach(resolve => resolve());
   while (sfxGates.length) sfxGates.pop().finish();
 }

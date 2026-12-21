@@ -559,6 +559,49 @@ test('client', 'win screen faction colors map every winner, over phase only', as
   assert.match(app, /applyWinTheme\(S\?\.phase, S\?\.winner, document\.documentElement\)/);
 });
 
+test('client', 'game-over interstitial: tanner/reduced-motion skip, timing, narrator line clip', async () => {
+  const { shouldRunInterstitial, GAME_OVER_LINE, SLAM_MS, REVEAL_MS } =
+    await lib('winSequence.js');
+  const { WIN_FACTIONS } = await lib('theme.js');
+  for (const f of WIN_FACTIONS)
+    assert.equal(shouldRunInterstitial(f, false), f !== 'tanner',
+      `${f} interstitial gating`);
+  for (const f of WIN_FACTIONS)
+    assert.equal(shouldRunInterstitial(f, true), false,
+      `${f} must skip interstitial under reduced motion`);
+  assert.equal(shouldRunInterstitial(null, false), false,
+    'leader-ended game gets no interstitial');
+  // Approved timeline: slam on "the game is over", suspense pause,
+  // reveal + theme at 5.05s (Aman, Dec 20).
+  assert.equal(SLAM_MS, 2280);
+  assert.equal(REVEAL_MS, 5050);
+  assert.equal(GAME_OVER_LINE,
+    'Everyone, please direct your attention to the screen, the game is over');
+  const { NARRATOR_CLIPS } = await lib('narratorClips.js');
+  assert.ok(NARRATOR_CLIPS[GAME_OVER_LINE],
+    'game-over line must have a narrator clip in both packs');
+  const { narratorSegments } = await lib('narrator.js');
+  const segments = narratorSegments(GAME_OVER_LINE);
+  assert.equal(segments.length, 1, 'game-over line must not split');
+  assert.ok(segments[0].clip, 'game-over line segment needs its clip');
+  // Bed asset ships like the other SFX (FLAC + mp3 fallback).
+  const fs = require('node:fs');
+  for (const ext of ['flac', 'mp3']) {
+    const file = path.join(__dirname,
+      `../../../client/public/sfx/gameover.${ext}`);
+    assert.ok(fs.statSync(file).size > 50000, `gameover.${ext} missing/trivial`);
+  }
+  // App wires the sequence; win theme held until reveal.
+  const app = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
+  assert.match(app, /shouldRunInterstitial\(faction, reducedRef\.current\)/);
+  assert.match(app, /speakNarrator\(GAME_OVER_LINE\)/);
+  const audio = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/lib/audio.js'), 'utf8');
+  assert.match(audio, /gameover: '\/sfx\/gameover'/);
+  assert.match(audio, /winThemeHeld/);
+});
+
 test('client', 'seedhir vanilla name is Double Seer everywhere', async () => {
   const { VANILLA_NAMES, roleNameFor, applyVanillaText } = await lib('names.js');
   const { roleInfo } = await lib('cards.js');

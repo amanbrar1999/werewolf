@@ -765,3 +765,14 @@ html.win-tanner .button, html.win-angel .button, html.win-whitewolf .button {
 .draft-offer:hover .playing-card, .draft-offer:focus-visible .playing-card { outline: 3px solid rgba(230,199,131,.8); outline-offset: 2px; }
 .draft-waiting { font-size: 20px; text-align: center; padding: 18px 0 8px; }
 .draft-mode-picker { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+
+/* Win-screen animations (Aman, Dec 20 2026): ambient winner scene
+   fixed behind the end-screen content; neutral game-over
+   interstitial overlay above everything until the reveal. */
+.win-ambient { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.shell, .tv { position: relative; z-index: 1; }
+.gameover-overlay { position: fixed; inset: 0; z-index: 80; cursor: pointer; }
+.gameover-overlay canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gameover-skip { position: absolute; left: 0; right: 0; bottom: max(22px, env(safe-area-inset-bottom)); margin: 0; text-align: center; color: rgba(232,201,122,.55); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; pointer-events: none; }
+.gameover-waiting { position: absolute; left: 0; right: 0; top: 46%; margin: 0; text-align: center; color: rgba(207,196,168,.85); font-family: Georgia, serif; font-style: italic; font-size: clamp(17px, 2.6vw, 28px); pointer-events: none; animation: gameover-waiting-pulse 2.4s ease-in-out infinite; }
+@keyframes gameover-waiting-pulse { 0%, 100% { opacity: .45; } 50% { opacity: .95; } }
