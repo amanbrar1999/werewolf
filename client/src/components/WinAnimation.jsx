@@ -63,17 +63,15 @@ export function WinAmbient({ faction, tv, startedAt, reducedMotion }) {
   return <canvas ref={ref} className="win-ambient" aria-hidden="true" />;
 }
 
-// Full-screen neutral interstitial. stage 'waiting' (prior narrator
-// dictation finishing) holds the vignette before the slam; 'playing'
-// runs the timeline from startedAt; 'revealing' shatters/fades out
-// over the winner scene. Any tap skips straight to the reveal.
-export function GameOverOverlay({ tv, stage, startedAt, waitingSince, onSkip }) {
+// Full-screen neutral interstitial. Rendered only from 'playing'
+// (the narrator has started the ending spiel — before that, while
+// the last action is narrated, the screen stays in its normal
+// pre-interstitial state, Aman Dec 20); 'revealing' shatters/fades
+// out over the winner scene. Any tap skips straight to the reveal.
+export function GameOverOverlay({ tv, stage, startedAt, onSkip }) {
   const ref = useCanvas(tv, ctx => {
     const now = performance.now();
-    if (stage === 'waiting') {
-      drawInterstitial(ctx, tv,
-        Math.min(2.2, (now - waitingSince) / 1000));
-    } else if (stage === 'playing') {
+    if (stage === 'playing') {
       drawInterstitial(ctx, tv, (now - startedAt) / 1000);
     } else { // revealing: interstitial scales/fades, shards fly
       const k = Math.min(1, (now - startedAt - REVEAL_MS) / SHATTER_MS);
@@ -98,8 +96,6 @@ export function GameOverOverlay({ tv, stage, startedAt, waitingSince, onSkip }) 
       onClick={onSkip}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onSkip(); }}>
       <canvas ref={ref} aria-hidden="true" />
-      {stage === 'waiting'
-        ? <p className="gameover-waiting">and the winner is…</p> : null}
       <p className="gameover-skip">Tap to skip</p>
     </div>,
     document.body);

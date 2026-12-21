@@ -19,12 +19,14 @@ const phaseCopy = {
 
 export function Game({ g }) {
   const { S } = g;
-  const [title, detail] = phaseCopy[S.phase] || ['The village waits', ''];
+  const [title, detail] = g.endHold
+    ? ['The village', S.announcement || '']
+    : phaseCopy[S.phase] || ['The village waits', ''];
   const icon = S.phase === 'night' ? '☾' : S.phase === 'day' ? '☀' : S.phase === 'vote' ? '⚖' : '✦';
   const alive = S.players.filter(p => p.alive);
   const readyCount = S.players.filter(p => p.ready).length;
-  const showLeaderTabs = S.me.host && !['lobby', 'over'].includes(S.phase);
-  const showDeadTabs = !S.me.alive && S.spectate;
+  const showLeaderTabs = S.me.host && !g.endHold && !['lobby', 'over'].includes(S.phase);
+  const showDeadTabs = !g.endHold && !S.me.alive && S.spectate;
   return (
     <Shell g={g} code={S.code}>
       <section className="hero">
@@ -58,7 +60,7 @@ export function Game({ g }) {
               ? <SpectatePanel g={g} />
               : S.phase === 'draft'
                 ? <DraftPanel g={g} />
-                : <><StatusBanners g={g} /><OwnHand g={g} /><CutthroatPanel g={g} /><BinibroPanel g={g} /><GameActions g={g} /></>}
+                : <><StatusBanners g={g} /><OwnHand g={g} />{g.endHold ? null : <><CutthroatPanel g={g} /><BinibroPanel g={g} /></>}<GameActions g={g} /></>}
           <EventLog g={g} />
         </div>
         <aside className="stack">

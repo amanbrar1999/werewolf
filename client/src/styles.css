@@ -776,5 +776,6 @@ html.win-tanner .button, html.win-angel .button, html.win-whitewolf .button {
 .gameover-overlay { position: fixed; inset: 0; z-index: 80; cursor: pointer; }
 .gameover-overlay canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .gameover-skip { position: absolute; left: 0; right: 0; bottom: max(22px, env(safe-area-inset-bottom)); margin: 0; text-align: center; color: rgba(232,201,122,.55); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; pointer-events: none; }
-.gameover-waiting { position: absolute; left: 0; right: 0; top: 46%; margin: 0; text-align: center; color: rgba(207,196,168,.85); font-family: Georgia, serif; font-style: italic; font-size: clamp(17px, 2.6vw, 28px); pointer-events: none; animation: gameover-waiting-pulse 2.4s ease-in-out infinite; }
-@keyframes gameover-waiting-pulse { 0%, 100% { opacity: .45; } 50% { opacity: .95; } }
+/* Pre-spiel hold skip chip: subtle, on the normal day screen while
+   the last action is narrated (no dark overlay before the spiel). */
+.end-hold-skip { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 70; padding: 8px 18px; border-radius: 999px; border: 1px solid var(--line, rgba(232,201,122,.4)); background: rgba(20,26,18,.72); color: rgba(232,201,122,.85); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }

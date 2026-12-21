@@ -3,6 +3,7 @@ import { Choice, Notice, Panel } from '../primitives.jsx';
 import { NightActions, MediumDeadPanel } from './NightActions.jsx';
 import { DayActions } from './DayActions.jsx';
 import { VotePanel } from './VotePanel.jsx';
+import { VoteResult } from '../VoteResult.jsx';
 
 // Dispatcher for the main action panel: reveal, Hunter shot, dead
 // players, then the phase-specific panels.
@@ -13,6 +14,16 @@ export function GameActions({ g }) {
   const others = alive.filter(p => p.id !== me.id);
   const findName = id => S.players.find(p => p.id === id)?.name || 'Unknown player';
 
+  // Pre-spiel hold: last action is being narrated; show its result
+  // on the normal day screen, no live actions, no spoiler.
+  if (g.endHold) {
+    return (
+      <Panel eyebrow="The village" title={S.announcement || 'The day ends.'}
+        lede="">
+        {S.lastVote ? <VoteResult g={g} vote={S.lastVote} compact /> : null}
+      </Panel>
+    );
+  }
   if (phase === 'reveal') {
     return (
       <Panel eyebrow="First night is near" title="Read your cards."
