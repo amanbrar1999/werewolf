@@ -210,7 +210,7 @@ export function prepareGameOverBed() {
   ]);
 }
 
-export async function playGameOverBed({ duck = false } = {}) {
+export async function playGameOverBed({ duck = false, offsetSec = 0 } = {}) {
   if (!soundOn()) return;
   const ctx = ensureAudio();
   if (!ctx) return;
@@ -225,13 +225,15 @@ export async function playGameOverBed({ duck = false } = {}) {
     // Sidechain-style duck under the narrator line (voice ends
     // ~3.38s), releasing into the suspense pause.
     gain.gain.setValueAtTime(0.42, now);
-    gain.gain.setValueAtTime(0.42, now + 3.3);
-    gain.gain.linearRampToValueAtTime(1, now + 4.0);
+    gain.gain.setValueAtTime(0.42, Math.max(now, now + 3.3 - offsetSec));
+    gain.gain.linearRampToValueAtTime(1, Math.max(now, now + 4.0 - offsetSec));
   } else {
     gain.gain.value = 1;
   }
   source.connect(gain).connect(master(ctx));
-  source.start();
+  // offsetSec joins mid-bed (reconnect during the interstitial) so
+  // heartbeat/slam stay aligned with the room.
+  source.start(0, Math.min(offsetSec, Math.max(0, buffer.duration - 0.05)));
   bedSource = source;
   bedGain = gain;
   source.onended = () => {

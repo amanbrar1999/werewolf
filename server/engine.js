@@ -1,5 +1,6 @@
 const { POWERS, STEP_REMINDERS, assignGuardianWards } = require('./powers');
 const { pickDeathStory } = require('./deathStories');
+const { noteNarration } = require('./endSequence');
 const { recordSecret, recordPublicEvent, compactEvents } = require('./log');
 const {
   sleep, promptPause, closePromptPause, sampleRoleStepPause, sampleMediumStepPause, jitteredPause,
@@ -31,6 +32,10 @@ module.exports = function createEngine({ io, update }) {
     // aloud to the whole room, so showing it leaks nothing. A stale night
     // unwinding after a leader restart must not speak into the lobby.
     if (['lobby', 'reveal'].includes(room.phase)) return;
+    // Feed the server-coordinated game-over timing: the ending
+    // spiel is scheduled for when this narration queue drains, so
+    // narrator-off screens go black with the room, not before it.
+    noteNarration(room, text);
     room.narratorPrompt = text;
     for (const player of room.players)
       if (player.socket) io.to(player.socket).emit('say', text);
