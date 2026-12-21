@@ -2,6 +2,7 @@ const { POWERS } = require('./powers');
 const { living, isSilenced, isAsleep } = require('./util');
 const { compactEvents } = require('./log');
 const { deckBalance } = require('./balance');
+const { endSpielAt } = require('./endSequence');
 
 module.exports = function createView(io) {
   // Each player only ever receives what they are allowed to know.
@@ -31,7 +32,13 @@ module.exports = function createView(io) {
     // Deck balance is setup info, already public to seated players
     // (settings above); it never goes to the TV spectator payload.
     balance: deckBalance(room.settings, room.players.length),
-    winner: room.winner, nomination: room.nomination,
+    winner: room.winner,
+    // Coordinated ending-spiel start (server epoch ms + server clock
+    // for offset): every screen holds the normal view until then and
+    // goes black together, narrator on or off (Aman, Dec 20).
+    endSequence: over
+      ? { spielAt: endSpielAt(room), serverNow: Date.now() } : undefined,
+    nomination: room.nomination,
     nominations: room.nominations || [], lastVote: room.lastVote || null,
     ...(over ? { gameSummary: room.gameSummary } : {}),
     spectate: spectating ? {
@@ -194,6 +201,8 @@ function spectatorView(room) {
     announcement: room.announcement || null,
     hunterPending: !!room.pendingHunter,
     winner: over ? room.winner : null,
+    endSequence: over
+      ? { spielAt: endSpielAt(room), serverNow: Date.now() } : undefined,
     players: [...room.players].sort((a, b) => a.seat - b.seat).map(p => ({
       seat: p.seat, name: p.name, alive: p.alive, ready: !!p.ready,
       leader: p === room.players[0],

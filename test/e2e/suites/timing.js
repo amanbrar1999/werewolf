@@ -193,3 +193,51 @@ test('timing', 'vote reminder: ballots open only, count only, resets and stops',
     g.assertNoViolations();
   });
 });
+
+test('timing', 'game-over spiel is server-scheduled after last-action narration', () => {
+  // Aman, Dec 20: non-narrator screens went black while the leader
+  // was still narrating "X was voted out". The server estimates the
+  // narration queue drain and broadcasts one coordinated start.
+  const { estimateNarrationMs, noteNarration, endSpielAt } =
+    require('../../../server/endSequence');
+  // Vote-out line gets a generous window (actual splice ~1.9s).
+  const voteMs = estimateNarrationMs('Marcus was voted out.', 'Werewolves win');
+  assert.ok(voteMs >= 2000 && voteMs <= 3000, `vote-out estimate ${voteMs}`);
+  // Standalone winner line is suppressed client-side: no time.
+  assert.equal(estimateNarrationMs('Werewolves win.', 'Werewolves win'), 0);
+  // Compound dawn line: only the news counts, winner stripped.
+  const dawn = estimateNarrationMs(
+    'Everyone, open your eyes. Aman was killed in the night. Werewolves win',
+    'Werewolves win');
+  const dawnNewsOnly = estimateNarrationMs(
+    'Everyone, open your eyes. Aman was killed in the night.',
+    'Werewolves win');
+  assert.equal(dawn, dawnNewsOnly);
+  // Tanner winner line IS spoken (no interstitial).
+  assert.ok(estimateNarrationMs('Aman the Tanner wins', 'Aman the Tanner wins') > 0);
+  // Queue model: back-to-back lines stack; drained queue restarts.
+  const room = { phase: 'day', winner: null };
+  noteNarration(room, 'Marcus was voted out.', 1000);
+  const firstEnd = room.narrationBusyUntil;
+  assert.equal(firstEnd, 1000 + voteMs);
+  noteNarration(room, 'They walked into a library and shouted quiet.',
+    1200);
+  assert.ok(room.narrationBusyUntil > firstEnd, 'queued line must stack');
+  const stackedEnd = room.narrationBusyUntil;
+  noteNarration(room, 'Marcus was voted out.', stackedEnd + 5000);
+  assert.equal(room.narrationBusyUntil, stackedEnd + 5000 + voteMs);
+  // Spiel scheduled at queue drain; trailing announcement pushes it.
+  const over = { phase: 'over', winner: 'Werewolves win' };
+  noteNarration(over, 'Marcus was voted out.', 10000);
+  assert.equal(endSpielAt(over, 10000), 10000 + voteMs);
+  noteNarration(over, 'They walked into a library and shouted quiet.', 10500);
+  assert.ok(endSpielAt(over, 10500) > 10000 + voteMs,
+    'trailing story must push the spiel later');
+  // No narration queued: short hold only, never forever.
+  const quiet = { phase: 'over', winner: 'Villagers win' };
+  assert.equal(endSpielAt(quiet, 50000), 50350);
+  // Leaving 'over' clears the schedule for the next game.
+  quiet.phase = 'lobby';
+  assert.equal(endSpielAt(quiet, 51000), null);
+  assert.equal(quiet.endSpielAt, null);
+});

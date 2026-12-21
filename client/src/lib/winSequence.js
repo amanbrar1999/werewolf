@@ -67,6 +67,42 @@ export function overlayVisible(stage) {
   return stage === 'playing' || stage === 'revealing';
 }
 
+// Server-coordinated spiel start (Aman, Dec 20): the server
+// schedules when the ending spiel begins — after the last action's
+// narration — and every client holds the normal screen until that
+// moment, narrator on or off. (Local speech-queue gating alone
+// desynced the room: narrator-off phones went black immediately
+// while the leader/TV was still narrating; only the leader's
+// screen behaved.) `endSequence` carries the server epoch target
+// plus the server clock at broadcast for offset correction.
+export function msUntilSpiel(endSequence, nowMs = Date.now(),
+  receivedAtMs = nowMs) {
+  if (!endSequence?.spielAt) return 0;
+  // Offset is captured at receipt: serverNow goes stale in the
+  // held state, so recomputing it against a later nowMs would
+  // freeze the countdown (spiel never starts).
+  const offset = (endSequence.serverNow || receivedAtMs) - receivedAtMs;
+  return Math.max(0, endSequence.spielAt - (nowMs + offset));
+}
+
+// Where a client reconnecting to a finished game lands: before the
+// coordinated spiel it joins the waiting hold; during the
+// interstitial it joins mid-playing (elapsed offset so slam/reveal
+// stay aligned with the room); after the reveal, straight to the
+// summary. Direct-reveal factions (Tanner/reduced-motion) wait
+// until the spiel moment, then reveal.
+export function reconnectStage(endSequence, interstitial, nowMs = Date.now()) {
+  const until = msUntilSpiel(endSequence, nowMs);
+  if (until > 0) return { stage: interstitial ? 'waiting' : 'pre-reveal', elapsedMs: 0 };
+  if (!interstitial) return { stage: 'revealed', elapsedMs: 0 };
+  const offset = (endSequence?.serverNow || nowMs) - nowMs;
+  const elapsedMs = endSequence?.spielAt
+    ? Math.max(0, nowMs + offset - endSequence.spielAt) : REVEAL_MS;
+  return elapsedMs < REVEAL_MS
+    ? { stage: 'playing', elapsedMs }
+    : { stage: 'revealed', elapsedMs };
+}
+
 // Display state for the pre-spiel hold: the over-state's public
 // facts (who just died, vote result, log, announcement) under a
 // normal day phase, with everything that would spoil the reveal

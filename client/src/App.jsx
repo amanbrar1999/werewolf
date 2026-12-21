@@ -10,7 +10,8 @@ import { applyPhaseTheme, applyWinTheme, winnerFaction } from './lib/theme.js';
 import { GAME_OVER_LINE, REVEAL_MS, SHATTER_MS,
   shouldRunInterstitial, prefersReducedMotion,
   stripWinnerSuffix, isStandaloneWinnerLine,
-  isPreSpielStage, heldEndState } from './lib/winSequence.js';
+  isPreSpielStage, heldEndState, msUntilSpiel,
+  reconnectStage } from './lib/winSequence.js';
 import { speakNarrator, cancelNarrator, preloadNarratorClips,
   loadNarratorVoice, storeNarratorVoice,
   setNarratorVoice as setNarratorVoiceLib } from './lib/narrator.js';
@@ -88,6 +89,9 @@ export default function App() {
   }, [S?.phase, S?.spectator, S?.winner, endHold, displayS?.phase]);
 
   const stateRef = useRef(null);
+  // Receipt time of the current endSequence schedule, for clock
+  // offset correction (serverNow in the held state goes stale).
+  const endSeqReceiptRef = useRef(null);
   const prevRef = useRef(null);
   const toastId = useRef(0);
 
@@ -149,6 +153,24 @@ export default function App() {
     discardWinTheme();
     setWinSeqBoth(null);
   }
+  // Hold until the server-coordinated spiel moment: the server
+  // schedules the ending spiel for when the last action's narration
+  // drains, and EVERY screen — narrator on or off — stays on the
+  // normal view until then and goes black together (Aman, Dec 20;
+  // local queue gating alone let narrator-off phones black out
+  // while the leader/TV was still narrating). Polls the latest
+  // state so a trailing announcement pushing spielAt later is
+  // honored; capped so a stuck schedule never holds the reveal.
+  async function waitForSpielMoment(gen) {
+    const deadline = Date.now() + 30000;
+    for (;;) {
+      if (gen !== winSeqGen.current) return;
+      const until = msUntilSpiel(stateRef.current?.endSequence,
+        Date.now(), endSeqReceiptRef.current?.receivedAt);
+      if (until <= 0 || Date.now() >= deadline) return;
+      await new Promise(r => setTimeout(r, Math.min(until, 100)));
+    }
+  }
   async function startWinSequence(faction, prevPhase) {
     const gen = ++winSeqGen.current;
     clearWinSeqTimers();
@@ -157,10 +179,12 @@ export default function App() {
       waitingSince: performance.now(), startedAt: null,
       ambientStartedAt: null,
     });
-    // Final announcement/story finishes, bed decodes, then the
-    // timeline starts: narrator + heartbeat together, slam on
-    // "the game is over", pause, reveal at REVEAL_MS.
+    // Coordinated spiel moment + local speech settled (narrator
+    // devices: slam sync even if the server estimate ran short) +
+    // bed decoded, then the timeline starts: narrator + heartbeat
+    // together, slam on "the game is over", pause, reveal.
     await Promise.all([
+      waitForSpielMoment(gen),
       narratorRef.current
         ? Promise.race([waitForSpeechSettled(),
           new Promise(r => setTimeout(r, 20000))])
@@ -189,9 +213,13 @@ export default function App() {
       waitingSince: performance.now(),
       startedAt: null, ambientStartedAt: null,
     });
-    if (narratorRef.current)
-      await Promise.race([waitForSpeechSettled(),
-        new Promise(r => setTimeout(r, 20000))]);
+    await Promise.all([
+      waitForSpielMoment(gen),
+      narratorRef.current
+        ? Promise.race([waitForSpeechSettled(),
+          new Promise(r => setTimeout(r, 20000))])
+        : Promise.resolve(),
+    ]);
     if (gen !== winSeqGen.current
         || winSeqRef.current?.stage !== 'pre-reveal') return;
     setWinSeqBoth({
@@ -265,6 +293,14 @@ export default function App() {
   useEffect(() => {
     const onState = state => {
       const prev = prevRef.current;
+      // Latest state visible to the win-sequence gate immediately:
+      // it polls endSequence.spielAt from stateRef, and a stale
+      // pre-over state would read as "spiel due now".
+      stateRef.current = state;
+      if (state.endSequence?.spielAt
+          && endSeqReceiptRef.current?.spielAt !== state.endSequence.spielAt)
+        endSeqReceiptRef.current = {
+          spielAt: state.endSequence.spielAt, receivedAt: Date.now() };
       if (prev && (prev.step !== state.step || prev.phase !== state.phase ||
           prev.nightNumber !== state.nightNumber))
         setFirstPick(null);
@@ -298,10 +334,38 @@ export default function App() {
           holdWinTheme();
         }
       } else if (!prev && state.phase === 'over') {
-        // Reconnecting to a finished game: no interstitial, and a
-        // stale held theme must not fire into the summary.
-        discardWinTheme();
-        releaseWinTheme();
+        // Reconnecting to a finished game lands at the room's
+        // current stage (Aman, Dec 20): before the coordinated
+        // spiel it joins the waiting hold; mid-interstitial it
+        // joins playing at the elapsed offset (bed offset, no late
+        // narrator line — the room already heard it start); after
+        // the reveal, straight to the summary.
+        const faction = winnerFaction(state.winner);
+        const interstitial =
+          shouldRunInterstitial(faction, reducedRef.current);
+        const { stage, elapsedMs } =
+          reconnectStage(state.endSequence, interstitial);
+        if (stage === 'waiting') startWinSequence(faction, 'day');
+        else if (stage === 'pre-reveal') startDirectReveal(faction, 'day');
+        else if (stage === 'playing') {
+          const gen = ++winSeqGen.current;
+          clearWinSeqTimers();
+          setWinSeqBoth({
+            faction, prevPhase: 'day', stage: 'playing',
+            waitingSince: performance.now(),
+            startedAt: performance.now() - elapsedMs,
+            ambientStartedAt: null,
+          });
+          playGameOverBed({ duck: narratorRef.current,
+            offsetSec: elapsedMs / 1000 });
+          winSeqTimers.current.push(setTimeout(
+            () => revealWinSequence(gen), REVEAL_MS - elapsedMs));
+        } else {
+          // Long finished: a stale held theme must not fire into
+          // the summary.
+          discardWinTheme();
+          releaseWinTheme();
+        }
       }
       // Toasts are private-information pop-ups for seated players; the
       // public TV view never gets them (its state has no `me`).

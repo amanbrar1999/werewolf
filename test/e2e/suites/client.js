@@ -703,6 +703,50 @@ test('client', 'end screen: last-action narration gate + scene scaling', async (
   assert.ok(tv.scale <= 1000 / designSpace(true).FULL + 1e-9);
 });
 
+test('client', 'end screen: server-coordinated spiel start syncs all screens', async () => {
+  // Aman, Dec 20: leader screen behaved, other screens went black
+  // early — narrator-off devices have an empty local speech queue,
+  // so their gate passed instantly. The server now schedules the
+  // spiel start; every client holds until that moment.
+  const { msUntilSpiel, reconnectStage, REVEAL_MS } =
+    await lib('winSequence.js');
+  const now = 1_000_000;
+  assert.equal(msUntilSpiel(null, now), 0, 'no schedule = start now');
+  assert.equal(msUntilSpiel({ spielAt: now + 2000, serverNow: now }, now),
+    2000);
+  // Clock offset: server clock 5s ahead of this device.
+  assert.equal(
+    msUntilSpiel({ spielAt: now + 7000, serverNow: now + 5000 }, now),
+    2000, 'server clock offset must be corrected');
+  assert.equal(msUntilSpiel({ spielAt: now - 100, serverNow: now }, now), 0,
+    'past spiel time starts immediately');
+  // Stale held state: serverNow captured at receipt, countdown must
+  // still advance as local time passes (regression: frozen gate).
+  const held = { spielAt: now + 2000, serverNow: now };
+  assert.equal(msUntilSpiel(held, now + 1500, now), 500);
+  assert.equal(msUntilSpiel(held, now + 2500, now), 0);
+  // Reconnect lands at the room's stage.
+  const future = { spielAt: now + 3000, serverNow: now };
+  assert.equal(reconnectStage(future, true, now).stage, 'waiting');
+  assert.equal(reconnectStage(future, false, now).stage, 'pre-reveal',
+    'tanner/reduced reconnect waits for coordinated reveal');
+  const mid = { spielAt: now - 2000, serverNow: now };
+  assert.deepEqual(reconnectStage(mid, true, now),
+    { stage: 'playing', elapsedMs: 2000 });
+  assert.equal(reconnectStage(mid, false, now).stage, 'revealed');
+  const done = { spielAt: now - REVEAL_MS - 1, serverNow: now };
+  assert.equal(reconnectStage(done, true, now).stage, 'revealed');
+  // Wiring: both sequence paths gate on the coordinated moment,
+  // not just the local speech queue.
+  const fs = require('node:fs');
+  const app = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
+  assert.match(app, /waitForSpielMoment\(gen\)/);
+  assert.ok((app.match(/waitForSpielMoment\(gen\)/g) || []).length >= 2,
+    'interstitial and direct reveal must both wait for spiel moment');
+  assert.match(app, /reconnectStage\(state\.endSequence, interstitial\)/);
+});
+
 test('client', 'seedhir vanilla name is Double Seer everywhere', async () => {
   const { VANILLA_NAMES, roleNameFor, applyVanillaText } = await lib('names.js');
   const { roleInfo } = await lib('cards.js');
