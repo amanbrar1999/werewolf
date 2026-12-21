@@ -30,3 +30,25 @@ export function prefersReducedMotion(matchMediaFn) {
     || (typeof window !== 'undefined' ? window.matchMedia : null);
   return !!mm?.('(prefers-reduced-motion: reduce)').matches;
 }
+
+// Final-action narration ordering (Aman, Dec 20): whatever ended the
+// game is narrated first, THEN the game-over sequence starts. The
+// dawn announcement is compound ("Everyone, open your eyes. X was
+// killed in the night. … Werewolves win") — the trailing winner
+// sentence would spoil the interstitial reveal, so strip it and let
+// the reveal announce the winner. Standalone winner lines are
+// suppressed entirely by the caller. Tanner/reduced-motion keep the
+// full line (no interstitial to spoil).
+const WINNER_SUFFIX =
+  /\s*(?:[A-Z][\w' -]*? the (?:Tanner|Angel) wins|Werewolves win|Villagers win|Pied Piper wins|Lovers win|White Wolf wins|Tanner wins|Draw — everyone died)\.?$/;
+export function stripWinnerSuffix(text) {
+  const trimmed = String(text).trim();
+  const stripped = trimmed.replace(WINNER_SUFFIX, '').trim();
+  // Only strip when real announcement content remains before it.
+  return stripped && stripped !== trimmed ? stripped : trimmed;
+}
+export function isStandaloneWinnerLine(text) {
+  const trimmed = String(text).trim();
+  return WINNER_SUFFIX.test(trimmed)
+    && !trimmed.replace(WINNER_SUFFIX, '').trim();
+}

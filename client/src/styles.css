@@ -317,7 +317,9 @@ h3 { margin-bottom: 7px; font-size: 20px; }
 .reading-row { border: 1px solid rgba(230,199,131,.18); border-radius: 12px; padding: 10px 12px; background: rgba(230,199,131,.045); color: var(--cream); font-size: 12px; line-height: 1.5; }
 .reading-row strong { display: block; margin-bottom: 3px; color: var(--gold); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
 .log-mark { color: var(--gold); }
-.end-banner { border: 1px solid rgba(230,199,131,.35); border-radius: 19px; padding: 18px; background: linear-gradient(125deg, rgba(230,199,131,.12), rgba(255,255,255,.025)); }
+/* Opaque enough over the animated winner scene that outcome text
+   stays readable at any width (Aman, Dec 20: moon washed it out). */
+.end-banner { border: 1px solid rgba(230,199,131,.35); border-radius: 19px; padding: 18px; background: linear-gradient(125deg, rgba(230,199,131,.12), rgba(255,255,255,.025)), var(--panel); backdrop-filter: blur(12px); box-shadow: 0 18px 50px rgba(0,0,0,.13); }
 .end-banner h2 { color: var(--gold); }
 .state-message { color: var(--muted); font-size: 13px; line-height: 1.55; }
 .rule-line { height: 1px; margin: 17px 0; background: rgba(239,230,206,.11); }

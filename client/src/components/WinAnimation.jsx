@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   designSpace, drawInterstitial, drawShatter, drawWinScene,
+  sceneTransform,
 } from '../lib/winScenes.js';
 import { REVEAL_MS, SHATTER_MS } from '../lib/winSequence.js';
 
@@ -9,8 +10,9 @@ import { REVEAL_MS, SHATTER_MS } from '../lib/winSequence.js';
 // ambient winner scene is fixed behind the end-screen content
 // (pointer-events none, entrance then subtle loop); the interstitial
 // overlay sits above everything, faction-neutral, tap-to-skip.
-// Drawing is in the prototype design space cover-scaled to the
-// viewport, DPR capped at 2, rAF paused while the tab is hidden.
+// Drawing is in the prototype design space, uniformly scaled with
+// capped zoom (sceneTransform — cover scaling ballooned the scene
+// at compressed widths), DPR capped at 2, rAF paused when hidden.
 function useCanvas(tv, draw) {
   const ref = useRef(null);
   const drawRef = useRef(draw);
@@ -32,10 +34,10 @@ function useCanvas(tv, draw) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
       }
-      const { H, FULL } = designSpace(tv);
-      const scale = Math.max(w / FULL, h / H) * dpr;
+      const t = sceneTransform(tv, w, h);
+      const scale = t.scale * dpr;
       ctx.setTransform(scale, 0, 0, scale,
-        (w * dpr - FULL * scale) / 2, (h * dpr - H * scale) / 2);
+        t.offsetX * dpr, t.offsetY * dpr);
       drawRef.current(ctx);
     };
     raf = requestAnimationFrame(frame);
@@ -50,8 +52,11 @@ function useCanvas(tv, draw) {
 export function WinAmbient({ faction, tv, startedAt, reducedMotion }) {
   const ref = useCanvas(tv, ctx => {
     if (!faction) return;
-    const u = reducedMotion
-      ? 8 : Math.max(0, (performance.now() - startedAt) / 1000);
+    // startedAt null = entrance held (last-action narration still
+    // playing before a Tanner/reduced-motion reveal): draw frame 0.
+    const u = reducedMotion ? 8
+      : startedAt == null ? 0
+      : Math.max(0, (performance.now() - startedAt) / 1000);
     drawWinScene(ctx, tv, faction, u);
   });
   if (!faction) return null;
