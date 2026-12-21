@@ -961,7 +961,10 @@ module.exports = function createEngine({ io, update }) {
       const silencedPlayers = room.players.filter(p => (room.silences?.some(s => s.id === p.id) || room.silencedId === p.id) && p.alive);
       const silenced = silencedPlayers[0];
       for (const s of silencedPlayers) pushLog(room, `${s.name} is silenced and cannot speak or vote today.`);
-      update(room);
+      // No update yet: dawn news + death stories announce before the
+      // state broadcast so a game-ending dawn queues its narration
+      // ahead of the game-over sequence gate (Aman, Dec 20). say()
+      // below broadcasts state right after emitting the line.
       const news = killed.length
         ? `${killed.join(' and ')} ${killed.length === 1 ? 'was' : 'were'} killed in the night.`
         : 'No one died in the night.';
@@ -989,8 +992,13 @@ module.exports = function createEngine({ io, update }) {
       // behind it and overwrite narratorPrompt.
       room.announcement = [news, causeNews, guardianNews, bearNews,
         silencedNews, markedNews].filter(Boolean).join(' ');
-      await say(room, `Everyone, open your eyes. ${news} ${causeNews} ${guardianNews} ${bearNews} ${silencedNews} ${markedNews} ${room.winner || ''}`);
+      // Zero pause when the game ended: death stories must queue
+      // immediately behind dawn news, before the client game-over
+      // gate can see speech idle and start the interstitial.
+      await say(room, `Everyone, open your eyes. ${news} ${causeNews} ${guardianNews} ${bearNews} ${silencedNews} ${markedNews} ${room.winner || ''}`,
+        gameOver ? 0 : promptPause);
       announceDeathStories(room, stories);
+      update(room);
     });
   }
 
@@ -1088,15 +1096,17 @@ module.exports = function createEngine({ io, update }) {
         goNight = room.dayEliminations >= 2;
       }
       if (!room.winner) emitSound(room, 'vote-out');
-      // Vote deaths get no death story (night deaths only), so the
-      // ballot entry stays as-is.
-      update(room);
+      // Announce BEFORE broadcasting the (possibly 'over') state
+      // (Aman, Dec 20): the vote-out narration must queue on clients
+      // before the game-over sequence gate checks speech, or the
+      // interstitial line jumps ahead of "X was voted out".
       if (stories.length) {
         const chainNews = stories.slice(1).map(story => story.message).filter(Boolean).join(' ');
         announceDeathStories(room, stories,
           `${target.name} was voted out.${chainNews ? ` ${chainNews}` : ''}`,
           { announceWinner: true });
       }
+      update(room);
       if (goNight) return night(room);
     });
   }

@@ -50,10 +50,10 @@ export function Tv({ g }) {
     <div className="tv">
       {S.phase === 'over' ? (
         <WinAmbient faction={winnerFaction(S.winner)} tv
-          startedAt={seq?.ambientStartedAt ?? mountedAt.current}
+          startedAt={seq ? seq.ambientStartedAt : mountedAt.current}
           reducedMotion={g.reducedMotion} />
       ) : null}
-      {S.phase === 'over' && seq && seq.stage !== 'revealed' ? (
+      {S.phase === 'over' && seq && ['waiting','playing','revealing'].includes(seq.stage) ? (
         <GameOverOverlay tv stage={seq.stage}
           startedAt={seq.startedAt} waitingSince={seq.waitingSince}
           onSkip={g.skipWinSequence} />

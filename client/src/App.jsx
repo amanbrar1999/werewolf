@@ -4,11 +4,12 @@ import { roleNameFor, vanillaTextFor, applyVanillaText } from './lib/names.js';
 import { soundOn, setSound, playSound, holdWinTheme, releaseWinTheme,
   discardWinTheme, prepareGameOverBed, playGameOverBed,
   stopGameOverBed } from './lib/audio.js';
-import { waitForSpeechIdle } from './lib/audioQueue.js';
+import { waitForSpeechSettled } from './lib/audioQueue.js';
 import { diffToasts } from './lib/toasts.js';
 import { applyPhaseTheme, applyWinTheme, winnerFaction } from './lib/theme.js';
 import { GAME_OVER_LINE, REVEAL_MS, SHATTER_MS,
-  shouldRunInterstitial, prefersReducedMotion } from './lib/winSequence.js';
+  shouldRunInterstitial, prefersReducedMotion,
+  stripWinnerSuffix, isStandaloneWinnerLine } from './lib/winSequence.js';
 import { speakNarrator, cancelNarrator, preloadNarratorClips,
   loadNarratorVoice, storeNarratorVoice,
   setNarratorVoice as setNarratorVoiceLib } from './lib/narrator.js';
@@ -123,7 +124,8 @@ export default function App() {
   }
   function skipWinSequence() {
     const seq = winSeqRef.current;
-    if (!seq || seq.stage === 'revealing' || seq.stage === 'revealed')
+    if (!seq || seq.stage === 'revealing' || seq.stage === 'revealed'
+        || seq.stage === 'pre-reveal')
       return;
     stopGameOverBed();
     cancelNarrator();
@@ -149,8 +151,8 @@ export default function App() {
     // "the game is over", pause, reveal at REVEAL_MS.
     await Promise.all([
       narratorRef.current
-        ? Promise.race([waitForSpeechIdle(),
-          new Promise(r => setTimeout(r, 15000))])
+        ? Promise.race([waitForSpeechSettled(),
+          new Promise(r => setTimeout(r, 20000))])
         : Promise.resolve(),
       prepareGameOverBed(),
     ]);
@@ -162,6 +164,29 @@ export default function App() {
     playGameOverBed({ duck: narratorRef.current });
     winSeqTimers.current.push(setTimeout(
       () => revealWinSequence(gen), REVEAL_MS));
+  }
+
+  // Tanner / reduced-motion / leader-ended: no interstitial, but
+  // the last action's narration still finishes before the winner
+  // scene entrance + theme (Aman, Dec 20). Ambient entrance is held
+  // at frame 0 (stage 'pre-reveal', no overlay) until speech settles.
+  async function startDirectReveal(faction) {
+    const gen = ++winSeqGen.current;
+    clearWinSeqTimers();
+    setWinSeqBoth({
+      faction, stage: 'pre-reveal', waitingSince: performance.now(),
+      startedAt: null, ambientStartedAt: null,
+    });
+    if (narratorRef.current)
+      await Promise.race([waitForSpeechSettled(),
+        new Promise(r => setTimeout(r, 20000))]);
+    if (gen !== winSeqGen.current
+        || winSeqRef.current?.stage !== 'pre-reveal') return;
+    setWinSeqBoth({
+      ...winSeqRef.current, stage: 'revealed',
+      ambientStartedAt: performance.now(),
+    });
+    releaseWinTheme();
   }
 
   // Keep every player's screen awake while the game is live (especially
@@ -255,7 +280,7 @@ export default function App() {
           const faction = winnerFaction(state.winner);
           if (shouldRunInterstitial(faction, reducedRef.current))
             startWinSequence(faction);
-          else { setWinSeqBoth(null); releaseWinTheme(); }
+          else startDirectReveal(faction);
         } else if (prev.phase === 'over') {
           cancelWinSequence();
           holdWinTheme();
@@ -276,14 +301,20 @@ export default function App() {
     };
     const onSound = name => playSound(name);
     const onSay = rawText => {
-      const text = vanillaRef.current ? applyVanillaText(rawText) : rawText;
+      let text = vanillaRef.current ? applyVanillaText(rawText) : rawText;
       if (!narratorRef.current) return;
       // The server's winner announcement must not spoil the
       // interstitial reveal (Aman, Dec 20): the game-over line +
       // theme + headline announce it instead. Tanner (no
       // interstitial) and reduced motion keep the spoken winner.
+      // Compound final-action lines (dawn news ending in the winner)
+      // still speak — minus the trailing winner sentence — and the
+      // interstitial gate waits for them to finish.
       const faction = winnerFaction(text);
-      if (faction && faction !== 'tanner' && !reducedRef.current) return;
+      if (faction && faction !== 'tanner' && !reducedRef.current) {
+        if (isStandaloneWinnerLine(text)) return;
+        text = stripWinnerSuffix(text);
+      }
       // Fixed lines play pre-generated voice clips; dynamic sentences
       // (player names) fall back to device text-to-speech.
       speakNarrator(text);

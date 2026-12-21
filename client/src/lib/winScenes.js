@@ -21,6 +21,29 @@ export function designSpace(tv) {
   return tv ? { W: 880, H: 720, FULL: 1280 } : { W: 430, H: 932, FULL: 430 };
 }
 
+// Uniform scene transform for a viewport (Aman, Dec 20: compressed
+// web view ballooned the werewolves moon into a giant pale ellipse
+// washing out the text). Pure cover scaling (max of width/height
+// ratios) zooms the whole composition up on any viewport wider than
+// the design aspect — a 600px-wide window scaled the 430-wide phone
+// scene 1.4x. Cap the zoom at 1.25x the height fit instead: wider
+// viewports get side margins (the background gradient extends to
+// fill them, see bg below) and the composition keeps its approved
+// prototype proportions at phone widths and compressed desktop.
+export function sceneTransform(tv, w, h) {
+  const { H, FULL } = designSpace(tv);
+  const scale = Math.min(w / FULL, (h / H) * 1.25);
+  const scaledW = FULL * scale, scaledH = H * scale;
+  return {
+    scale,
+    // Center horizontally; vertically crop more from the bottom
+    // (scene hero sits in the top ~60%) or sit slightly high when
+    // the viewport is taller than the scaled scene.
+    offsetX: (w - scaledW) / 2,
+    offsetY: scaledH > h ? -(scaledH - h) * .35 : (h - scaledH) * .25,
+  };
+}
+
 // Drawing context bundle so the scene code below reads like the
 // prototype (W/H/FULL + helpers closing over ctx).
 function makeKit(ctx, tv) {
@@ -28,7 +51,7 @@ function makeKit(ctx, tv) {
   const bg = stops => {
     const g = ctx.createLinearGradient(0, 0, 0, H);
     stops.forEach(([o, c]) => g.addColorStop(o, c));
-    ctx.fillStyle = g; ctx.fillRect(0, 0, FULL, H);
+    ctx.fillStyle = g; ctx.fillRect(-FULL, -H, FULL * 3, H * 3);
   };
   const glow = (x, y, r, color, a) => {
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
@@ -136,7 +159,7 @@ export function drawInterstitial(ctx, tv, t) {
   const g = ctx.createRadialGradient(cx, cy, tv ? 80 : 60, cx, cy,
     lerp(tv ? 900 : 620, tv ? 430 : 300, v) + breathe);
   g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.92)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, FULL, H);
+  ctx.fillStyle = g; ctx.fillRect(-FULL, -H, FULL * 3, H * 3);
   ctx.fillStyle = 'rgba(230,220,190,.5)';
   for (let i = 0; i < 60; i++) {
     const p = P[i];

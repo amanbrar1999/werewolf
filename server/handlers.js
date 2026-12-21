@@ -262,11 +262,15 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           room.phase = 'over'; room.step = null; room.pendingHunter = null;
           recordPublicEvent(room, 'Key moment: The Shyamster explicitly revealed the Tanner. The Tanner wins.', { key: true });
           revealGameSummary(room);
+          // Last-action narration first (Aman, Dec 20): queued before
+          // the 'over' state below, theme/scene wait for it client-side.
+          engine.announce(room, 'The Shyamster revealed the Tanner.');
         } else if (type === 'endGame') {
           room.winner = 'Game ended by the party leader';
           room.phase = 'over'; room.step = null; room.pendingHunter = null;
           recordPublicEvent(room, 'The party leader ended the game.');
           revealGameSummary(room);
+          engine.announce(room, 'The party leader ended the game.');
         } else {
           Object.assign(room, { phase: 'lobby', winner: null, nomination: null, nominations: [], lastVote: null, voteHistory: [], timeline: [], log: [],
             dayEliminations: 0, pendingHunter: null, silencedId: null, nightDeaths: [], nightSave: false,
@@ -340,10 +344,12 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
               goNight = room.dayEliminations >= 2;
             }
             if (!room.winner) emitSound(room, 'vote-out');
-            update(room);
+            // Announce before the state broadcast: last-action
+            // narration queues ahead of the game-over gate.
             announceDeathStories(room, stories,
               stories.map(story => story.message).filter(Boolean).join(' '),
               { announceWinner: true });
+            update(room);
             if (goNight) return night(room);
           });
         }
@@ -383,14 +389,14 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             if (room.ravenMark && deadIds.has(room.ravenMark)) room.ravenMark = null;
             if (checkWin(room)) {
               room.nomination = null; room.nominations = [];
-              update(room);
               announce();
+              update(room);
               return;
             }
             if (room.dayEliminations >= 2) {
               room.nomination = null; room.nominations = [];
-              update(room);
               announce();
+              update(room);
               return night(room);
             }
             if (nomination && deadIds.has(nomination.target)) {
@@ -402,8 +408,8 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
               room.nomination = null;
               room.nominations = [];
               room.phase = 'day';
-              update(room);
               announce();
+              update(room);
               return;
             }
             if (nomination) {
@@ -419,16 +425,16 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
                 delete nomination.bribedBy;
               room.nomination = nomination;
               room.phase = 'vote';
-              update(room);
               announce();
+              update(room);
               // If everyone still eligible has already voted, the strike
               // completes the ballot box: resolve now at the new threshold.
               if (nomination.started) await resolveVote(room);
               return;
             }
             room.phase = 'day';
-            update(room);
             announce();
+            update(room);
           });
         }
         update(room);
@@ -464,10 +470,12 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
               goNight = room.dayEliminations >= 2;
             }
             if (!room.winner) emitSound(room, 'vote-out');
-            update(room);
+            // Announce before the state broadcast: last-action
+            // narration queues ahead of the game-over gate.
             announceDeathStories(room, stories,
               stories.map(story => story.message).filter(Boolean).join(' '),
               { announceWinner: true });
+            update(room);
             if (goNight) return night(room);
           });
         }

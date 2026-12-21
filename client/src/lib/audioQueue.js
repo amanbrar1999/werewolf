@@ -50,6 +50,22 @@ export function waitForSpeechIdle() {
     : Promise.resolve();
 }
 
+// Resolves when speech is idle AND stays idle for a settle window.
+// The game-over sequence gates on this (Aman, Dec 20): the final
+// action's announcement (vote-out, dawn news, daytime kill) must
+// finish before the interstitial line/heartbeat starts, and on some
+// ending paths that announcement is emitted in the same tick as —
+// or just after — the state flip to 'over', so a bare idle check
+// can pass before the announcement has even queued. The settle
+// window lets a trailing announcement land and then waits it out.
+export async function waitForSpeechSettled(settleMs = 300) {
+  for (;;) {
+    await waitForSpeechIdle();
+    await new Promise(resolve => setTimeout(resolve, settleMs));
+    if (!pendingSpeech.size) return;
+  }
+}
+
 // Resolves when every speech segment queued before `seq` has finished.
 export function waitForSpeechBefore(seq) {
   return [...pendingSpeech].some(s => s < seq)

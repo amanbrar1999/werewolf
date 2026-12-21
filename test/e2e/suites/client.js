@@ -602,6 +602,60 @@ test('client', 'game-over interstitial: tanner/reduced-motion skip, timing, narr
   assert.match(audio, /winThemeHeld/);
 });
 
+test('client', 'end screen: last-action narration gate + scene scaling', async () => {
+  // Aman, Dec 20: whatever ended the game is narrated first, THEN
+  // the game-over sequence. Dawn news is compound with the winner
+  // appended — strip only the winner sentence, keep the news.
+  const { stripWinnerSuffix, isStandaloneWinnerLine } =
+    await lib('winSequence.js');
+  assert.equal(
+    stripWinnerSuffix('Everyone, open your eyes. Aman was killed in the night. Werewolves win'),
+    'Everyone, open your eyes. Aman was killed in the night.');
+  assert.equal(
+    stripWinnerSuffix('Everyone, open your eyes. No one died in the night. Aman the Angel wins'),
+    'Everyone, open your eyes. No one died in the night.');
+  assert.equal(stripWinnerSuffix('Aman was voted out.'),
+    'Aman was voted out.');
+  assert.equal(stripWinnerSuffix('Werewolves win.'), 'Werewolves win.');
+  assert.ok(isStandaloneWinnerLine('Werewolves win.'));
+  assert.ok(isStandaloneWinnerLine('Aman the Tanner wins'));
+  assert.ok(!isStandaloneWinnerLine('Aman was voted out.'));
+  // Gate: a trailing announcement that queues just after the 'over'
+  // state (same tick) must still finish before the sequence starts.
+  const q = await lib('audioQueue.js');
+  q.resetAudioQueue();
+  let settled = false;
+  const gate = q.waitForSpeechSettled(40).then(() => { settled = true; });
+  await new Promise(r => setTimeout(r, 15));
+  const seq = q.nextAudioSeq();
+  q.noteSpeechQueued(seq); // "X was voted out" lands late
+  await new Promise(r => setTimeout(r, 80));
+  assert.equal(settled, false,
+    'gate opened before trailing last-action narration finished');
+  q.noteSpeechDone(seq);
+  await gate;
+  assert.equal(settled, true);
+  q.resetAudioQueue();
+  // Scene scaling: compressed widths must not balloon the moon.
+  const { sceneTransform, designSpace } = await lib('winScenes.js');
+  for (const [w, h] of [[360, 740], [390, 844], [430, 932],
+      [500, 800], [600, 800], [700, 900], [1280, 800]]) {
+    const t = sceneTransform(false, w, h);
+    assert.ok(t.scale <= (h / 932) * 1.25 + 1e-9,
+      `${w}x${h} scale ${t.scale} balloons past height fit`);
+    assert.ok(t.scale <= w / 430 + 1e-9,
+      `${w}x${h} scale ${t.scale} overflows width`);
+    // Moon diameter (148 design px) stays phone-proportioned.
+    assert.ok(148 * t.scale <= 200,
+      `${w}x${h} moon ${148 * t.scale}px too big`);
+  }
+  // Exact design aspect fills exactly; TV likewise.
+  assert.equal(sceneTransform(false, 430, 932).scale, 1);
+  assert.equal(sceneTransform(true, 1920, 1080).scale, 1.5);
+  const tv = sceneTransform(true, 1000, 800);
+  assert.ok(tv.scale <= 1000 / designSpace(true).FULL + 1e-9);
+});
+
 test('client', 'seedhir vanilla name is Double Seer everywhere', async () => {
   const { VANILLA_NAMES, roleNameFor, applyVanillaText } = await lib('names.js');
   const { roleInfo } = await lib('cards.js');
