@@ -1,4 +1,7 @@
+import { useRef } from 'react';
 import { act } from '../lib/socket.js';
+import { winnerFaction } from '../lib/theme.js';
+import { WinAmbient, GameOverOverlay } from './WinAnimation.jsx';
 import { Shell } from './Shell.jsx';
 import { OwnHand } from './OwnHand.jsx';
 import { PlayerList } from './PlayerList.jsx';
@@ -109,8 +112,18 @@ export function GameSummary({ g }) {
 
 export function EndGame({ g }) {
   const { S } = g;
+  const mountedAt = useRef(performance.now());
+  const seq = g.winSeq;
   return (
     <Shell g={g} code={S.code}>
+      <WinAmbient faction={winnerFaction(S.winner)} tv={false}
+        startedAt={seq?.ambientStartedAt ?? mountedAt.current}
+        reducedMotion={g.reducedMotion} />
+      {seq && seq.stage !== 'revealed' ? (
+        <GameOverOverlay tv={false} stage={seq.stage}
+          startedAt={seq.startedAt} waitingSince={seq.waitingSince}
+          onSkip={g.skipWinSequence} />
+      ) : null}
       <section className="hero">
         <div className="hero-copy">
           <p className="eyebrow">The cards are revealed</p><h1>The game is over.</h1>

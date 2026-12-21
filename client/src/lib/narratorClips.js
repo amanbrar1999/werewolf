@@ -5,6 +5,7 @@
 // name between the fragment clips below (kokoroTemplates.js);
 // device text-to-speech is only the fallback.
 export const NARRATOR_CLIPS = {
+  "Everyone, please direct your attention to the screen, the game is over": "everyone-please-direct-your-attention-to-the-screen-the-game-is-over.mp3",
   "Awaiting votes.": "awaiting-votes.mp3",
   "Distractor, open your eyes and choose someone to distract.": "distractor-open-your-eyes-and-choose-someone-to-distract.mp3",
   "Distractor, close your eyes.": "distractor-close-your-eyes.mp3",

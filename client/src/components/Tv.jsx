@@ -1,3 +1,6 @@
+import { useRef } from 'react';
+import { winnerFaction } from '../lib/theme.js';
+import { WinAmbient, GameOverOverlay } from './WinAnimation.jsx';
 import { EventLog, PlayByPlay } from './EventLog.jsx';
 import { GameSummary } from './EndGame.jsx';
 import { VoteResult } from './VoteResult.jsx';
@@ -9,6 +12,8 @@ import { SoundSettings } from './SoundSettings.jsx';
 // secret play-by-play), like the phones (Aman, 2026-12-13).
 export function Tv({ g }) {
   const { S } = g;
+  const mountedAt = useRef(performance.now());
+  const seq = g.winSeq;
   const nameOf = seat => S.players.find(p => p.seat === seat)?.name || 'Someone';
   const alive = S.players.filter(p => p.alive);
   const dead = S.players.filter(p => !p.alive);
@@ -43,6 +48,16 @@ export function Tv({ g }) {
 
   return (
     <div className="tv">
+      {S.phase === 'over' ? (
+        <WinAmbient faction={winnerFaction(S.winner)} tv
+          startedAt={seq?.ambientStartedAt ?? mountedAt.current}
+          reducedMotion={g.reducedMotion} />
+      ) : null}
+      {S.phase === 'over' && seq && seq.stage !== 'revealed' ? (
+        <GameOverOverlay tv stage={seq.stage}
+          startedAt={seq.startedAt} waitingSince={seq.waitingSince}
+          onSkip={g.skipWinSequence} />
+      ) : null}
       <header className="tv-topbar">
         <div className="tv-brand">
           <span className="brand-mark" aria-hidden="true">☾</span>
