@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CardFace, Notice } from './primitives.jsx';
+import { isSingle, sideKind, sideLabel, winCondition, captionFor } from '../lib/roles.js';
 
 export function OwnHand({ g }) {
   const { S } = g;
@@ -35,6 +36,25 @@ export function OwnHand({ g }) {
           <p className="footnote">Tap “👁 Show my card” above when it is safe to look. It hides again on every refresh.</p>
         </div>
       ) : <>
+      {isSingle(S) ? (
+        // Unified role card: the power names the role, the allegiance
+        // gives the side color and win condition. A sleeping wolf's
+        // masked allegiance renders the plain Villager card; an Alpha
+        // conversion (power gone, allegiance flipped) renders the
+        // Werewolf card; a turned Cursed keeps the Cursed name on the
+        // werewolf side; a Vyshnanator copy shows the copied role with
+        // the copy noted in the caption and the banner below.
+        <div className="hand hand-single">
+          <div><p className="hand-label">Your role card</p>
+            <CardFace g={g} id={S.me.power || S.me.allegiance}
+              kind={sideKind(S.me.allegiance)}
+              typeLabel={`ROLE · ${sideLabel(S.me.allegiance).toUpperCase()}`}
+              caption={`${S.me.vyshnanated && S.me.vyshnanated !== 'none' && S.me.power !== 'vyshnanator'
+                ? `Copied power (${g.roleName('vyshnanator')}). ` : ''}${
+                captionFor(S.me.power || S.me.allegiance)} ${winCondition(S.me.allegiance)}`}
+              shake={S.phase === 'reveal'} /></div>
+        </div>
+      ) : (
       <div className="hand">
         <div><p className="hand-label">Allegiance card</p>
           <CardFace g={g} id={S.me.allegiance} shake={S.phase === 'reveal'} /></div>
@@ -43,6 +63,7 @@ export function OwnHand({ g }) {
             <CardFace g={g} id={S.me.power} shake={S.phase === 'reveal'} /></div>
         ) : null}
       </div>
+      )}
       {S.me.power === 'vyshnanator' && S.me.vyshnanated && S.me.vyshnanated !== 'none' ? (
         <Notice icon="🪞" style={{ marginTop: 12 }}>
           You copied the <strong>{g.roleName(S.me.vyshnanated)}</strong> power.

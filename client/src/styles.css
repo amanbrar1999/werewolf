@@ -899,3 +899,74 @@ html.win-tanner .button, html.win-angel .button, html.win-whitewolf .button {
 /* Pre-spiel hold skip chip: subtle, on the normal day screen while
    the last action is narrated (no dark overlay before the spiel). */
 .end-hold-skip { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 70; padding: 8px 18px; border-radius: 999px; border: 1px solid var(--line, rgba(232,201,122,.4)); background: rgba(20,26,18,.72); color: rgba(232,201,122,.95); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+
+/* Setup IA (Aman, Dec 26): collapsible deck groups + Game settings.
+   Collapsed headers carry selected-card chips and non-default setting
+   chips so the whole setup reads at a glance; tap targets stay >=44px. */
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.setup-chips { margin: 12px 0 4px; }
+.setup-chip { border: 1px solid rgba(230,199,131,.35); border-radius: 999px;
+  padding: 4px 10px; background: rgba(230,199,131,.08); color: var(--gold);
+  font-size: 11px; font-weight: 700; line-height: 1.5; }
+.deck-group { border: 1px solid var(--panel-edge); border-radius: 16px;
+  background: rgba(255,255,255,.02); }
+.deck-group > summary { display: flex; flex-wrap: wrap; align-items: center;
+  gap: 8px; min-height: 52px; padding: 12px 14px; cursor: pointer;
+  list-style: none; }
+.deck-group > summary::-webkit-details-marker { display: none; }
+.deck-group > summary:after { color: var(--gold); content: ''; width: 8px;
+  height: 8px; margin-left: auto; border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px);
+  transition: transform .2s ease; flex: 0 0 auto; }
+.deck-group[open] > summary:after { transform: rotate(225deg) translateY(-1px); }
+.deck-group-title { color: var(--gold); font-family: Georgia, serif;
+  font-size: 17px; font-weight: 600; }
+.deck-group-none { color: var(--muted); font-size: 11px; }
+.deck-group-body { padding: 0 14px 14px; }
+.deck-group-body > .footnote { margin: 0 0 10px; }
+.game-settings { margin-top: 18px; }
+.setting-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: 12px 0; border-top: 1px solid rgba(239,230,206,.09); }
+.setting-row:first-child { border-top: 0; }
+.setting-copy { flex: 1 1 220px; min-width: 0; }
+.setting-copy strong { display: block; color: var(--cream); font-size: 14px; }
+.setting-copy small { display: block; margin-top: 3px; color: var(--muted);
+  font-size: 11px; line-height: 1.5; }
+.setting-row .quantity { width: auto; flex: 0 0 auto; }
+.setting-row .button.small { min-height: 44px; }
+
+/* Single-role builder rows: compact role list with count stepper and
+   (for any-side roles) a villager/werewolf side toggle. */
+.role-rows { display: grid; gap: 8px; }
+.role-row { display: flex; align-items: center; gap: 12px; min-height: 64px;
+  border: 1px solid rgba(239,230,206,.12); border-radius: 14px;
+  padding: 10px 12px; background: rgba(255,255,255,.02); }
+.role-row.selected { border-color: rgba(230,199,131,.55);
+  background: rgba(230,199,131,.07); }
+.role-row.wolf-side.selected { border-color: rgba(198,106,90,.65);
+  background: rgba(198,106,90,.1); }
+.role-row-copy { flex: 1 1 auto; min-width: 0; }
+.role-row-copy strong { display: block; color: var(--cream);
+  font-family: Georgia, serif; font-size: 15px; }
+.role-row-copy small { display: block; margin-top: 2px; color: var(--muted);
+  font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+.role-row .quantity { width: auto; flex: 0 0 auto;
+  grid-template-columns: 44px 28px 44px; }
+.role-row .quantity.readonly { display: block; }
+.role-row .auto-count { flex: 0 0 auto; max-width: 130px; text-align: right; }
+.side-toggle { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.side-toggle .button.small { min-height: 40px; }
+.role-side-note { color: var(--gold) !important; font-weight: 700; }
+
+/* Unified single-role hand: one card, centered, side-colored. */
+.hand.hand-single { grid-template-columns: minmax(0, 260px); justify-content: center; }
+@media (max-width: 480px) {
+  .role-row { gap: 9px; padding: 9px 10px; }
+  .role-row .power-art { flex-basis: 36px; width: 36px; height: 48px; }
+  .role-row .quantity { grid-template-columns: 40px 24px 40px; }
+  .setting-copy { flex-basis: 100%; }
+}
+.role-row { align-items: flex-start; }
+.role-row-copy small { display: -webkit-box; -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical; overflow: hidden; }
+.role-row .quantity { margin-top: 4px; }

@@ -9,6 +9,7 @@
 // weight over the eligible allegiance cards it could be dealt to.
 // These are house numbers, tuned by feel — adjust freely.
 const { POWERS } = require('./powers');
+const { powerSide, deriveDeck } = require('./roles');
 
 // Allegiance anchors match Ultimate Werewolf's printed values
 // (werewolf -6, villager +1, mason +2); the rest are audited against
@@ -118,8 +119,14 @@ function deckBalance(settings, count) {
     counts.sleeping * SLEEPING_WOLF_WEIGHT;
   const powers = {};
   let powerTotal = 0;
+  // Single-role mode: each role's side is fixed by the leader, so a
+  // power contributes its exact side weight — no expected-value
+  // averaging over allegiances it could land on.
+  const single = settings.cardMode === 'single';
   for (const id of Object.keys(POWERS)) {
-    powers[id] = Math.round(expectedPowerWeight(id, counts) * 10) / 10;
+    powers[id] = single
+      ? (POWER_WEIGHTS[id] || [0, 0])[powerSide(id, settings.roleSides) === 'werewolf' ? 1 : 0]
+      : Math.round(expectedPowerWeight(id, counts) * 10) / 10;
     if (settings.powers?.[id]) powerTotal += powers[id];
   }
   const total = Math.round((allegiance + powerTotal) * 10) / 10;
@@ -176,4 +183,59 @@ function balancedDeck(count, rng = Math.random) {
   return best?.settings;
 }
 
-module.exports = { ALLEGIANCE_WEIGHTS, POWER_WEIGHTS, SLEEPING_WOLF_WEIGHT, deckBalance, balancedDeck };
+// Automatic mode for single-role decks: sample role decks (plain
+// Villager fills the rest) and keep a near-zero one under the exact
+// side weights. Any-side powers mostly sit on their classic villager
+// side, occasionally flipped to the wolves for variety; the plain
+// Werewolf count absorbs wolf-side roles so total wolves stay sane.
+function balancedSingleDeck(count, rng = Math.random) {
+  const ids = Object.keys(POWERS);
+  const pick = arr => arr[Math.floor(rng() * arr.length)];
+  const chance = p => rng() < p;
+  let best = null;
+  for (let i = 0; i < 1500; i++) {
+    const wolves = count < 7 ? 1
+      : Math.max(1, Math.round(count / 4) + pick([-1, 0, 0, 1]));
+    if (wolves < 1 || wolves >= count - wolves) continue;
+    const roles = {};
+    const roleSides = {};
+    if (count >= 7 && chance(0.3)) roles.tanner = 1;
+    if (count >= 8 && chance(0.3)) roles.minion = 1;
+    if (count >= 9 && chance(0.2)) roles.piedpiper = 1;
+    if (count >= 8 && chance(0.35)) roles.mason = 2;
+    const wanted = Math.max(1, Math.round(count * (0.35 + rng() * 0.4)));
+    const pool = [...ids].sort(() => rng() - 0.5);
+    let wolfRoles = 0;
+    for (const id of pool) {
+      if (Object.keys(roles).filter(r => POWERS[r]).length >= wanted) break;
+      const def = POWERS[id];
+      const side = def.allegiance === 'werewolf' ? 'werewolf'
+        : def.allegiance === 'villager' || def.notWerewolf ? 'villager'
+        : chance(0.2) ? 'werewolf' : 'villager';
+      if (side === 'werewolf' && wolfRoles >= wolves) continue;
+      if (id === 'shyamster' && !roles.tanner) continue;
+      if (side === 'werewolf') { wolfRoles++; if (side !== def.allegiance) roleSides[id] = 'werewolf'; }
+      roles[id] = 1;
+    }
+    // Plain werewolves fill the wolf count not taken by wolf roles
+    // (at least the wolf roles themselves if they exceed the target).
+    roles.werewolf = Math.max(0, wolves - wolfRoles);
+    if (!roles.werewolf) delete roles.werewolf;
+    const derived = deriveDeck(roles, roleSides);
+    if (derived.explicitCount > count) continue;
+    if (derived.werewolves >= count - derived.werewolves) continue;
+    // Guardian Angel needs another villager-side seat to guard.
+    if (roles.guardianangel &&
+        count - derived.werewolves - derived.tanners - derived.minions -
+          derived.piedpiper < 2) continue;
+    const settings = { cardMode: 'single', roles, roleSides, ...derived };
+    delete settings.plainWerewolves; delete settings.explicitCount;
+    const { total } = deckBalance(settings, count);
+    const score = Math.abs(total) + rng() * 2;
+    if (!best || score < best.score)
+      best = { settings: { roles, roleSides }, score, total };
+  }
+  return best?.settings;
+}
+
+module.exports = { ALLEGIANCE_WEIGHTS, POWER_WEIGHTS, SLEEPING_WOLF_WEIGHT, deckBalance, balancedDeck, balancedSingleDeck };

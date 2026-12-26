@@ -5,6 +5,7 @@ import { EventLog, PlayByPlay } from './EventLog.jsx';
 import { GameSummary } from './EndGame.jsx';
 import { VoteResult } from './VoteResult.jsx';
 import { SoundSettings } from './SoundSettings.jsx';
+import { isSingle, singleRoleLabel } from '../lib/roles.js';
 
 // Public spectator / TV display (AirPlay a spare tab to the room's TV).
 // During play the server only sends public information to this view —
@@ -31,7 +32,7 @@ export function Tv({ g }) {
     over: g.vanillaText(S.winner || 'The game is over'),
   }[S.phase] || 'The village waits';
   const phaseDetail = {
-    lobby: `Join on your phones with lobby code ${S.code}.`,
+    lobby: `Join on your phones with lobby code ${S.code}.${isSingle(S) ? ' Single role cards this game.' : ''}`,
     draft: 'Cards are being drafted one player at a time, in a secret order.',
     reveal: 'Look at your cards. The first night begins when everyone is ready.',
     night: 'Everyone, close your eyes. Listen for the narrator.',
@@ -161,7 +162,8 @@ export function Tv({ g }) {
               const card = S.phase === 'over'
                 ? S.gameSummary?.cards?.find(c => c.player === player.name) : null;
               const status = card
-                ? `${g.roleName(card.allegiance)}${card.power ? ` · ${g.roleName(card.power)}` : ''} — ${player.alive ? 'survived' : 'eliminated'}`
+                ? `${isSingle(S) ? singleRoleLabel(g, card.allegiance, card.power)
+                    : `${g.roleName(card.allegiance)}${card.power ? ` · ${g.roleName(card.power)}` : ''}`} — ${player.alive ? 'survived' : 'eliminated'}`
                 : S.phase === 'reveal'
                 ? (player.ready ? '✓ Ready' : 'Not ready yet')
                 : S.phase === 'lobby' ? 'At the table'

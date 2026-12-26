@@ -188,9 +188,12 @@ function spectatorView(room) {
   return {
     spectator: true,
     code: room.code, phase: room.phase,
-    // Only the name style is public dressing; deck composition stays off
-    // the TV so the payload carries no power/allegiance-shaped fields.
-    settings: { vanillaNames: !!room.settings?.vanillaNames },
+    // Only public dressing (name style, card mode) — deck composition
+    // stays off the TV so the payload carries no power/allegiance-shaped
+    // fields. Card mode is needed to render the game-over reveal as
+    // unified role cards in single-role mode.
+    settings: { vanillaNames: !!room.settings?.vanillaNames,
+      cardMode: room.settings?.cardMode === 'single' ? 'single' : 'two' },
     nightNumber: room.nightNumber || 0,
     dayEliminations: room.dayEliminations || 0,
     // The last line the narrator spoke aloud to the whole room.

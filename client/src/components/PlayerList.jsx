@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { cardIllustration } from '../lib/cards.js';
 import { act } from '../lib/socket.js';
+import { isSingle, singleRoleLabel } from '../lib/roles.js';
 
 export function PlayerList({ g, showCards, seatControls = false, removeControls = false }) {
   const { S } = g;
@@ -13,7 +14,9 @@ export function PlayerList({ g, showCards, seatControls = false, removeControls 
         const allegiance = player.cards?.[0];
         const power = player.cards?.[1];
         const status = showCards
-          ? `${allegiance ? g.roleName(allegiance) : 'No allegiance'} · ${power ? g.roleName(power) : 'No power'}`
+          ? isSingle(S)
+            ? (allegiance ? singleRoleLabel(g, allegiance, power) : 'No role')
+            : `${allegiance ? g.roleName(allegiance) : 'No allegiance'} · ${power ? g.roleName(power) : 'No power'}`
           : S.phase === 'reveal' ? (player.ready ? '✓ Ready' : 'Not ready yet')
           : S.phase === 'lobby' ? 'At the table'
           : player.alive === false ? 'Eliminated'
@@ -36,7 +39,8 @@ export function PlayerList({ g, showCards, seatControls = false, removeControls 
                 : player.alive === false ? 'eliminated' : 'living'} />
             {showCards ? (
               <span className="player-cards">
-                {(player.cards || []).filter(Boolean).map(card => (
+                {(isSingle(S) ? [power || allegiance].filter(Boolean)
+                  : (player.cards || []).filter(Boolean)).map(card => (
                   <span className="mini-card" key={card} role="img" aria-label={g.roleName(card)}
                     title={g.roleName(card)} dangerouslySetInnerHTML={{ __html: cardIllustration(card) }} />
                 ))}
