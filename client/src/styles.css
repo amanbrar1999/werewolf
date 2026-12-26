@@ -602,6 +602,96 @@ html.is-night .deck-back, html.is-night .card-back-small {
   .tv-village { position: static; }
 }
 
+/* Fullscreen TV fit (Aman, Dec 25): at 100% zoom in a fullscreen
+   Chrome window the TV view overflowed every phase (lobby +90px,
+   day +394px, vote +575px at 1920x1080), so he had to zoom out —
+   which then broke win-scene composition. On TV-sized viewports
+   the whole view now fits the viewport exactly: slim single-row
+   top bar, viewport-height-scaled type, flex layout where the
+   village/log panels absorb the remaining height (log shows the
+   latest entries, older ones clip at the top). Phone-width TV
+   (spectating on a phone) keeps the scrolling layout above. */
+@media (min-width: 900px) and (min-height: 560px) {
+  .tv {
+    height: 100dvh; display: flex; flex-direction: column;
+    overflow: hidden; padding: 10px clamp(20px, 2.4vw, 56px) 14px;
+  }
+  /* Slim top bar: one compact row, no subtitle, smaller controls. */
+  .tv-topbar { flex-wrap: nowrap; gap: 14px; padding-bottom: 8px; }
+  .tv-brand { gap: 9px; }
+  .tv .brand-mark { width: 34px; height: 34px; font-size: 17px; }
+  .tv .brand-title { font-size: 17px; white-space: nowrap; }
+  .tv .brand-subtitle { display: none; }
+  .tv-controls { flex-wrap: nowrap; }
+  .tv-controls .button { font-size: 14px; min-height: 38px; padding: 6px 14px; }
+  .tv-controls .sound-settings summary { padding: 7px 12px; font-size: 12px; }
+  .tv-code { font-size: 13px; padding: 6px 14px; white-space: nowrap; }
+  .tv-code strong { font-size: 20px; }
+  /* Hero scales with viewport height so announcement + narrator
+     line never push the village off-screen. */
+  .tv-hero { margin: 10px 0 8px; }
+  .tv-hero h1 { font-size: clamp(34px, 5.6vh, 104px); line-height: 1.02; margin: 2px 0 4px; }
+  .tv-detail { font-size: clamp(15px, 2.3vh, 34px); line-height: 1.35; }
+  .tv-prompt {
+    margin-top: 8px; padding: 4px 0 4px 16px;
+    font-size: clamp(19px, 3.2vh, 46px); line-height: 1.25;
+  }
+  .tv-narrator-line {
+    margin-top: 8px; padding: 4px 0 4px 16px;
+    font-size: clamp(18px, 3vh, 44px); line-height: 1.25;
+  }
+  .tv-status { margin-bottom: 10px; padding: 10px 18px; }
+  .tv-status-line { font-size: clamp(17px, 2.6vh, 36px); line-height: 1.3; }
+  /* Main grid absorbs exactly the remaining height. */
+  .tv-layout { flex: 1; min-height: 0; gap: 16px; align-items: stretch; }
+  .tv-village {
+    position: static; display: flex; flex-direction: column;
+    min-height: 0; overflow: hidden; padding: 16px 18px;
+  }
+  .tv .panel-head { margin-bottom: 10px; }
+  .tv .panel-title { font-size: clamp(20px, 3vh, 42px); }
+  .tv-players {
+    flex: 1; min-height: 0; gap: 8px; overflow: hidden;
+    grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+    grid-auto-rows: minmax(0, 1fr); align-content: stretch;
+  }
+  .tv-player { padding: 6px 12px; gap: 12px; border-radius: 14px; min-height: 0; }
+  .tv-seat { width: 34px; height: 34px; font-size: 16px; }
+  .tv-player-name { font-size: clamp(18px, 2.7vh, 40px); }
+  .tv-player-meta { font-size: clamp(13px, 1.9vh, 26px); }
+  .tv-side { min-height: 0; }
+  .tv-log-wrap { height: 100%; min-height: 0; }
+  .tv-log-wrap .panel {
+    height: 100%; display: flex; flex-direction: column;
+    overflow: hidden; padding: 16px 18px;
+  }
+  /* Latest log entries pinned to the bottom; older clip away. */
+  .tv .log-list {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    justify-content: flex-end; overflow: hidden; gap: 8px;
+  }
+  .tv .log-item { font-size: clamp(14px, 2vh, 28px); line-height: 1.4; }
+  .tv .vote-result-title { font-size: clamp(17px, 2.4vh, 34px); }
+  /* Game over: village + summary share the flexible row;
+     play-by-play + log take a capped row below, clipped inside
+     their panels instead of scrolling the page. */
+  .tv-layout-over {
+    grid-template-rows: minmax(0, 1.15fr) minmax(0, .85fr) minmax(0, .55fr);
+  }
+  /* Game-over hero: outcome + explanation only — the detail line
+     and the duplicate announcement prompt just eat the village. */
+  .tv:has(.tv-layout-over) .tv-detail { display: none; }
+  .tv:has(.tv-layout-over) .tv-prompt ~ .tv-prompt { display: none; }
+  .tv:has(.tv-layout-over) .tv-prompt { font-size: clamp(17px, 2.7vh, 38px); }
+  .tv-summary-wrap, .tv-playbyplay-wrap { min-height: 0; }
+  .tv-summary-wrap .panel, .tv-playbyplay-wrap .panel {
+    height: 100%; overflow: hidden; padding: 16px 18px;
+  }
+  .tv .play-by-play { overflow: hidden; }
+  .tv .play-event { font-size: clamp(13px, 1.7vh, 24px); }
+  .tv .summary-death, .tv .wolf-row { font-size: clamp(15px, 2vh, 28px); }
+}
+
 /* Narrator voice picker (Southern / Indian), beside the narrator toggle */
 .narrator-voice-picker { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 6px 10px; border: 1px solid rgba(239,230,206,.19); border-radius: 12px; background: rgba(255,255,255,.055); color: var(--cream); font-size: 12px; font-weight: 750; }
 .segmented { display: inline-flex; border: 1px solid rgba(239,230,206,.25); border-radius: 999px; overflow: hidden; background: rgba(0,0,0,.25); }

@@ -747,6 +747,31 @@ test('client', 'end screen: server-coordinated spiel start syncs all screens', a
   assert.match(app, /reconnectStage\(state\.endSequence, interstitial\)/);
 });
 
+test('client', 'TV view fits fullscreen viewport at 100% zoom, slim top bar', async () => {
+  // Aman, Dec 25: "The TV view also doesn't seem well optimized
+  // for a full screen chrome window" / "I need to zoom out to see
+  // everything and I think that causes the win screens to look
+  // off" / "The top bar definitely takes up too much space".
+  // Measured before: 1920x1080 overflow lobby +90px, night +206,
+  // day +394, vote +575. TV-sized viewports now fit exactly.
+  const fs = require('node:fs');
+  const css = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/styles.css'), 'utf8');
+  const fit = css.slice(css.indexOf('Fullscreen TV fit'));
+  assert.match(fit, /@media \(min-width: 900px\) and \(min-height: 560px\)/,
+    'fit layout must be gated to TV-sized viewports (phone untouched)');
+  assert.match(fit, /\.tv \{[^}]*height: 100dvh;[^}]*overflow: hidden;/s,
+    'TV view must fit the viewport with no page scroll');
+  assert.match(fit, /\.tv \.brand-subtitle \{ display: none; \}/,
+    'top bar slimmed: subtitle dropped');
+  assert.match(fit, /\.tv-hero h1 \{ font-size: clamp\(34px, 5\.6vh,/,
+    'hero type scales with viewport height');
+  assert.match(fit, /\.tv-narrator-line \{[^}]*font-size: clamp\(18px, 3vh,/s,
+    'narrator line scales with viewport height');
+  assert.match(fit, /\.tv \.log-list \{[^}]*justify-content: flex-end;[^}]*overflow: hidden;/s,
+    'log clips older entries instead of scrolling the page');
+});
+
 test('client', 'seedhir vanilla name is Double Seer everywhere', async () => {
   const { VANILLA_NAMES, roleNameFor, applyVanillaText } = await lib('names.js');
   const { roleInfo } = await lib('cards.js');
