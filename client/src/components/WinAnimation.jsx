@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   designSpace, drawInterstitial, drawShatter, drawWinScene,
@@ -17,7 +17,11 @@ function useCanvas(tv, draw) {
   const ref = useRef(null);
   const drawRef = useRef(draw);
   drawRef.current = draw;
-  useEffect(() => {
+  // Layout effect + one synchronous draw: the first frame is on the
+  // canvas before the browser paints this commit, so the overlay
+  // (and the ambient scene at reveal) never shows a transparent
+  // frame over/under other content (Aman, Dec 25 flash leak).
+  useLayoutEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -40,7 +44,7 @@ function useCanvas(tv, draw) {
         t.offsetX * dpr, t.offsetY * dpr);
       drawRef.current(ctx);
     };
-    raf = requestAnimationFrame(frame);
+    frame();
     return () => { stopped = true; cancelAnimationFrame(raf); };
   }, [tv]);
   return ref;

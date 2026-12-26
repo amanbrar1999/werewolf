@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { winnerFaction } from '../lib/theme.js';
-import { WinAmbient, GameOverOverlay } from './WinAnimation.jsx';
+import { WinAmbient } from './WinAnimation.jsx';
 import { EventLog, PlayByPlay } from './EventLog.jsx';
 import { GameSummary } from './EndGame.jsx';
 import { VoteResult } from './VoteResult.jsx';
@@ -53,11 +53,6 @@ export function Tv({ g }) {
           startedAt={seq ? seq.ambientStartedAt : mountedAt.current}
           reducedMotion={g.reducedMotion} />
       ) : null}
-      {seq && ['playing','revealing'].includes(seq.stage) ? (
-        <GameOverOverlay tv stage={seq.stage}
-          startedAt={seq.startedAt}
-          onSkip={g.skipWinSequence} />
-      ) : null}
       <header className="tv-topbar">
         <div className="tv-brand">
           <span className="brand-mark" aria-hidden="true">☾</span>
@@ -71,7 +66,7 @@ export function Tv({ g }) {
         <div className="room-chip tv-code"><span>Lobby</span><strong>{S.code}</strong></div>
       </header>
 
-      <section className="tv-hero">
+      <section className={`tv-hero${S.phase === 'over' ? ' tv-hero-over' : ''}`}>
         <p className="eyebrow">{icon} {S.phase === 'lobby' ? 'Lobby'
           : S.phase === 'reveal' ? 'Ready check'
           : S.phase === 'over' ? 'The outcome'
