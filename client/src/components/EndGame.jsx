@@ -124,7 +124,7 @@ export function EndGame({ g }) {
           startedAt={seq.startedAt}
           onSkip={g.skipWinSequence} />
       ) : null}
-      <section className="hero">
+      <section className="hero hero-over">
         <div className="hero-copy">
           <p className="eyebrow">The cards are revealed</p><h1>The game is over.</h1>
           <p className="lede">The village can finally turn over every card.</p>

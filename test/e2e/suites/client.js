@@ -747,6 +747,27 @@ test('client', 'end screen: server-coordinated spiel start syncs all screens', a
   assert.match(app, /reconnectStage\(state\.endSequence, interstitial\)/);
 });
 
+test('client', 'win scene lines never cross bare outcome text', async () => {
+  // Aman, Dec 25: "for the werewolf win screen the lines in the
+  // animation kinda cover the text" (claw slash across the TV
+  // headline; rays/rain/notes in other scenes). Outcome text now
+  // sits on a near-opaque backdrop (phone hero + TV hero) and
+  // win-theme panels are near-opaque, so scene lines stay behind
+  // text surfaces in every faction scene.
+  const fs = require('node:fs');
+  const read = rel => fs.readFileSync(path.join(__dirname, rel), 'utf8');
+  const css = read('../../../client/src/styles.css');
+  assert.match(css, /\.hero-over \.hero-copy, \.tv-hero-over \{/);
+  assert.match(read('../../../client/src/components/EndGame.jsx'), /hero hero-over/);
+  assert.match(read('../../../client/src/components/Tv.jsx'), /tv-hero-over/);
+  const winCss = css.slice(css.indexOf('html.win-werewolves {'));
+  const alphas = [...winCss.matchAll(/--panel: rgba\([^)]*, \.(\d+)\)/g)];
+  assert.equal(alphas.length, 8, 'every faction win theme sets a panel');
+  for (const m of alphas)
+    assert.ok(Number(m[1]) >= 95,
+      `win panel alpha .${m[1]} lets scene lines through text`);
+});
+
 test('client', 'seedhir vanilla name is Double Seer everywhere', async () => {
   const { VANILLA_NAMES, roleNameFor, applyVanillaText } = await lib('names.js');
   const { roleInfo } = await lib('cards.js');

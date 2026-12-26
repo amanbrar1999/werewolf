@@ -71,7 +71,7 @@ export function Tv({ g }) {
         <div className="room-chip tv-code"><span>Lobby</span><strong>{S.code}</strong></div>
       </header>
 
-      <section className="tv-hero">
+      <section className={`tv-hero${S.phase === 'over' ? ' tv-hero-over' : ''}`}>
         <p className="eyebrow">{icon} {S.phase === 'lobby' ? 'Lobby'
           : S.phase === 'reveal' ? 'Ready check'
           : S.phase === 'over' ? 'The outcome'

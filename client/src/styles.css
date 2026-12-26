@@ -621,7 +621,7 @@ html.is-night .deck-back, html.is-night .card-back-small {
    beige, Angel gold-cream, White Wolf silver) flip to dark ink. */
 html[class*="win-"] body::after { opacity: 0; }
 html.win-werewolves {
-  --night: #3d0b0b; --panel: rgba(74, 18, 16, .88); --panel-edge: rgba(246, 190, 170, .28);
+  --night: #3d0b0b; --panel: rgba(74, 18, 16, .96); --panel-edge: rgba(246, 190, 170, .28);
   --cream: #fbe9dd; --muted: #e0b3a4; --moss: #f0c4ae; --gold: #ffb59d;
   --drawer: #4a1210; --toast-bg: #571a16; --input-bg: rgba(20, 4, 4, .4);
   background: var(--night); color: var(--cream);
@@ -633,7 +633,7 @@ html.win-werewolves body::before {
     linear-gradient(160deg, #571211 0%, #380909 60%, #4a0f0d 100%);
 }
 html.win-villagers {
-  --night: #0d2138; --panel: rgba(20, 48, 78, .88); --panel-edge: rgba(170, 205, 240, .3);
+  --night: #0d2138; --panel: rgba(20, 48, 78, .96); --panel-edge: rgba(170, 205, 240, .3);
   --cream: #e8f2fb; --muted: #a9c4dd; --moss: #bcd6ee; --gold: #a8d2f5;
   --drawer: #14304e; --toast-bg: #1a3a5c; --input-bg: rgba(4, 14, 26, .4);
   background: var(--night); color: var(--cream);
@@ -646,7 +646,7 @@ html.win-villagers body::before {
 }
 html.win-tanner {
   color-scheme: light;
-  --night: #e9d6c0; --panel: rgba(255, 248, 238, .85); --panel-edge: rgba(122, 90, 62, .35);
+  --night: #e9d6c0; --panel: rgba(255, 248, 238, .95); --panel-edge: rgba(122, 90, 62, .35);
   --cream: #3a2a1c; --muted: #6d5741; --moss: #7a5a3e; --gold: #8a5a24;
   --drawer: #fff8ee; --toast-bg: #fdf1e0; --input-bg: rgba(255, 255, 255, .6);
   background: var(--night); color: var(--cream);
@@ -657,7 +657,7 @@ html.win-tanner body::before {
     linear-gradient(160deg, #f4e4cf 0%, #e9d2b6 60%, #e2c6a4 100%);
 }
 html.win-piedpiper {
-  --night: #07332d; --panel: rgba(10, 66, 58, .88); --panel-edge: rgba(140, 230, 210, .32);
+  --night: #07332d; --panel: rgba(10, 66, 58, .96); --panel-edge: rgba(140, 230, 210, .32);
   --cream: #e2f7f0; --muted: #9fd3c6; --moss: #b5e0d6; --gold: #7fe3c8;
   --drawer: #0a423a; --toast-bg: #0d4f45; --input-bg: rgba(2, 20, 17, .4);
   background: var(--night); color: var(--cream);
@@ -669,7 +669,7 @@ html.win-piedpiper body::before {
     linear-gradient(160deg, #0d4f45 0%, #062b26 60%, #0a423a 100%);
 }
 html.win-lovers {
-  --night: #3d1220; --panel: rgba(78, 24, 42, .88); --panel-edge: rgba(246, 190, 205, .3);
+  --night: #3d1220; --panel: rgba(78, 24, 42, .96); --panel-edge: rgba(246, 190, 205, .3);
   --cream: #fdeef2; --muted: #e3b7c2; --moss: #f3cdd6; --gold: #ffb3c6;
   --drawer: #4e182a; --toast-bg: #5c1e33; --input-bg: rgba(24, 6, 12, .4);
   background: var(--night); color: var(--cream);
@@ -681,7 +681,7 @@ html.win-lovers body::before {
 }
 html.win-angel {
   color-scheme: light;
-  --night: #f2e6c8; --panel: rgba(255, 252, 240, .85); --panel-edge: rgba(140, 110, 45, .35);
+  --night: #f2e6c8; --panel: rgba(255, 252, 240, .95); --panel-edge: rgba(140, 110, 45, .35);
   --cream: #3d3319; --muted: #71653f; --moss: #7d6c35; --gold: #8a6420;
   --drawer: #fffcf0; --toast-bg: #fdf6dd; --input-bg: rgba(255, 255, 255, .6);
   background: var(--night); color: var(--cream);
@@ -693,7 +693,7 @@ html.win-angel body::before {
 }
 html.win-whitewolf {
   color-scheme: light;
-  --night: #e3ded2; --panel: rgba(252, 250, 244, .85); --panel-edge: rgba(105, 98, 82, .35);
+  --night: #e3ded2; --panel: rgba(252, 250, 244, .95); --panel-edge: rgba(105, 98, 82, .35);
   --cream: #2e2a22; --muted: #625c4e; --moss: #6b6350; --gold: #7a6a45;
   --drawer: #fcfaf4; --toast-bg: #f6f2e6; --input-bg: rgba(255, 255, 255, .6);
   background: var(--night); color: var(--cream);
@@ -704,7 +704,7 @@ html.win-whitewolf body::before {
     linear-gradient(160deg, #efeadd 0%, #e0d9c8 60%, #d3cab6 100%);
 }
 html.win-draw {
-  --night: #232323; --panel: rgba(52, 52, 52, .88); --panel-edge: rgba(220, 220, 220, .25);
+  --night: #232323; --panel: rgba(52, 52, 52, .96); --panel-edge: rgba(220, 220, 220, .25);
   --cream: #f0f0f0; --muted: #b8b8b8; --moss: #cccccc; --gold: #d8d8d8;
   --drawer: #343434; --toast-bg: #3d3d3d; --input-bg: rgba(10, 10, 10, .4);
   background: var(--night); color: var(--cream);
@@ -775,7 +775,19 @@ html.win-tanner .button, html.win-angel .button, html.win-whitewolf .button {
 .shell, .tv { position: relative; z-index: 1; }
 .gameover-overlay { position: fixed; inset: 0; z-index: 80; cursor: pointer; }
 .gameover-overlay canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Outcome text sits on a near-opaque backdrop, never bare over the
+   animated scene: claw lines / rays / rain crossing the headline
+   made it hard to read (Aman, Dec 25). Scene stays visible around
+   the text block; win-theme panels are near-opaque for the same
+   reason. */
+.hero-over .hero-copy, .tv-hero-over {
+  background: var(--panel); border: 1px solid var(--panel-edge);
+  border-radius: var(--radius); backdrop-filter: blur(12px);
+  box-shadow: 0 18px 50px rgba(0,0,0,.18);
+}
+.hero-over .hero-copy { padding: 16px 18px; }
+.tv-hero-over { padding: 26px 34px; }
 .gameover-skip { position: absolute; left: 0; right: 0; bottom: max(22px, env(safe-area-inset-bottom)); margin: 0; text-align: center; color: rgba(232,201,122,.55); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; pointer-events: none; }
 /* Pre-spiel hold skip chip: subtle, on the normal day screen while
    the last action is narrated (no dark overlay before the spiel). */
-.end-hold-skip { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 70; padding: 8px 18px; border-radius: 999px; border: 1px solid var(--line, rgba(232,201,122,.4)); background: rgba(20,26,18,.72); color: rgba(232,201,122,.85); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+.end-hold-skip { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 70; padding: 8px 18px; border-radius: 999px; border: 1px solid var(--line, rgba(232,201,122,.4)); background: rgba(20,26,18,.72); color: rgba(232,201,122,.95); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
