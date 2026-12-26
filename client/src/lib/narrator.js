@@ -37,6 +37,8 @@ export const DEFAULT_NARRATOR_VOICE = 'southern';
 export const NARRATOR_VOICES = [
   { id: 'southern', label: 'Southern', pack: '/narrator-clips.json', lang: 'en-US' },
   { id: 'indian', label: 'Indian', pack: '/narrator-clips-indian.json', lang: 'en-IN' },
+  { id: 'chinese', label: 'Chinese', pack: '/narrator-clips-chinese.json', lang: 'en-CN' },
+  { id: 'jamaican', label: 'Jamaican', pack: '/narrator-clips-jamaican.json', lang: 'en-JM' },
 ];
 
 export function normalizeNarratorVoice(voice) {
@@ -75,7 +77,7 @@ export function normalizeLine(text) {
 
 // Split a spoken announcement into segments: the whole line if it has a
 // clip, otherwise sentence by sentence, each with its clip or null
-// (null = speak with device TTS). Clip filenames are shared by both
+// (null = speak with device TTS). Clip filenames are shared by all
 // voice packs, so segments resolve the same way for either voice.
 export function narratorSegments(text) {
   const whole = normalizeLine(text);

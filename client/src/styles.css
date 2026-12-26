@@ -90,7 +90,7 @@ button:disabled { opacity: .42; cursor: not-allowed; }
 .sound-row .narrator-voice-picker { flex: 1 1 auto; justify-content: space-between; }
 .sound-note { color: var(--moss); font-size: 12px; font-weight: 600; }
 .tv-controls .sound-settings summary { min-height: 50px; font-size: 14px; padding: 10px 16px; }
-.tv-controls .sound-drawer { width: min(360px, calc(100vw - 28px)); }
+.tv-controls .sound-drawer { width: min(540px, calc(100vw - 28px)); }
 .role-reference summary { border: 1px solid var(--panel-edge); border-radius: 999px; padding: 8px 12px; color: var(--moss); background: rgba(255,255,255,.035); cursor: pointer; font-size: 11px; font-weight: 800; letter-spacing: .07em; list-style: none; text-transform: uppercase; }
 .role-reference summary::-webkit-details-marker { display: none; }
 .role-reference summary { display: inline-flex; align-items: center; gap: 8px; }
@@ -703,16 +703,19 @@ html.is-night .deck-back, html.is-night .card-back-small {
 }
 
 /* Narrator voice picker (Southern / Indian), beside the narrator toggle */
-.narrator-voice-picker { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 6px 10px; border: 1px solid rgba(239,230,206,.19); border-radius: 12px; background: rgba(255,255,255,.055); color: var(--cream); font-size: 12px; font-weight: 750; }
-.segmented { display: inline-flex; border: 1px solid rgba(239,230,206,.25); border-radius: 999px; overflow: hidden; background: rgba(0,0,0,.25); }
+.narrator-voice-picker { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; min-height: 38px; padding: 6px 10px; border: 1px solid rgba(239,230,206,.19); border-radius: 12px; background: rgba(255,255,255,.055); color: var(--cream); font-size: 12px; font-weight: 750; }
+.segmented { display: inline-flex; flex-wrap: wrap; justify-content: center; border: 1px solid rgba(239,230,206,.25); border-radius: 999px; overflow: hidden; background: rgba(0,0,0,.25); }
 .segmented-option { appearance: none; border: 0; background: transparent; color: var(--cream); font: inherit; cursor: pointer; padding: 6px 12px; min-height: 30px; opacity: .65; }
 .segmented-option + .segmented-option { border-left: 1px solid rgba(239,230,206,.25); }
 .segmented-option.selected { background: var(--gold); color: #192019; font-weight: 850; opacity: 1; }
 .segmented-option:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
-.tv-controls .segmented-option { padding: 10px 18px; min-height: 40px; }
+.tv-controls .segmented-option { padding: 10px 14px; min-height: 40px; }
 .tv-controls .narrator-voice-picker { min-height: 50px; font-size: 16px; padding: 10px 14px; border-radius: 14px; }
 @media (max-width: 480px) {
   .topbar .narrator-voice-picker { flex: 1 1 auto; justify-content: center; min-height: 40px; }
+  /* Four voice options fit one row on phones. */
+  .narrator-voice-picker { gap: 5px; padding: 6px 8px; font-size: 11px; }
+  .segmented-option { padding: 6px 7px; }
 }
 
 /* Win-screen faction colors (Aman, Dec 13): at game over every

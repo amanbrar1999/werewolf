@@ -1,7 +1,7 @@
 // Dynamic narrator sentences that contain a player name, split into
 // narrator-clip fragments around the name slot (Aman, Dec 13: mash
 // Kokoro with the narrator — ONLY the name comes from Kokoro, the rest
-// of the sentence is the pre-recorded Southern/Indian narrator).
+// of the sentence is the pre-recorded selected narrator).
 // Fragment clips live in the narrator packs (manifest keys in
 // narratorClips.js); one Kokoro clip per player name is pre-generated
 // in the lobby and reused across every template.

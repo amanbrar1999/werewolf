@@ -1,7 +1,7 @@
 import { NARRATOR_VOICES } from '../lib/narrator.js';
 
-// Per-device narrator voice choice (Southern default, Indian-accent
-// option), shown beside the narrator toggle on player and TV screens.
+// Per-device narrator voice choice (Southern default; Indian, Chinese and
+// Jamaican accent options), shown beside the narrator toggle on player and TV screens.
 // Segmented toggle buttons — obviously a selector on mobile, unlike
 // the old dropdown whose affordance was invisible (Aman, 2026-12-13).
 export function NarratorVoicePicker({ g }) {
