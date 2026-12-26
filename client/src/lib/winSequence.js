@@ -63,6 +63,22 @@ export function isStandaloneWinnerLine(text) {
 export function isPreSpielStage(stage) {
   return stage === 'waiting' || stage === 'pre-reveal';
 }
+// Stages where the held (spoiler-free) state must stay mounted
+// instead of the end screen: pre-spiel AND the interstitial itself.
+// Mounting EndGame/TV-over at 'playing' put the full winner screen
+// in the DOM under a still-transparent overlay canvas (it only
+// paints in an effect + rAF), so the win screen flashed for a frame
+// or two before "THE GAME IS OVER" covered it (Aman, Dec 25). The
+// winner content now mounts only at the reveal moment.
+export function isEndHoldStage(stage) {
+  return isPreSpielStage(stage) || stage === 'playing';
+}
+// Winner-identifying content (scene, outcome text, summary, cards,
+// win theme) may only render from the reveal onward — or when no
+// sequence is running at all (long-finished reconnect).
+export function winContentVisible(stage) {
+  return !stage || stage === 'revealing' || stage === 'revealed';
+}
 export function overlayVisible(stage) {
   return stage === 'playing' || stage === 'revealing';
 }
@@ -122,7 +138,14 @@ export function heldEndState(state, prevPhase) {
     phase,
     winner: null,
     gameSummary: null,
+    publicSummary: null,
     spectate: null,
+    // The public log's final entry is the winner line, and the
+    // over-state player list carries every card — neither may sit
+    // in the held view (log panel / player list) before the reveal.
+    log: (state.log || []).filter(entry =>
+      !isStandaloneWinnerLine(typeof entry === 'string' ? entry : entry?.text)),
+    players: (state.players || []).map(({ cards, ...player }) => player),
     hunterPending: false,
     nomination: null,
     nominations: [],

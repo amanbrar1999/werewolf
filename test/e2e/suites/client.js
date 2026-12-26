@@ -670,18 +670,18 @@ test('client', 'end screen: last-action narration gate + scene scaling', async (
   }
   assert.equal(seqLib.heldEndState(over, 'lobby').phase, 'lobby');
   assert.equal(seqLib.heldEndState({ phase: 'day' }, 'vote').phase, 'day');
-  // Wiring: App renders the held state; overlay components never
-  // mount for the waiting stage.
+  // Wiring: App renders the held state; the overlay mounts from
+  // App (not EndGame/Tv, which stay unmounted until the reveal).
   const fs2 = require('node:fs');
   const appSrc = fs2.readFileSync(
     path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
   assert.match(appSrc, /heldEndState\(S, winSeq\.prevPhase\)/);
+  assert.match(appSrc, /\['playing', 'revealing'\]\.includes\(winSeq\.stage\)/);
   for (const comp of ['EndGame.jsx', 'Tv.jsx']) {
     const src = fs2.readFileSync(path.join(__dirname,
       `../../../client/src/components/${comp}`), 'utf8');
-    assert.ok(!src.includes("'waiting','playing'"),
-      `${comp} mounts dark overlay during waiting`);
-    assert.match(src, /\['playing','revealing'\]\.includes\(seq\.stage\)/);
+    assert.ok(!src.includes('GameOverOverlay'),
+      `${comp} must not mount the overlay (winner screen unmounted until reveal)`);
   }
   // Scene scaling: compressed widths must not balloon the moon.
   const { sceneTransform, designSpace } = await lib('winScenes.js');
@@ -745,6 +745,50 @@ test('client', 'end screen: server-coordinated spiel start syncs all screens', a
   assert.ok((app.match(/waitForSpielMoment\(gen\)/g) || []).length >= 2,
     'interstitial and direct reveal must both wait for spiel moment');
   assert.match(app, /reconnectStage\(state\.endSequence, interstitial\)/);
+});
+
+test('client', 'end screen: no win-content flash before interstitial', async () => {
+  // Aman, Dec 25: "we see the win screen underneath flash briefly
+  // before 'the game is over' shows up which leaks the result".
+  // Root cause: at waiting->playing the end screen mounted in full
+  // under an overlay whose canvas only painted in an effect + rAF.
+  // The held spoiler-free state now spans 'playing' too, so winner
+  // content mounts only at the reveal moment.
+  const seqLib = await lib('winSequence.js');
+  for (const stage of ['waiting', 'pre-reveal', 'playing'])
+    assert.ok(seqLib.isEndHoldStage(stage), `${stage} must hold`);
+  for (const stage of ['revealing', 'revealed', null, undefined])
+    assert.ok(!seqLib.isEndHoldStage(stage), `${stage} must not hold`);
+  for (const stage of ['waiting', 'pre-reveal', 'playing'])
+    assert.ok(!seqLib.winContentVisible(stage),
+      `winner content must be unmounted during ${stage}`);
+  for (const stage of ['revealing', 'revealed', null])
+    assert.ok(seqLib.winContentVisible(stage),
+      `winner content visible at ${stage}`);
+  // Held state carries no winner trace in log/cards/publicSummary.
+  const over = { phase: 'over', winner: 'Werewolves win',
+    gameSummary: { cards: [] }, publicSummary: { winner: 'Werewolves win' },
+    announcement: 'Priya was killed in the night. Werewolves win',
+    log: ['Night 1: Priya was killed in the night.', 'Werewolves win.',
+      { text: 'Marcus was voted out.' }],
+    players: [{ name: 'Marcus', alive: true, cards: ['werewolf', null] }] };
+  const held = seqLib.heldEndState(over, 'night');
+  assert.equal(held.publicSummary, null, 'TV publicSummary spoiled during hold');
+  assert.deepEqual(held.log.map(e => typeof e === 'string' ? e : e.text),
+    ['Night 1: Priya was killed in the night.', 'Marcus was voted out.'],
+    'winner log line spoiled during hold');
+  assert.ok(!('cards' in held.players[0]), 'player cards spoiled during hold');
+  // Wiring: hold spans playing; overlay opaque + paints pre-paint.
+  const fs = require('node:fs');
+  const read = rel => fs.readFileSync(path.join(__dirname, rel), 'utf8');
+  const app = read('../../../client/src/App.jsx');
+  assert.match(app, /isEndHoldStage\(winSeq\?\.stage\)/);
+  const css = read('../../../client/src/styles.css');
+  assert.match(css,
+    /\.gameover-overlay\[data-stage='playing'\] \{ background: #050508; \}/,
+    'overlay must be opaque from the first painted frame');
+  const anim = read('../../../client/src/components/WinAnimation.jsx');
+  assert.match(anim, /useLayoutEffect/, 'canvas must paint before first paint');
 });
 
 test('client', 'seedhir vanilla name is Double Seer everywhere', async () => {

@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { winnerFaction } from '../lib/theme.js';
-import { WinAmbient, GameOverOverlay } from './WinAnimation.jsx';
+import { WinAmbient } from './WinAnimation.jsx';
 import { EventLog, PlayByPlay } from './EventLog.jsx';
 import { GameSummary } from './EndGame.jsx';
 import { VoteResult } from './VoteResult.jsx';
@@ -52,11 +52,6 @@ export function Tv({ g }) {
         <WinAmbient faction={winnerFaction(S.winner)} tv
           startedAt={seq ? seq.ambientStartedAt : mountedAt.current}
           reducedMotion={g.reducedMotion} />
-      ) : null}
-      {seq && ['playing','revealing'].includes(seq.stage) ? (
-        <GameOverOverlay tv stage={seq.stage}
-          startedAt={seq.startedAt}
-          onSkip={g.skipWinSequence} />
       ) : null}
       <header className="tv-topbar">
         <div className="tv-brand">

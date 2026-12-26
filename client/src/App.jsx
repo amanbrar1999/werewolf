@@ -10,7 +10,7 @@ import { applyPhaseTheme, applyWinTheme, winnerFaction } from './lib/theme.js';
 import { GAME_OVER_LINE, REVEAL_MS, SHATTER_MS,
   shouldRunInterstitial, prefersReducedMotion,
   stripWinnerSuffix, isStandaloneWinnerLine,
-  isPreSpielStage, heldEndState, msUntilSpiel,
+  isEndHoldStage, heldEndState, msUntilSpiel,
   reconnectStage } from './lib/winSequence.js';
 import { speakNarrator, cancelNarrator, preloadNarratorClips,
   loadNarratorVoice, storeNarratorVoice,
@@ -22,6 +22,7 @@ import { Lobby } from './components/Lobby.jsx';
 import { Game } from './components/Game.jsx';
 import { EndGame } from './components/EndGame.jsx';
 import { Tv } from './components/Tv.jsx';
+import { GameOverOverlay } from './components/WinAnimation.jsx';
 
 // Root component: owns socket state, narrator/sound preferences, armed
 // two-tap confirms, tabs, and toasts; screens live in components/ and
@@ -64,11 +65,12 @@ export default function App() {
     (new URLSearchParams(window.location.search).get('spectate') || '')
       .trim().toUpperCase().slice(0, 4));
 
-  // Pre-spiel hold (Aman, Dec 20): while the last action is still
-  // being narrated, render the normal pre-interstitial screen (day /
-  // vote-result view, no spoiler) — the screen only goes black when
-  // the narrator starts the ending spiel (stage 'playing').
-  const endHold = S?.phase === 'over' && isPreSpielStage(winSeq?.stage);
+  // End hold (Aman, Dec 20 + Dec 25): while the last action is
+  // narrated AND while the interstitial plays, render the normal
+  // pre-interstitial screen (day / vote-result view, no spoiler)
+  // under the overlay — the winner screen mounts only at the
+  // reveal, so no frame can flash it under a transparent overlay.
+  const endHold = S?.phase === 'over' && isEndHoldStage(winSeq?.stage);
   const displayS = endHold ? heldEndState(S, winSeq.prevPhase) : S;
 
   // Night darkening: root-level theme follows the phase (night only);
@@ -517,6 +519,11 @@ export default function App() {
         : displayS.phase === 'lobby' ? <Lobby g={g} />
         : displayS.phase === 'over' ? <EndGame g={g} />
         : <Game g={g} />}
+      {winSeq && ['playing', 'revealing'].includes(winSeq.stage) ? (
+        <GameOverOverlay tv={!!S?.spectator} stage={winSeq.stage}
+          startedAt={winSeq.startedAt}
+          onSkip={skipWinSequence} />
+      ) : null}
       {winSeq?.stage === 'waiting' ? (
         <button className="end-hold-skip" onClick={skipWinSequence}>
           Tap to skip</button>

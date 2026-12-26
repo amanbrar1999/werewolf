@@ -774,6 +774,11 @@ html.win-tanner .button, html.win-angel .button, html.win-whitewolf .button {
 .win-ambient { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 .shell, .tv { position: relative; z-index: 1; }
 .gameover-overlay { position: fixed; inset: 0; z-index: 80; cursor: pointer; }
+/* Opaque from the first painted frame while the interstitial
+   plays — the canvas alone paints a frame late and let the win
+   screen flash underneath (Aman, Dec 25). Transparent again for
+   the shatter/reveal fade. */
+.gameover-overlay[data-stage='playing'] { background: #050508; }
 .gameover-overlay canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .gameover-skip { position: absolute; left: 0; right: 0; bottom: max(22px, env(safe-area-inset-bottom)); margin: 0; text-align: center; color: rgba(232,201,122,.55); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; pointer-events: none; }
 /* Pre-spiel hold skip chip: subtle, on the normal day screen while
