@@ -10,7 +10,8 @@
 // toggles sound on their own device.
 
 import {
-  nextAudioSeq, reserveSfx, waitForSpeechBefore, acceptSound,
+  nextAudioSeq, reserveSfx, waitForSpeechBefore, waitForSfxBefore,
+  acceptSound,
 } from './audioQueue.js';
 
 let audioContext = null;
@@ -163,8 +164,12 @@ export const SOUND_DURATIONS = {
 // vote-survived, guardian-save, prince, and bear vs the dawn news):
 // an effect waits for speech queued before it, then reserves the
 // soundscape so the next narrator line waits for it (audioQueue.js).
-// Effects still layer over each other (bear over the dawn tail,
-// prince over vote-out); only speech is sequenced.
+// Effects otherwise layer over each other (prince over vote-out),
+// with one exception: the Bear growl waits for the dawn transition
+// to finish instead of growling over it (Aman, Dec 25) — dawn,
+// then growl, then the narrator's dawn news (which already waits
+// for both reservations). A quiet dawn simply has no growl slot;
+// growl-vs-quiet is public information either way.
 const BLOCKING_SFX = new Set(Object.keys(SOUND_DURATIONS));
 
 // Win-theme hold (Aman, Dec 20): the server emits the win theme at
@@ -291,6 +296,7 @@ export async function playSound(name) {
   if (!buffer || !soundOn()) { gate?.start(0); return; }
   if (blocking) {
     await waitForSpeechBefore(seq);
+    if (name === 'bear') await waitForSfxBefore(seq);
     if (!soundOn()) { gate.start(0); return; }
   }
   const source = ctx.createBufferSource();

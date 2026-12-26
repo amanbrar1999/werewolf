@@ -875,6 +875,41 @@ test('client', 'every SFX sequences against narrator speech (audit)', async () =
   }
 });
 
+test('client', 'bear growl sequences after dawn transition, before dawn news', async () => {
+  // Aman, Dec 25: "bear growl overlaps with the morning transition
+  // noise". Server emits dawn + bear in the same tick; both waited
+  // for prior speech but layered over each other. Order is now
+  // dawn transition -> growl -> narrator dawn news.
+  const q = await lib('audioQueue.js');
+  const flush = () => new Promise(r => setTimeout(r, 25));
+  const order = [];
+  const dawnSeq = q.nextAudioSeq();
+  const dawnGate = q.reserveSfx(dawnSeq);
+  const bearSeq = q.nextAudioSeq();
+  const bearGate = q.reserveSfx(bearSeq);
+  const newsSeq = q.nextAudioSeq();
+  q.noteSpeechQueued(newsSeq);
+  const bear = (async () => {
+    await q.waitForSpeechBefore(bearSeq);
+    await q.waitForSfxBefore(bearSeq);
+    order.push('bear');
+    bearGate.start(0.08);
+  })();
+  const news = q.waitForSfxBefore(newsSeq).then(() => order.push('dawn-news'));
+  order.push('dawn');
+  dawnGate.start(0.1);
+  await flush();
+  assert.deepEqual(order, ['dawn'], 'growl started over dawn transition');
+  await Promise.all([bear, news]);
+  assert.deepEqual(order, ['dawn', 'bear', 'dawn-news']);
+  q.noteSpeechDone(newsSeq);
+  // Wiring: only bear waits on prior SFX; other effects still layer.
+  const fs = require('node:fs');
+  const audio = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/lib/audio.js'), 'utf8');
+  assert.match(audio, /if \(name === 'bear'\) await waitForSfxBefore\(seq\);/);
+});
+
 test('client', 'kokoro name narrator: splice templates, fragments, voices, fallback', async () => {
   const { parseNameSentence, NARRATOR_FRAGMENTS } = await lib('kokoroTemplates.js');
   const { NARRATOR_CLIPS } = await lib('narratorClips.js');
