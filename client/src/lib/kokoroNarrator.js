@@ -1,9 +1,12 @@
 // Kokoro name narrator: on-device neural TTS for dynamic narrator
 // sentences (player names), replacing browser dictation for those
 // segments (Aman, Dec 13). Fixed lines still play the pre-generated
-// Southern/Indian voice clips; only name sentences use Kokoro, in the
+// narrator voice clips; only name sentences use Kokoro, in the
 // closest matching voice:
-//   both     -> bm_lewis (~107Hz). Pitch-matching picked am_onyx
+//   all      -> bm_lewis (~107Hz). Chinese narrator measures
+//               ~122Hz median F0, Jamaican ~140Hz; lewis plays at
+//               1.08 / 1.12 rate toward them (name slightly faster,
+//               intelligibility kept). Pitch-matching picked am_onyx
 //               (~83Hz) for Southern, but onyx is Kokoro's worst
 //               voice for intelligibility — Vishvam came out "This
 //               one", Vraj/Vum as different words (Aman, Dec 13).
@@ -23,6 +26,8 @@
 export const KOKORO_VOICES = {
   southern: { voice: 'bm_lewis', playbackRate: 0.94 },
   indian: { voice: 'bm_lewis', playbackRate: 1 },
+  chinese: { voice: 'bm_lewis', playbackRate: 1.08 },
+  jamaican: { voice: 'bm_lewis', playbackRate: 1.12 },
 };
 
 // Re-exported for tests/callers that build carrier specs directly.

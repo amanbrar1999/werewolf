@@ -252,10 +252,13 @@ test('client', 'narrator voices: pack key parity, Southern default, per-device p
   const fs = require('node:fs');
   const narrator = await lib('narrator.js');
   const { NARRATOR_CLIPS } = await lib('narratorClips.js');
-  assert.deepEqual(narrator.NARRATOR_VOICES.map(v => v.id), ['southern', 'indian']);
+  assert.deepEqual(narrator.NARRATOR_VOICES.map(v => v.id),
+    ['southern', 'indian', 'chinese', 'jamaican']);
+  assert.deepEqual(narrator.NARRATOR_VOICES.map(v => v.label),
+    ['Southern', 'Indian', 'Chinese', 'Jamaican']);
   assert.equal(narrator.DEFAULT_NARRATOR_VOICE, 'southern');
-  // Both packs carry exactly the manifest's clip keys — every fixed
-  // line exists in both voices, and no clip is a copy of the other
+  // All packs carry exactly the manifest's clip keys — every fixed
+  // line exists in every voice, and no clip is a copy of another
   // voice's recording.
   const packs = {};
   for (const voice of narrator.NARRATOR_VOICES) {
@@ -270,9 +273,12 @@ test('client', 'narrator voices: pack key parity, Southern default, per-device p
         `${voice.id} clip ${file} missing/trivial in pack`);
     }
   }
+  const voiceIds = narrator.NARRATOR_VOICES.map(v => v.id);
   for (const file of Object.keys(packs.southern))
-    assert.notEqual(packs.indian[file], packs.southern[file],
-      `${file} is identical in both voice packs`);
+    for (let i = 0; i < voiceIds.length; i++)
+      for (let j = i + 1; j < voiceIds.length; j++)
+        assert.notEqual(packs[voiceIds[i]][file], packs[voiceIds[j]][file],
+          `${file} is identical in ${voiceIds[i]} and ${voiceIds[j]} packs`);
   // Default + persistence: unset or junk storage means Southern; a
   // stored choice round-trips through ww_narrator_voice.
   const fake = () => {
@@ -281,9 +287,11 @@ test('client', 'narrator voices: pack key parity, Southern default, per-device p
   };
   const storage = fake();
   assert.equal(narrator.loadNarratorVoice(storage), 'southern');
-  assert.equal(narrator.storeNarratorVoice('indian', storage), 'indian');
-  assert.equal(storage.map.get('ww_narrator_voice'), 'indian');
-  assert.equal(narrator.loadNarratorVoice(storage), 'indian');
+  for (const id of ['indian', 'chinese', 'jamaican']) {
+    assert.equal(narrator.storeNarratorVoice(id, storage), id);
+    assert.equal(storage.map.get('ww_narrator_voice'), id);
+    assert.equal(narrator.loadNarratorVoice(storage), id);
+  }
   assert.equal(narrator.storeNarratorVoice('bogus', storage), 'southern');
   assert.equal(narrator.loadNarratorVoice(storage), 'southern');
   assert.equal(narrator.loadNarratorVoice(null), 'southern');
@@ -1032,6 +1040,12 @@ test('client', 'kokoro name narrator: splice templates, fragments, voices, fallb
   assert.equal(kokoro.KOKORO_VOICES.southern.voice, 'bm_lewis');
   assert.equal(kokoro.KOKORO_VOICES.southern.playbackRate, 0.94);
   assert.equal(kokoro.KOKORO_VOICES.indian.voice, 'bm_lewis');
+  // Chinese (~122Hz) / Jamaican (~140Hz) narrators: lewis sped up
+  // toward their pitch, same intelligibility-first voice.
+  assert.equal(kokoro.KOKORO_VOICES.chinese.voice, 'bm_lewis');
+  assert.equal(kokoro.KOKORO_VOICES.chinese.playbackRate, 1.08);
+  assert.equal(kokoro.KOKORO_VOICES.jamaican.voice, 'bm_lewis');
+  assert.equal(kokoro.KOKORO_VOICES.jamaican.playbackRate, 1.12);
   // Carrier generation, never bare names: known Indic names go
   // direct-IPA (phonemizer mangles them), others respelled.
   const vraj = kokoro.kokoroCarrier('Vraj');

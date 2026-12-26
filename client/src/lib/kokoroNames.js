@@ -9,7 +9,7 @@
 //
 // Fix: never generate a bare name. The name is generated inside a
 // carrier sentence ("<name> was voted out.") in bm_lewis — the
-// cleanest voice in transcription tests, for both narrators — and
+// cleanest voice in transcription tests, for every narrator — and
 // the name segment is extracted from the carrier audio. Known Indic
 // names bypass the phonemizer entirely via direct IPA input
 // (generate_from_ids); other names get a conservative respelling.
