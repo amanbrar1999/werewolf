@@ -602,6 +602,106 @@ html.is-night .deck-back, html.is-night .card-back-small {
   .tv-village { position: static; }
 }
 
+/* Fullscreen TV fit (Aman, Dec 25): at 100% zoom in a fullscreen
+   Chrome window the TV view overflowed every phase (lobby +90px,
+   day +394px, vote +575px at 1920x1080), so he had to zoom out —
+   which then broke win-scene composition. On TV-sized viewports
+   the whole view now fits the viewport exactly: slim single-row
+   top bar, viewport-height-scaled type, flex layout where the
+   village/log panels absorb the remaining height (log shows the
+   latest entries, older ones clip at the top). Phone-width TV
+   (spectating on a phone) keeps the scrolling layout above. */
+@media (min-width: 900px) and (min-height: 560px) {
+  .tv {
+    height: 100dvh; display: flex; flex-direction: column;
+    overflow: hidden; padding: 10px clamp(20px, 2.4vw, 56px) 14px;
+  }
+  /* Slim top bar: one compact row, no subtitle, smaller controls. */
+  .tv-topbar { flex-wrap: nowrap; gap: 14px; padding-bottom: 8px; }
+  .tv-brand { gap: 9px; }
+  .tv .brand-mark { width: 34px; height: 34px; font-size: 17px; }
+  .tv .brand-title { font-size: 17px; white-space: nowrap; }
+  .tv .brand-subtitle { display: none; }
+  .tv-controls { flex-wrap: nowrap; }
+  .tv-controls .button { font-size: 14px; min-height: 38px; padding: 6px 14px; }
+  .tv-controls .sound-settings summary { padding: 7px 12px; font-size: 12px; }
+  .tv-code { font-size: 13px; padding: 6px 14px; white-space: nowrap; }
+  .tv-code strong { font-size: 20px; }
+  /* Hero scales with viewport height so announcement + narrator
+     line never push the village off-screen. */
+  .tv-hero { margin: 10px 0 8px; }
+  .tv-hero h1 { font-size: clamp(34px, 5.6vh, 104px); line-height: 1.02; margin: 2px 0 4px; }
+  .tv-detail { font-size: clamp(15px, 2.3vh, 34px); line-height: 1.35; }
+  .tv-prompt {
+    margin-top: 8px; padding: 4px 0 4px 16px;
+    font-size: clamp(19px, 3.2vh, 46px); line-height: 1.25;
+  }
+  .tv-narrator-line {
+    margin-top: 8px; padding: 4px 0 4px 16px;
+    font-size: clamp(18px, 3vh, 44px); line-height: 1.25;
+  }
+  .tv-status { margin-bottom: 10px; padding: 10px 18px; }
+  .tv-status-line { font-size: clamp(17px, 2.6vh, 36px); line-height: 1.3; }
+  /* Main grid absorbs exactly the remaining height. */
+  .tv-layout { flex: 1; min-height: 0; gap: 16px; align-items: stretch; }
+  .tv-village {
+    position: static; display: flex; flex-direction: column;
+    min-height: 0; overflow: hidden; padding: 16px 18px;
+  }
+  .tv .panel-head { margin-bottom: 10px; }
+  .tv .panel-title { font-size: clamp(20px, 3vh, 42px); }
+  .tv-players {
+    flex: 1; min-height: 0; gap: 8px; overflow: hidden;
+    grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+    grid-auto-rows: minmax(0, 1fr); align-content: stretch;
+  }
+  .tv-player { padding: 6px 12px; gap: 12px; border-radius: 14px; min-height: 0; }
+  .tv-seat { width: 34px; height: 34px; font-size: 16px; }
+  .tv-player-name { font-size: clamp(18px, 2.7vh, 40px); }
+  .tv-player-meta { font-size: clamp(13px, 1.9vh, 26px); }
+  .tv-side { min-height: 0; }
+  .tv-log-wrap { height: 100%; min-height: 0; }
+  .tv-log-wrap .panel {
+    height: 100%; display: flex; flex-direction: column;
+    overflow: hidden; padding: 16px 18px;
+  }
+  /* Latest log entries pinned to the bottom; older clip away. */
+  .tv .log-list {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    justify-content: flex-end; overflow: hidden; gap: 8px;
+  }
+  .tv .log-item { font-size: clamp(14px, 2vh, 28px); line-height: 1.4; }
+  .tv .vote-result-title { font-size: clamp(17px, 2.4vh, 34px); }
+  /* Game over: village + summary share the flexible row;
+     play-by-play + log take a capped row below, clipped inside
+     their panels instead of scrolling the page. */
+  .tv-layout-over {
+    grid-template-rows: minmax(0, 1.5fr) minmax(0, .8fr) minmax(0, .35fr);
+  }
+  /* Game-over hero: outcome + explanation only — the detail line
+     and the duplicate announcement prompt just eat the village. */
+  .tv:has(.tv-layout-over) .tv-detail { display: none; }
+  .tv:has(.tv-layout-over) .tv-prompt ~ .tv-prompt { display: none; }
+  .tv:has(.tv-layout-over) .tv-prompt { font-size: clamp(17px, 2.7vh, 38px); }
+  /* Combined #178+#179: the outcome backdrop panel makes the hero
+     taller; keep its padding compact here and let player cards
+     clip inside their grid rows instead of overlapping at 720p. */
+  .tv .tv-hero-over { padding: 14px 22px; }
+  .tv-layout-over .tv-player { overflow: hidden; }
+  .tv-layout-over .tv-player-name { font-size: clamp(15px, 2.2vh, 32px); }
+  .tv-layout-over .tv-player-meta { font-size: clamp(11px, 1.6vh, 22px); }
+  .tv:has(.tv-layout-over) .tv-hero h1 { font-size: clamp(28px, 4.4vh, 80px); }
+  .tv-layout-over .panel-title { font-size: clamp(16px, 2.4vh, 34px); }
+  .tv-layout-over .tv-village, .tv-layout-over .panel { padding: 12px 16px; }
+  .tv-summary-wrap, .tv-playbyplay-wrap { min-height: 0; }
+  .tv-summary-wrap .panel, .tv-playbyplay-wrap .panel {
+    height: 100%; overflow: hidden; padding: 16px 18px;
+  }
+  .tv .play-by-play { overflow: hidden; }
+  .tv .play-event { font-size: clamp(13px, 1.7vh, 24px); }
+  .tv .summary-death, .tv .wolf-row { font-size: clamp(15px, 2vh, 28px); }
+}
+
 /* Narrator voice picker (Southern / Indian), beside the narrator toggle */
 .narrator-voice-picker { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 6px 10px; border: 1px solid rgba(239,230,206,.19); border-radius: 12px; background: rgba(255,255,255,.055); color: var(--cream); font-size: 12px; font-weight: 750; }
 .segmented { display: inline-flex; border: 1px solid rgba(239,230,206,.25); border-radius: 999px; overflow: hidden; background: rgba(0,0,0,.25); }
@@ -621,7 +721,7 @@ html.is-night .deck-back, html.is-night .card-back-small {
    beige, Angel gold-cream, White Wolf silver) flip to dark ink. */
 html[class*="win-"] body::after { opacity: 0; }
 html.win-werewolves {
-  --night: #3d0b0b; --panel: rgba(74, 18, 16, .88); --panel-edge: rgba(246, 190, 170, .28);
+  --night: #3d0b0b; --panel: rgba(74, 18, 16, .96); --panel-edge: rgba(246, 190, 170, .28);
   --cream: #fbe9dd; --muted: #e0b3a4; --moss: #f0c4ae; --gold: #ffb59d;
   --drawer: #4a1210; --toast-bg: #571a16; --input-bg: rgba(20, 4, 4, .4);
   background: var(--night); color: var(--cream);
@@ -633,7 +733,7 @@ html.win-werewolves body::before {
     linear-gradient(160deg, #571211 0%, #380909 60%, #4a0f0d 100%);
 }
 html.win-villagers {
-  --night: #0d2138; --panel: rgba(20, 48, 78, .88); --panel-edge: rgba(170, 205, 240, .3);
+  --night: #0d2138; --panel: rgba(20, 48, 78, .96); --panel-edge: rgba(170, 205, 240, .3);
   --cream: #e8f2fb; --muted: #a9c4dd; --moss: #bcd6ee; --gold: #a8d2f5;
   --drawer: #14304e; --toast-bg: #1a3a5c; --input-bg: rgba(4, 14, 26, .4);
   background: var(--night); color: var(--cream);
@@ -646,7 +746,7 @@ html.win-villagers body::before {
 }
 html.win-tanner {
   color-scheme: light;
-  --night: #e9d6c0; --panel: rgba(255, 248, 238, .85); --panel-edge: rgba(122, 90, 62, .35);
+  --night: #e9d6c0; --panel: rgba(255, 248, 238, .95); --panel-edge: rgba(122, 90, 62, .35);
   --cream: #3a2a1c; --muted: #6d5741; --moss: #7a5a3e; --gold: #8a5a24;
   --drawer: #fff8ee; --toast-bg: #fdf1e0; --input-bg: rgba(255, 255, 255, .6);
   background: var(--night); color: var(--cream);
@@ -657,7 +757,7 @@ html.win-tanner body::before {
     linear-gradient(160deg, #f4e4cf 0%, #e9d2b6 60%, #e2c6a4 100%);
 }
 html.win-piedpiper {
-  --night: #07332d; --panel: rgba(10, 66, 58, .88); --panel-edge: rgba(140, 230, 210, .32);
+  --night: #07332d; --panel: rgba(10, 66, 58, .96); --panel-edge: rgba(140, 230, 210, .32);
   --cream: #e2f7f0; --muted: #9fd3c6; --moss: #b5e0d6; --gold: #7fe3c8;
   --drawer: #0a423a; --toast-bg: #0d4f45; --input-bg: rgba(2, 20, 17, .4);
   background: var(--night); color: var(--cream);
@@ -669,7 +769,7 @@ html.win-piedpiper body::before {
     linear-gradient(160deg, #0d4f45 0%, #062b26 60%, #0a423a 100%);
 }
 html.win-lovers {
-  --night: #3d1220; --panel: rgba(78, 24, 42, .88); --panel-edge: rgba(246, 190, 205, .3);
+  --night: #3d1220; --panel: rgba(78, 24, 42, .96); --panel-edge: rgba(246, 190, 205, .3);
   --cream: #fdeef2; --muted: #e3b7c2; --moss: #f3cdd6; --gold: #ffb3c6;
   --drawer: #4e182a; --toast-bg: #5c1e33; --input-bg: rgba(24, 6, 12, .4);
   background: var(--night); color: var(--cream);
@@ -681,7 +781,7 @@ html.win-lovers body::before {
 }
 html.win-angel {
   color-scheme: light;
-  --night: #f2e6c8; --panel: rgba(255, 252, 240, .85); --panel-edge: rgba(140, 110, 45, .35);
+  --night: #f2e6c8; --panel: rgba(255, 252, 240, .95); --panel-edge: rgba(140, 110, 45, .35);
   --cream: #3d3319; --muted: #71653f; --moss: #7d6c35; --gold: #8a6420;
   --drawer: #fffcf0; --toast-bg: #fdf6dd; --input-bg: rgba(255, 255, 255, .6);
   background: var(--night); color: var(--cream);
@@ -693,7 +793,7 @@ html.win-angel body::before {
 }
 html.win-whitewolf {
   color-scheme: light;
-  --night: #e3ded2; --panel: rgba(252, 250, 244, .85); --panel-edge: rgba(105, 98, 82, .35);
+  --night: #e3ded2; --panel: rgba(252, 250, 244, .95); --panel-edge: rgba(105, 98, 82, .35);
   --cream: #2e2a22; --muted: #625c4e; --moss: #6b6350; --gold: #7a6a45;
   --drawer: #fcfaf4; --toast-bg: #f6f2e6; --input-bg: rgba(255, 255, 255, .6);
   background: var(--night); color: var(--cream);
@@ -704,7 +804,7 @@ html.win-whitewolf body::before {
     linear-gradient(160deg, #efeadd 0%, #e0d9c8 60%, #d3cab6 100%);
 }
 html.win-draw {
-  --night: #232323; --panel: rgba(52, 52, 52, .88); --panel-edge: rgba(220, 220, 220, .25);
+  --night: #232323; --panel: rgba(52, 52, 52, .96); --panel-edge: rgba(220, 220, 220, .25);
   --cream: #f0f0f0; --muted: #b8b8b8; --moss: #cccccc; --gold: #d8d8d8;
   --drawer: #343434; --toast-bg: #3d3d3d; --input-bg: rgba(10, 10, 10, .4);
   background: var(--night); color: var(--cream);
@@ -774,8 +874,25 @@ html.win-tanner .button, html.win-angel .button, html.win-whitewolf .button {
 .win-ambient { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 .shell, .tv { position: relative; z-index: 1; }
 .gameover-overlay { position: fixed; inset: 0; z-index: 80; cursor: pointer; }
+/* Opaque from the first painted frame while the interstitial
+   plays — the canvas alone paints a frame late and let the win
+   screen flash underneath (Aman, Dec 25). Transparent again for
+   the shatter/reveal fade. */
+.gameover-overlay[data-stage='playing'] { background: #050508; }
 .gameover-overlay canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Outcome text sits on a near-opaque backdrop, never bare over the
+   animated scene: claw lines / rays / rain crossing the headline
+   made it hard to read (Aman, Dec 25). Scene stays visible around
+   the text block; win-theme panels are near-opaque for the same
+   reason. */
+.hero-over .hero-copy, .tv-hero-over {
+  background: var(--panel); border: 1px solid var(--panel-edge);
+  border-radius: var(--radius); backdrop-filter: blur(12px);
+  box-shadow: 0 18px 50px rgba(0,0,0,.18);
+}
+.hero-over .hero-copy { padding: 16px 18px; }
+.tv-hero-over { padding: 26px 34px; }
 .gameover-skip { position: absolute; left: 0; right: 0; bottom: max(22px, env(safe-area-inset-bottom)); margin: 0; text-align: center; color: rgba(232,201,122,.55); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; pointer-events: none; }
 /* Pre-spiel hold skip chip: subtle, on the normal day screen while
    the last action is narrated (no dark overlay before the spiel). */
-.end-hold-skip { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 70; padding: 8px 18px; border-radius: 999px; border: 1px solid var(--line, rgba(232,201,122,.4)); background: rgba(20,26,18,.72); color: rgba(232,201,122,.85); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+.end-hold-skip { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 70; padding: 8px 18px; border-radius: 999px; border: 1px solid var(--line, rgba(232,201,122,.4)); background: rgba(20,26,18,.72); color: rgba(232,201,122,.95); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }

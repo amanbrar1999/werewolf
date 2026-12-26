@@ -670,18 +670,18 @@ test('client', 'end screen: last-action narration gate + scene scaling', async (
   }
   assert.equal(seqLib.heldEndState(over, 'lobby').phase, 'lobby');
   assert.equal(seqLib.heldEndState({ phase: 'day' }, 'vote').phase, 'day');
-  // Wiring: App renders the held state; overlay components never
-  // mount for the waiting stage.
+  // Wiring: App renders the held state; the overlay mounts from
+  // App (not EndGame/Tv, which stay unmounted until the reveal).
   const fs2 = require('node:fs');
   const appSrc = fs2.readFileSync(
     path.join(__dirname, '../../../client/src/App.jsx'), 'utf8');
   assert.match(appSrc, /heldEndState\(S, winSeq\.prevPhase\)/);
+  assert.match(appSrc, /\['playing', 'revealing'\]\.includes\(winSeq\.stage\)/);
   for (const comp of ['EndGame.jsx', 'Tv.jsx']) {
     const src = fs2.readFileSync(path.join(__dirname,
       `../../../client/src/components/${comp}`), 'utf8');
-    assert.ok(!src.includes("'waiting','playing'"),
-      `${comp} mounts dark overlay during waiting`);
-    assert.match(src, /\['playing','revealing'\]\.includes\(seq\.stage\)/);
+    assert.ok(!src.includes('GameOverOverlay'),
+      `${comp} must not mount the overlay (winner screen unmounted until reveal)`);
   }
   // Scene scaling: compressed widths must not balloon the moon.
   const { sceneTransform, designSpace } = await lib('winScenes.js');
@@ -745,6 +745,96 @@ test('client', 'end screen: server-coordinated spiel start syncs all screens', a
   assert.ok((app.match(/waitForSpielMoment\(gen\)/g) || []).length >= 2,
     'interstitial and direct reveal must both wait for spiel moment');
   assert.match(app, /reconnectStage\(state\.endSequence, interstitial\)/);
+});
+
+test('client', 'end screen: no win-content flash before interstitial', async () => {
+  // Aman, Dec 25: "we see the win screen underneath flash briefly
+  // before 'the game is over' shows up which leaks the result".
+  // Root cause: at waiting->playing the end screen mounted in full
+  // under an overlay whose canvas only painted in an effect + rAF.
+  // The held spoiler-free state now spans 'playing' too, so winner
+  // content mounts only at the reveal moment.
+  const seqLib = await lib('winSequence.js');
+  for (const stage of ['waiting', 'pre-reveal', 'playing'])
+    assert.ok(seqLib.isEndHoldStage(stage), `${stage} must hold`);
+  for (const stage of ['revealing', 'revealed', null, undefined])
+    assert.ok(!seqLib.isEndHoldStage(stage), `${stage} must not hold`);
+  for (const stage of ['waiting', 'pre-reveal', 'playing'])
+    assert.ok(!seqLib.winContentVisible(stage),
+      `winner content must be unmounted during ${stage}`);
+  for (const stage of ['revealing', 'revealed', null])
+    assert.ok(seqLib.winContentVisible(stage),
+      `winner content visible at ${stage}`);
+  // Held state carries no winner trace in log/cards/publicSummary.
+  const over = { phase: 'over', winner: 'Werewolves win',
+    gameSummary: { cards: [] }, publicSummary: { winner: 'Werewolves win' },
+    announcement: 'Priya was killed in the night. Werewolves win',
+    log: ['Night 1: Priya was killed in the night.', 'Werewolves win.',
+      { text: 'Marcus was voted out.' }],
+    players: [{ name: 'Marcus', alive: true, cards: ['werewolf', null] }] };
+  const held = seqLib.heldEndState(over, 'night');
+  assert.equal(held.publicSummary, null, 'TV publicSummary spoiled during hold');
+  assert.deepEqual(held.log.map(e => typeof e === 'string' ? e : e.text),
+    ['Night 1: Priya was killed in the night.', 'Marcus was voted out.'],
+    'winner log line spoiled during hold');
+  assert.ok(!('cards' in held.players[0]), 'player cards spoiled during hold');
+  // Wiring: hold spans playing; overlay opaque + paints pre-paint.
+  const fs = require('node:fs');
+  const read = rel => fs.readFileSync(path.join(__dirname, rel), 'utf8');
+  const app = read('../../../client/src/App.jsx');
+  assert.match(app, /isEndHoldStage\(winSeq\?\.stage\)/);
+  const css = read('../../../client/src/styles.css');
+  assert.match(css,
+    /\.gameover-overlay\[data-stage='playing'\] \{ background: #050508; \}/,
+    'overlay must be opaque from the first painted frame');
+  const anim = read('../../../client/src/components/WinAnimation.jsx');
+  assert.match(anim, /useLayoutEffect/, 'canvas must paint before first paint');
+});
+
+test('client', 'win scene lines never cross bare outcome text', async () => {
+  // Aman, Dec 25: "for the werewolf win screen the lines in the
+  // animation kinda cover the text" (claw slash across the TV
+  // headline; rays/rain/notes in other scenes). Outcome text now
+  // sits on a near-opaque backdrop (phone hero + TV hero) and
+  // win-theme panels are near-opaque, so scene lines stay behind
+  // text surfaces in every faction scene.
+  const fs = require('node:fs');
+  const read = rel => fs.readFileSync(path.join(__dirname, rel), 'utf8');
+  const css = read('../../../client/src/styles.css');
+  assert.match(css, /\.hero-over \.hero-copy, \.tv-hero-over \{/);
+  assert.match(read('../../../client/src/components/EndGame.jsx'), /hero hero-over/);
+  assert.match(read('../../../client/src/components/Tv.jsx'), /tv-hero-over/);
+  const winCss = css.slice(css.indexOf('html.win-werewolves {'));
+  const alphas = [...winCss.matchAll(/--panel: rgba\([^)]*, \.(\d+)\)/g)];
+  assert.equal(alphas.length, 8, 'every faction win theme sets a panel');
+  for (const m of alphas)
+    assert.ok(Number(m[1]) >= 95,
+      `win panel alpha .${m[1]} lets scene lines through text`);
+});
+
+test('client', 'TV view fits fullscreen viewport at 100% zoom, slim top bar', async () => {
+  // Aman, Dec 25: "The TV view also doesn't seem well optimized
+  // for a full screen chrome window" / "I need to zoom out to see
+  // everything and I think that causes the win screens to look
+  // off" / "The top bar definitely takes up too much space".
+  // Measured before: 1920x1080 overflow lobby +90px, night +206,
+  // day +394, vote +575. TV-sized viewports now fit exactly.
+  const fs = require('node:fs');
+  const css = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/styles.css'), 'utf8');
+  const fit = css.slice(css.indexOf('Fullscreen TV fit'));
+  assert.match(fit, /@media \(min-width: 900px\) and \(min-height: 560px\)/,
+    'fit layout must be gated to TV-sized viewports (phone untouched)');
+  assert.match(fit, /\.tv \{[^}]*height: 100dvh;[^}]*overflow: hidden;/s,
+    'TV view must fit the viewport with no page scroll');
+  assert.match(fit, /\.tv \.brand-subtitle \{ display: none; \}/,
+    'top bar slimmed: subtitle dropped');
+  assert.match(fit, /\.tv-hero h1 \{ font-size: clamp\(34px, 5\.6vh,/,
+    'hero type scales with viewport height');
+  assert.match(fit, /\.tv-narrator-line \{[^}]*font-size: clamp\(18px, 3vh,/s,
+    'narrator line scales with viewport height');
+  assert.match(fit, /\.tv \.log-list \{[^}]*justify-content: flex-end;[^}]*overflow: hidden;/s,
+    'log clips older entries instead of scrolling the page');
 });
 
 test('client', 'seedhir vanilla name is Double Seer everywhere', async () => {
@@ -873,6 +963,41 @@ test('client', 'every SFX sequences against narrator speech (audit)', async () =
     assert.equal(speechStarted, true);
     q.noteSpeechDone(speechSeq2);
   }
+});
+
+test('client', 'bear growl sequences after dawn transition, before dawn news', async () => {
+  // Aman, Dec 25: "bear growl overlaps with the morning transition
+  // noise". Server emits dawn + bear in the same tick; both waited
+  // for prior speech but layered over each other. Order is now
+  // dawn transition -> growl -> narrator dawn news.
+  const q = await lib('audioQueue.js');
+  const flush = () => new Promise(r => setTimeout(r, 25));
+  const order = [];
+  const dawnSeq = q.nextAudioSeq();
+  const dawnGate = q.reserveSfx(dawnSeq);
+  const bearSeq = q.nextAudioSeq();
+  const bearGate = q.reserveSfx(bearSeq);
+  const newsSeq = q.nextAudioSeq();
+  q.noteSpeechQueued(newsSeq);
+  const bear = (async () => {
+    await q.waitForSpeechBefore(bearSeq);
+    await q.waitForSfxBefore(bearSeq);
+    order.push('bear');
+    bearGate.start(0.08);
+  })();
+  const news = q.waitForSfxBefore(newsSeq).then(() => order.push('dawn-news'));
+  order.push('dawn');
+  dawnGate.start(0.1);
+  await flush();
+  assert.deepEqual(order, ['dawn'], 'growl started over dawn transition');
+  await Promise.all([bear, news]);
+  assert.deepEqual(order, ['dawn', 'bear', 'dawn-news']);
+  q.noteSpeechDone(newsSeq);
+  // Wiring: only bear waits on prior SFX; other effects still layer.
+  const fs = require('node:fs');
+  const audio = fs.readFileSync(
+    path.join(__dirname, '../../../client/src/lib/audio.js'), 'utf8');
+  assert.match(audio, /if \(name === 'bear'\) await waitForSfxBefore\(seq\);/);
 });
 
 test('client', 'kokoro name narrator: splice templates, fragments, voices, fallback', async () => {
