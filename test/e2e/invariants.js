@@ -178,8 +178,12 @@ const SPECTATOR_PRE_OVER_FORBIDDEN_KEYS = new Set([
 function checkSpectatorInvariants(room, state, violations) {
   const bad = msg => violations.push(`TV spectator (${state.phase}): ${msg}`);
   if (state.spectator !== true) bad('spectator flag missing');
-  if (state.settings && Object.keys(state.settings).some(k => k !== 'vanillaNames'))
-    bad(`settings leaked beyond vanillaNames: ${Object.keys(state.settings)}`);
+  // Public dressing only: name style + card mode (needed to render the
+  // game-over reveal as unified role cards). Deck composition, roles,
+  // and sides must never reach the TV during play.
+  if (state.settings && Object.keys(state.settings)
+      .some(k => !['vanillaNames', 'cardMode'].includes(k)))
+    bad(`settings leaked beyond vanillaNames/cardMode: ${Object.keys(state.settings)}`);
   const walk = (value, path) => {
     if (!value || typeof value !== 'object') return;
     for (const [key, child] of Object.entries(value)) {

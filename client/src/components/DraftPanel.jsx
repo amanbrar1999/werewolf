@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { act } from '../lib/socket.js';
 import { CardFace, Panel } from './primitives.jsx';
+import { roleInfo } from '../lib/cards.js';
+import { sideKind, sideLabel, winCondition } from '../lib/roles.js';
 
 // Draft mode (Aman + Vyshna, Dec 15): sequential picks in a hidden
 // random order. Only the current picker sees offers (choice of 3 from
@@ -16,7 +18,7 @@ export function DraftPanel({ g }) {
     return () => clearInterval(t);
   }, [draft?.yourTurn, draft?.deadline]);
   if (!draft) return null;
-  const what = draft.pass === 'allegiance' ? 'allegiance' : 'power';
+  const what = draft.pass === 'role' ? 'role' : draft.pass === 'allegiance' ? 'allegiance' : 'power';
   if (!draft.yourTurn) {
     return (
       <Panel eyebrow="Draft" title="Drafting…"
@@ -33,7 +35,13 @@ export function DraftPanel({ g }) {
         {(draft.offers || []).map((id, i) => (
           <button type="button" key={`${id || 'none'}-${i}`} className="draft-offer"
             onClick={() => act('draftPick', { value: id })}>
-            {id ? <CardFace g={g} id={id} /> : (
+            {id && draft.pass === 'role' ? (() => {
+              const [roleId, side] = id.split('@');
+              const allegiance = side || roleId;
+              return <CardFace g={g} id={roleId} kind={sideKind(allegiance)}
+                typeLabel={`ROLE · ${sideLabel(allegiance).toUpperCase()}`}
+                caption={`${roleInfo[roleId]?.caption || ''} ${winCondition(allegiance)}`} />;
+            })() : id ? <CardFace g={g} id={id} /> : (
               <article className="playing-card villager" aria-label="No power card">
                 <div className="card-topline"><span>POWER</span><span className="card-number">✦</span></div>
                 <p className="card-name">No power</p><div className="card-rule" />

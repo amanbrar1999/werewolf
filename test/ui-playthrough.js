@@ -111,10 +111,18 @@ async function clickAria(page, label) {
   await sleep(100);
   await el.click();
 }
+// Setup IA (Dec 26): power groups + Game settings are collapsible;
+// open them before clicking controls inside.
+async function openSetupSections(page) {
+  await page.evaluate(() =>
+    document.querySelectorAll('details.deck-group').forEach(d => { d.open = true; }));
+  await sleep(200);
+}
 async function togglePower(page, displayName) {
   const handle = await page.evaluateHandle(name => {
+    // Strong also carries the balance weight chip ("Cupid-1 / -2").
     const el = [...document.querySelectorAll('.power-option')]
-      .find(b => b.querySelector('strong')?.textContent.trim() === name);
+      .find(b => b.querySelector('strong')?.textContent.trim().startsWith(name));
     if (el) el.scrollIntoView({ block: 'center' });
     return el || null;
   }, displayName);
@@ -282,9 +290,11 @@ async function leaderEndGame(host) {
 }
 
 async function game1(browser) {
-  console.log('\n=== GAME 1: 16 players, every active night step ===');
+  // 17 players: 16 power cards + Pied Piper (who gets no power) needs
+  // 17 seats to deal.
+  console.log('\n=== GAME 1: 17 players, every active night step ===');
   const names = ['Aman', 'Shyam', 'Vishvam', 'Vraj', 'Binil', 'Michael', 'Priya', 'Marcus',
-    'Elena', 'Jonah', 'Sofia', 'Kenji', 'Aisha', 'Diego', 'Nora', 'Felix'];
+    'Elena', 'Jonah', 'Sofia', 'Kenji', 'Aisha', 'Diego', 'Nora', 'Felix', 'Grace'];
   const t = new Table(browser, names);
   await t.open();
   await t.host.goto(URL, { waitUntil: 'networkidle0' });
@@ -293,6 +303,7 @@ async function game1(browser) {
   const host = t.host;
 
   // Lobby: toggles both ways, quantities, powers, drawer, header toggles.
+  await openSetupSections(host);
   await clickButton(host, 'Use vanilla names');
   await waitText(host, 'Use pun names');
   cover('lobby vanilla-names toggle on');
@@ -324,8 +335,20 @@ async function game1(browser) {
   await shot(host, '34-playthrough-lobby-roles-drawer');
   cover('Roles in play drawer opened');
   await host.evaluate(() => document.querySelector('.role-reference summary').click());
-  await clickButton(host, 'Narrator'); await clickButton(host, 'Narrator');
-  await clickButton(host, 'Sound'); await clickButton(host, 'Sound');
+  // Narrator/SFX toggles live in the Sound tab (Dec 13): open it and
+  // flip each row's toggle off and back on.
+  await host.evaluate(() => { document.querySelector('.sound-settings').open = true; });
+  for (const label of ['Narrator', 'Sound effects']) {
+    for (let i = 0; i < 2; i++) {
+      await host.evaluate(text => {
+        const row = [...document.querySelectorAll('.sound-row')]
+          .find(r => r.textContent.includes(text));
+        row?.querySelector('button')?.click();
+      }, label);
+      await sleep(250);
+    }
+  }
+  await host.evaluate(() => { document.querySelector('.sound-settings').open = false; });
   cover('header narrator + sound toggles off/on');
 
   await clickButton(host, 'Shuffle & deal');
@@ -359,8 +382,9 @@ async function game1(browser) {
   cover('vyshnanator copy dormant on copy night (no stolen Seer action)');
   await t.nightPick('vishvampire', 'Choose someone to drain', seer,
     { shotName: '38-playthrough-vampire' });
-  await t.nightButton('whitewolf', 'Not tonight', 'Close your eyes');
-  cover('night1 white wolf odd-night panel');
+  // White Wolf odd nights are guaranteed-no-act: silent sampled pause,
+  // no call/panel (Dec 13), so there is nothing to click here.
+  cover('night1 white wolf odd-night silent skip');
   const soothTargets = names.filter(n => n !== t.holder('soothsayer')).slice(0, 2);
   await t.twoChoice('soothsayer', 'Choose two people', soothTargets[0], soothTargets[1]);
   await t.nightButton('nightsoothsayer', 'Choose two people', 'Wait for a later night');
@@ -638,6 +662,7 @@ async function game2(browser) {
   await t.open();
   await t.createAndJoin();
   const host = t.host;
+  await openSetupSections(host);
   await clickButton(host, 'Use vanilla names');
   await waitText(host, 'Use pun names');
   await clickButton(host, 'Allow first-night kill');

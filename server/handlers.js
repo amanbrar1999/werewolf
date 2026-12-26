@@ -2,8 +2,9 @@ const { randomUUID, randomInt } = require('crypto');
 const { POWERS, MEDIUM_GESTURES, assignGuardianWards } = require('./powers');
 const { recordSecret, recordPublicEvent } = require('./log');
 const { shuffle, living, wolves, awakeWolves, isAsleep, dealSide, isSilenced, areAdjacent, isDrained, pushLog } = require('./util');
-const { balancedDeck } = require('./balance');
+const { balancedDeck, balancedSingleDeck } = require('./balance');
 const { createDraft, DRAFT_MODES } = require('./draft');
+const { defaultRoles, sanitizeRoles, sanitizeRoleSides, deriveDeck, pairDeck } = require('./roles');
 
 // Socket handlers: joining/reconnecting and every player action.
 module.exports = function registerHandlers({ io, rooms, update, engine }) {
@@ -37,7 +38,10 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
     update(room);
   }
   const draft = createDraft({ update,
-    finish: room => finishDeal(room, room.settings.draftMode === 'allegiance') });
+    // Single-role role draft assigns whole pairs; allegiance-only
+    // two-card draft still needs its random power deal.
+    finish: room => finishDeal(room,
+      room.settings.cardMode !== 'single' && room.settings.draftMode === 'allegiance') });
 
   // Distractor redirect, resolved generically at action-target
   // resolution: a distracted actor's chosen target(s) land on the
@@ -149,7 +153,8 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[randomInt(23)]).join('');
           while (rooms.has(code));
           room = { code, players: [], spectators: new Set(), narratorPrompt: null, announcement: null, phase: 'lobby', log: [], picks: {}, lastActivity: Date.now(),
-            settings: { werewolves: 1, sleepingWolves: 0, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, draftMode: 'off', powers: {
+            settings: { cardMode: 'two', roles: defaultRoles(), roleSides: {},
+              werewolves: 1, sleepingWolves: 0, tanners: 0, minions: 0, piedpiper: 0, masons: 0, firstNightKill: false, vanillaNames: false, draftMode: 'off', powers: {
               seer: 1, seedhir: 0, bear: 0, soothsayer: 0, nightsoothsayer: 0, witch: 0, bodyguard: 0, cupid: 0, fox: 0, whitewolf: 0, knight: 0, villageidiot: 0, pacifist: 0, lycan: 0, prince: 0, promisedprince: 0, cursed: 0, raven: 0, angel: 0, diseased: 0,
               silencer: 0, hunter: 0, distractor: 0, silversmith: 0, vyshnanator: 0, terrorist: 0, binibro: 0, vishvampire: 0, vytlingwolf: 0, binillionaire: 0, shyamster: 0, cutthroat: 0, toughgirl: 0, kamikazewolf: 0, alphawolf: 0, villagedrunk: 0, guardianangel: 0, medium: 0,
             } } };
@@ -518,19 +523,52 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         // Automatic mode (Sanchit + Aman, Dec 13/14): build a deck
         // whose balance weights sum near zero for the current table
         // size. The leader can reroll, tweak it manually, or deal.
-        const deck = balancedDeck(room.players.length);
-        // Automatic mode rebuilds counts/powers but keeps the leader's
-        // Sleeping Wolf choice (clamped to the new werewolf count).
-        if (deck) room.settings = { ...room.settings, ...deck,
-          sleepingWolves: Math.min(room.settings.sleepingWolves || 0, deck.werewolves) };
+        // Sleeping Wolf choice is kept (clamped to the new deck: in
+        // single-role mode only plain-Werewolf roles can sleep).
+        if (room.settings.cardMode === 'single') {
+          const deck = balancedSingleDeck(room.players.length);
+          if (deck) {
+            const derived = deriveDeck(deck.roles, deck.roleSides);
+            room.settings = { ...room.settings, ...deck,
+              werewolves: derived.werewolves, tanners: derived.tanners,
+              minions: derived.minions, piedpiper: derived.piedpiper,
+              masons: derived.masons, powers: derived.powers,
+              sleepingWolves: Math.min(room.settings.sleepingWolves || 0,
+                derived.plainWerewolves) };
+          }
+        } else {
+          const deck = balancedDeck(room.players.length);
+          if (deck) room.settings = { ...room.settings, ...deck,
+            sleepingWolves: Math.min(room.settings.sleepingWolves || 0, deck.werewolves) };
+        }
       } else if (type === 'settings' && host && room.phase === 'lobby') {
         const num = x => Math.max(0, Math.min(20, parseInt(x, 10) || 0));
-        room.settings = { werewolves: num(value.werewolves),
-          sleepingWolves: Math.min(num(value.werewolves), num(value.sleepingWolves)),
-          tanners: num(value.tanners), firstNightKill: value.firstNightKill === true, vanillaNames: value.vanillaNames === true,
-          draftMode: DRAFT_MODES.includes(value.draftMode) ? value.draftMode : 'off',
-          minions: num(value.minions), piedpiper: Math.min(1, num(value.piedpiper)), masons: num(value.masons) >= 2 ? 2 : 0,
-          powers: Object.fromEntries(Object.keys(POWERS).map(id => [id, value.powers?.[id] ? 1 : 0])) };
+        // Card mode (Aman, Dec 26): 'two' = allegiance + power cards
+        // (default, unchanged); 'single' = one unified role card per
+        // player. Both decks are kept side by side so toggling modes
+        // never loses either build; in single mode the two-card fields
+        // are derived from the role deck (server/roles.js) and the
+        // client-sent counts/powers are ignored.
+        const cardMode = value.cardMode === 'single' ? 'single' : 'two';
+        const roles = sanitizeRoles(value.roles ?? room.settings.roles);
+        const roleSides = sanitizeRoleSides(value.roleSides ?? room.settings.roleSides);
+        const base = { cardMode, roles, roleSides,
+          firstNightKill: value.firstNightKill === true, vanillaNames: value.vanillaNames === true,
+          draftMode: DRAFT_MODES.includes(value.draftMode) ? value.draftMode : 'off' };
+        if (cardMode === 'single') {
+          const derived = deriveDeck(roles, roleSides);
+          room.settings = { ...base,
+            werewolves: derived.werewolves, tanners: derived.tanners,
+            minions: derived.minions, piedpiper: derived.piedpiper,
+            masons: derived.masons, powers: derived.powers,
+            sleepingWolves: Math.min(derived.plainWerewolves, num(value.sleepingWolves)) };
+        } else {
+          room.settings = { ...base, werewolves: num(value.werewolves),
+            sleepingWolves: Math.min(num(value.werewolves), num(value.sleepingWolves)),
+            tanners: num(value.tanners),
+            minions: num(value.minions), piedpiper: Math.min(1, num(value.piedpiper)), masons: num(value.masons) >= 2 ? 2 : 0,
+            powers: Object.fromEntries(Object.keys(POWERS).map(id => [id, value.powers?.[id] ? 1 : 0])) };
+        }
       } else if (type === 'moveSeat' && host && room.phase === 'lobby') {
         const player = room.players.find(p => p.id === target);
         const direction = Number(value);
@@ -542,11 +580,22 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         }
       } else if (type === 'start' && host && room.phase === 'lobby') {
         const { werewolves: w, sleepingWolves = 0, tanners, minions = 0, piedpiper = 0, masons = 0, powers } = room.settings;
+        const single = room.settings.cardMode === 'single';
         const sleeping = Math.min(sleepingWolves, w);
         const count = room.players.length;
         if (count < 4) return reply('You need at least 4 players.');
         if (w < 1 || w + tanners + minions + piedpiper + masons > count || w >= count - w)
           return reply('Use at least 1 werewolf, fewer than half the players.');
+        // Single-role: explicit roles must fit the seats (plain
+        // Villagers fill the rest), and only plain-Werewolf role
+        // holders can start asleep (a wolf-side role card would give
+        // its holder's side away from the public deck composition).
+        const pairs = single
+          ? pairDeck(room.settings.roles, room.settings.roleSides, count) : null;
+        if (single && !pairs)
+          return reply('There are more role cards than players — remove a role or add a player.');
+        if (single && sleeping > (room.settings.roles.werewolf || 0))
+          return reply('Sleeping wolves need plain Werewolf cards — add one or reduce sleeping wolves.');
 
         const wolfPowerCount = Object.entries(powers).reduce((total, [id, enabled]) =>
           total + (enabled && POWERS[id].allegiance === 'werewolf' ? 1 : 0), 0);
@@ -570,7 +619,8 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
             : 'There are more power cards than players.');
         // Validate power eligibility against a simulated deal first, so a
         // failed start never partially deals cards into the lobby (KI-5).
-        {
+        // Single-role pairs are legal by construction, so no sim needed.
+        if (!single) {
           const simSides = room.players.map((_, i) =>
             i < sleeping ? 'villager' : i < w ? 'werewolf' : i < w + tanners ? 'tanner' :
             i < w + tanners + minions ? 'minion' :
@@ -594,11 +644,14 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
           i < w + tanners + minions + piedpiper ? 'piedpiper' :
           i < w + tanners + minions + piedpiper + masons ? 'mason' : 'villager');
         const draftMode = room.settings.draftMode || 'off';
-        const draftAllegiance = draftMode === 'allegiance' || draftMode === 'both';
-        const draftPower = draftMode === 'power' || draftMode === 'both';
+        const draftAllegiance = !single && (draftMode === 'allegiance' || draftMode === 'both');
+        const draftPower = !single && (draftMode === 'power' || draftMode === 'both');
         const sides = draftAllegiance ? sideDeck.map(() => null) : shuffle([...sideDeck]);
+        // Single-role shuffled deal: fixed pairs dealt together.
+        const dealtPairs = single && draftMode === 'off' ? shuffle([...pairs]) : null;
         room.players.forEach((p, i) => Object.assign(p,
-          { allegiance: sides[i], power: null, alive: true, ready: false, seen: null,
+          { allegiance: single ? (dealtPairs ? dealtPairs[i].allegiance : null) : sides[i],
+            power: dealtPairs ? dealtPairs[i].power : null, alive: true, ready: false, seen: null,
             readings: [], lastPowerActionNight: null,
             witchUsed: false, cutthroatUsed: false, binibroUsed: false, binillionaireUsed: false, toughGirlWounded: false, foxLost: false, princeRevealed: false, promisedPrinceRevealed: false, shyamsterUsed: false, silversmithGiven: false,
             isVyshnanator: false, vyshnanated: null, lastProtectedId: null, lastSilencedId: null, lastDistractedId: null, lastPiperNight: null,
@@ -607,10 +660,19 @@ module.exports = function registerHandlers({ io, rooms, update, engine }) {
         if (draftMode === 'off') {
           // Sleeping wolves: a random subset of the werewolves starts
           // asleep, believing they are villagers (Aman + Naman, Dec 15).
-          for (const p of shuffle(room.players.filter(p => p.allegiance === 'werewolf')).slice(0, sleeping)) {
+          // Single-role: plain-Werewolf holders only (see above).
+          for (const p of shuffle(room.players.filter(p =>
+            p.allegiance === 'werewolf' && (!single || !p.power))).slice(0, sleeping)) {
             p.asleep = true; p.startedAsleep = true;
           }
-          finishDeal(room, true);
+          finishDeal(room, !single);
+          return;
+        }
+        if (single) {
+          // Draft in single-role mode drafts whole role cards in one
+          // pass, whatever allegiance/power/both was selected.
+          room.phase = 'draft';
+          draft.begin(room, ['role'], { role: pairs.map(pair => pair.key) });
           return;
         }
         // Draft mode: the non-drafted dimension is dealt now but masked

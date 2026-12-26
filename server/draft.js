@@ -1,5 +1,6 @@
 const { randomInt } = require('crypto');
 const { POWERS } = require('./powers');
+const { parseRoleKey } = require('./roles');
 const { shuffle, dealSide } = require('./util');
 const { recordSecret } = require('./log');
 
@@ -27,6 +28,12 @@ const { recordSecret } = require('./log');
 // left to draft. The Pied Piper never receives a power, so in a power
 // pass they take a normal-length turn offered only "no power" — skipping
 // them would change the draft's length/timing by allegiance.
+//
+// Single-role mode drafts whole role cards in one 'role' pass (the
+// allegiance/power/both setting collapses to it): the pool is the
+// fixed-pair deck as role keys ('seer@werewolf', 'villager', …), every
+// pick is legal by construction, and sleeping wolves are assigned
+// after the pass from the plain-Werewolf holders.
 
 const DRAFT_MODES = ['off', 'allegiance', 'power', 'both'];
 const pickMs = () => {
@@ -117,6 +124,9 @@ function createDraft({ update, finish }) {
     if (d.turn >= d.order.length) {
       d.passIndex += 1;
       if (d.passIndex >= d.passes.length) {
+        // Single-role role draft: sleeping wolves are chosen from the
+        // plain-Werewolf holders once every role card is picked.
+        if (d.passes.includes('role')) assignSleeping(room);
         room.draft = null;
         return finish(room);
       }
@@ -128,7 +138,9 @@ function createDraft({ update, finish }) {
     const picker = currentPicker(room);
     const pass = d.passes[d.passIndex];
     const pool = d.pools[pass];
-    if (pass === 'power' && picker.allegiance === 'piedpiper') {
+    if (pass === 'role') {
+      d.offers = drawOffers(pool, null);
+    } else if (pass === 'power' && picker.allegiance === 'piedpiper') {
       d.offers = [null];
     } else if (pass === 'power') {
       const remaining = d.order.slice(d.turn + 1)
@@ -158,7 +170,12 @@ function createDraft({ update, finish }) {
     room.draft.sleepingAssigned = true;
     const sleeping = Math.min(room.settings.sleepingWolves || 0,
       room.settings.werewolves || 0);
-    for (const p of shuffle(room.players.filter(p => p.allegiance === 'werewolf')).slice(0, sleeping)) {
+    // Single-role: only plain-Werewolf role holders can start asleep —
+    // a wolf-side role card (e.g. a wolf Seer) would tell its holder
+    // their side from the public deck composition.
+    const eligible = room.players.filter(p => p.allegiance === 'werewolf' &&
+      (room.settings.cardMode !== 'single' || !p.power));
+    for (const p of shuffle(eligible).slice(0, sleeping)) {
       p.asleep = true; p.startedAsleep = true;
     }
   }
@@ -172,9 +189,12 @@ function createDraft({ update, finish }) {
     if (!(pass === 'power' && picker.allegiance === 'piedpiper'))
       pool.splice(pool.indexOf(card), 1);
     if (pass === 'allegiance') picker.allegiance = card;
+    else if (pass === 'role') Object.assign(picker, parseRoleKey(card));
     else picker.power = card;
     recordSecret(room, `Draft: ${picker.name} drafted ${pass === 'allegiance'
-      ? `the ${card} allegiance` : card ? `the ${POWERS[card].name} power` : 'no power'}${auto ? ' (auto-selected)' : ''}.`);
+      ? `the ${card} allegiance`
+      : pass === 'role' ? `the ${card} role card`
+      : card ? `the ${POWERS[card].name} power` : 'no power'}${auto ? ' (auto-selected)' : ''}.`);
     d.turn += 1;
     d.offers = [];
     nextTurn(room);

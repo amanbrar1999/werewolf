@@ -1,3 +1,5 @@
+import { isSingle } from '../lib/roles.js';
+
 export function SpectatePanel({ g }) {
   const { S } = g;
   if (!S.spectate) return null;
@@ -12,8 +14,11 @@ export function SpectatePanel({ g }) {
             <span className="player-copy">
               <span className="player-name">{c.name}{c.alive ? '' : ' 💀'}</span>
               <span className="player-meta">
-                {c.allegiance ? g.roleName(c.allegiance) : '—'}
-                {c.power ? ` · ${g.vanillaText(c.power)}` : ''}</span>
+                {isSingle(S)
+                  ? (c.power ? `${g.vanillaText(c.power)}${c.allegiance === 'werewolf' ? ' (Werewolf)' : ''}`
+                    : c.allegiance ? g.roleName(c.allegiance) : '—')
+                  : <>{c.allegiance ? g.roleName(c.allegiance) : '—'}
+                    {c.power ? ` · ${g.vanillaText(c.power)}` : ''}</>}</span>
             </span>
           </div>
         ))}

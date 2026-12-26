@@ -2,16 +2,20 @@ import { roleInfo, cardIllustration } from '../lib/cards.js';
 import { act } from '../lib/socket.js';
 
 // Shared building blocks: cards, notices, choice buttons, panels.
-export function CardFace({ g, id, quantity = null, shake = false }) {
+// kind/caption/typeLabel/name override the defaults for the unified
+// single-role card (side color + win condition on one card).
+export function CardFace({ g, id, quantity = null, shake = false,
+  kind = null, caption = null, typeLabel = null, name = null }) {
   const card = roleInfo[id] || { name: id, kind: 'villager', caption: '', type: '' };
   const countText = quantity === null ? (card.type === 'POWER' ? 'POWER' : 'ROLE') : `× ${quantity}`;
+  const displayName = name || g.roleName(id);
   return (
-    <article className={`playing-card ${card.kind}${shake ? ' shake' : ''}`} aria-label={`${g.roleName(id)} card`}>
-      <div className="card-topline"><span>{card.type}</span>
+    <article className={`playing-card ${kind || card.kind}${shake ? ' shake' : ''}`} aria-label={`${displayName} card`}>
+      <div className="card-topline"><span>{typeLabel || card.type}</span>
         <span className="card-number">{countText.startsWith('×') ? countText.slice(2) : '✦'}</span></div>
       <div className="card-art" dangerouslySetInnerHTML={{ __html: cardIllustration(id) }} />
-      <p className="card-name">{g.roleName(id)}</p><div className="card-rule" />
-      <p className="card-description">{g.vanillaText(card.caption)}</p>
+      <p className="card-name">{displayName}</p><div className="card-rule" />
+      <p className="card-description">{g.vanillaText(caption ?? card.caption)}</p>
     </article>
   );
 }

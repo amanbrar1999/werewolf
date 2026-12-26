@@ -1,4 +1,5 @@
 import { roleInfo } from '../lib/cards.js';
+import { isSingle, builderSide } from '../lib/roles.js';
 import { SoundSettings } from './SoundSettings.jsx';
 
 function RoleReference({ g }) {
@@ -13,10 +14,40 @@ function RoleReference({ g }) {
   const selected = S.powers.filter(power => S.settings.powers[power.id]);
   const rows = [['Werewolf', wolves], ['Villager', villagers], ['Tanner', tanners],
     ['Minion', minions], ['Pied Piper', piedpiper], ['Mason', masons]];
+  const single = isSingle(S);
+  const roles = S.settings.roles || {};
+  const explicit = Object.values(roles).reduce((sum, n) => sum + Number(n || 0), 0);
+  const roleRows = single ? [
+    ...['werewolf', 'tanner', 'minion', 'piedpiper', 'mason']
+      .filter(id => roles[id]).map(id => [g.roleName(id), roles[id]]),
+    ...(count - explicit > 0 ? [[g.roleName('villager'), count - explicit]] : []),
+    ...selected.map(power => [
+      `${g.roleName(power.id)} (${builderSide(power.id, S.settings.roleSides) === 'werewolf' ? 'Werewolf' : 'Villager'} side)`, 1]),
+  ] : [];
   return (
     <details className="role-reference">
       <summary>Roles &amp; rules</summary>
       <div className="role-drawer">
+        {single ? (<>
+          <h3>Role cards · {count} total</h3>
+          <div className="role-counts">
+            {roleRows.map(([name, n]) => (
+              <div className="role-count-row" key={name}><span>{name}</span><strong>{n}</strong></div>
+            ))}
+          </div>
+          <div className="rule-line" />
+          <h3>Special roles · {selected.length} total</h3>
+          {selected.length ? (
+            <div className="role-entry-list">
+              {selected.map(power => (
+                <div className="role-entry" key={power.id}>
+                  <strong>{g.roleName(power.id)} ({builderSide(power.id, S.settings.roleSides) === 'werewolf' ? 'Werewolf' : 'Villager'} side)</strong>
+                  <small>{g.vanillaText(roleInfo[power.id]?.caption || '')}</small>
+                </div>
+              ))}
+            </div>
+          ) : <p className="footnote">No special roles selected.</p>}
+        </>) : (<>
         <h3>Allegiance cards · {count} total</h3>
         <div className="role-counts">
           {rows.map(([name, n]) => (
@@ -35,11 +66,13 @@ function RoleReference({ g }) {
             ))}
           </div>
         ) : <p className="footnote">No powers selected.</p>}
+        </>)}
 
         <div className="rule-line" />
         <h3>Edge-case rules</h3>
         <div className="role-entry-list">
           {[
+            ...(single ? [['Single role cards', 'One unified role card per player: the role name plus its side color (red werewolf, blue villager, beige Tanner, purple Minion). Any-side roles sit on the side the leader chose in setup; Tanner, Minion, Pied Piper, and Masons hold no extra power. Draft mode drafts whole role cards in one pass, and only plain Werewolf cards can start asleep. Conversions still work: an Alpha-turned player becomes a plain Werewolf, a turned Cursed keeps the Cursed name on the werewolf side, and a ' + g.roleName('vyshnanator') + ' copy shows the copied role on their own side.']] : []),
             ['Win precedence', 'If everyone dies, it is a draw — no faction wins, even if the same chain would have triggered another win. Angel (first round) and Tanner (voted out) win on the spot. Last-two Lovers beat the Pied Piper. Piper wins when everyone else living is charmed. Wolves-only left standing is a Werewolves win, even a lone ' + g.roleName('vytlingwolf') + '.'],
             ['Two deaths a day', 'The limit caps total deaths, not just votes. A chain (' + g.roleName('terrorist') + ' explosion, Hunter, lover) may exceed two and completes — then night falls and no more deaths are allowed that day.'],
             ['Parity', 'Werewolves win at parity unless the village can still kill a wolf: wolf-side ' + g.roleName('villageidiot') + ', Tanner/Piper wildcard, or a village Hunter, unused Cutthroat/Witch, ' + g.roleName('knight') + ' (or its pending revenge), Silencer, or Raven.'],
