@@ -2,6 +2,8 @@
 // Interaction permutations: drained x every active power, silenced x day
 // actions, Vyshnanator copying every power type, pairwise factor coverage.
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { test, pairwise } = require('../runner');
 const { Game, seat, villagers, POWERS, tick } = require('../harness');
 
@@ -54,6 +56,62 @@ test('interactions', 'drained pied piper still charms (allegiance, not power)', 
     seat('piedpiper'), ...villagers(5)]);
   await g.runNight({ wolfTarget: 'P7', targets: { vishvampire: 'P3', piedpiper: ['P4', 'P5'] } });
   assert.equal(g.stateOf('P4').me.charmed, true);
+  g.assertNoViolations();
+});
+
+test('interactions', 'copied vampire drains original vampire: drained panel, proceed path, no stall', async () => {
+  // Aman playtest Dec 26, 2026: Vyshnanator copied Vampire, drained the
+  // original Vampire the next night, and the original could not proceed.
+  // The copy acts at the Vyshnanator step (order 6) before the original
+  // Vampire step (order 7), so the original arrives at their own step
+  // already drained. NightActions used to render the Vampire choice
+  // grid before the drained panel: every tap was rejected server-side
+  // and the panel offered no Close-your-eyes button, stalling the night.
+  const g = Game.create([seat('werewolf'), seat('villager', 'vyshnanator'),
+    seat('villager', 'vishvampire'), ...villagers(6)]);
+  await g.runNight({ wolfTarget: 'P8', copyTarget: 'P3',
+    targets: { vishvampire: 'P5' } });
+  let atVampireStep = null;
+  await g.runNight({ wolfTarget: 'P9',
+    onStep: async step => {
+      if (step === 'vyshnanator') {
+        g.act('P2', 'power', { targetName: 'P3' }); // copy drains original
+        await tick(3);
+        g.act('P2', 'done');
+        return true;
+      }
+      if (step === 'vishvampire') {
+        atVampireStep = g.stateOf('P3');
+        // A tap on the old choice grid must not drain anyone...
+        g.act('P3', 'power', { targetName: 'P6' });
+        await tick(3);
+        assert.equal(g.room.step, 'vishvampire', 'drained vampire acted');
+        assert.deepEqual(g.room.drainedIds, [g.player('P3').id],
+          'drained vampire drained someone else');
+        // ...and the drained panel's Close-your-eyes (done) proceeds.
+        g.act('P3', 'done');
+        return true;
+      }
+      return false;
+    } });
+  assert.equal(atVampireStep.me.drained, true,
+    'original vampire not told they are drained at their step');
+  assert.equal(atVampireStep.me.powerActed, false);
+  assert.equal(g.room.phase, 'day', 'night stalled at drained vampire');
+  // Panel-order contract: the drained panel must render before every
+  // power choice grid, or a drained holder gets dead taps and no
+  // proceed button (the harness driver auto-dones drained holders, so
+  // only this ordering assertion catches the rendered-panel bug).
+  const src = fs.readFileSync(path.join(__dirname,
+    '../../../client/src/components/actions/NightActions.jsx'), 'utf8');
+  const drainedPanel = src.indexOf("eyebrow=\"Drained\"");
+  assert.ok(drainedPanel >= 0, 'drained panel missing');
+  for (const panel of ["step === 'distractor'", "step === 'vishvampire'",
+    "step === 'silversmith'", "step === 'seer'", "step === 'witch'",
+    "step === 'bodyguard'", "step === 'silencer'"]) {
+    assert.ok(drainedPanel < src.indexOf(panel),
+      `drained panel renders after ${panel} panel`);
+  }
   g.assertNoViolations();
 });
 
