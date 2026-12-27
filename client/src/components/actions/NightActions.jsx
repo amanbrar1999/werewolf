@@ -112,6 +112,23 @@ export function NightActions({ g, alive, others, findName }) {
         </Panel>
       );
     }
+    // Drained check must precede every power panel below — including
+    // Distractor/Vampire, whose panels used to render first. A copied
+    // Vampire acts at the Vyshnanator step (order 6) before the
+    // original Vampire's step (order 7), so the original can arrive
+    // at their own step already drained: they must get this panel
+    // (with its Close-your-eyes path), not a choice grid whose taps
+    // the server rejects, which stalled the night (Dec 26, 2026).
+    if (me.drained && (step === me.power || step === 'vyshnanator') && !me.powerActed) {
+      return (
+        <Panel eyebrow="Drained" title="Your power fails tonight."
+          lede="Something fed on you in the dark. Rest until dawn.">
+          <div className="actions">
+            <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>
+          </div>
+        </Panel>
+      );
+    }
     if (step === 'distractor' && me.power === 'distractor') {
       const legal = others.filter(p => p.id !== me.lastDistracted);
       return (
@@ -140,16 +157,6 @@ export function NightActions({ g, alive, others, findName }) {
           lede="Their power will not work tonight. You won't learn what it was.">
           <div className="choice-grid">
             {others.map(p => <ActionChoice key={p.id} player={p} onPick={powerPick} />)}
-          </div>
-        </Panel>
-      );
-    }
-    if (me.drained && (step === me.power || step === 'vyshnanator') && !me.powerActed) {
-      return (
-        <Panel eyebrow="Drained" title="Your power fails tonight."
-          lede="Something fed on you in the dark. Rest until dawn.">
-          <div className="actions">
-            <button className="button primary full" onClick={() => act('done')}>Close your eyes</button>
           </div>
         </Panel>
       );
