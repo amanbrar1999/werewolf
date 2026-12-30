@@ -133,3 +133,12 @@ it owns the lobby, roles, phases, and votes, and each client (React, in
 `client/`) only receives the state that player is allowed to know. New
 powers go in the `POWERS` registry in `server/powers.js`. See `AGENTS.md`
 for the full design notes.
+
+## Credits
+
+The great horned owl hoots in the nightfall sound effect
+(`client/public/sfx/night.flac` / `night.mp3`) are adapted from
+[XC450919](https://xeno-canto.org/450919), a Great Horned Owl recording by
+Michael & Katie LaTour, via Wikimedia Commons, licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The adapted
+nightfall sound files are likewise licensed under CC BY-SA 4.0.
